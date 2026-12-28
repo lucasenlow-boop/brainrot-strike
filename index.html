@@ -1652,22 +1652,24 @@ const HEROES = {
     },
     E: {
       k: 'puddle',
-      name: 'Stink Bomb',
-      cd: 14,
+      name: 'Stink Spray',
+      cd: 10,
+      n: 3,
       dur: 5,
       dps: 34,
       r: 10,
-      boom: 130,
-      d: 'Leaves a cloud that does 34 damage per second and makes people slow, dizzy, and bad at aiming. Shoot the cloud to blow it up for 130.',
+      boom: 90,
+      d: 'Throws a spray can that bursts into a cloud doing 34 damage per second. It makes people slow, dizzy, and bad at aiming. Shoot the cloud to blow it up for 90. Holds 3 cans, and they refill one at a time.',
     },
     X: {
       k: 'stinkAura',
       name: 'Biohazard',
       cost: 1900,
-      dur: 7,
-      r: 21,
+      dur: 9,
+      r: 24,
+      tall: 13,
       dps: 50,
-      d: 'For 7 seconds a giant cloud follows her around, doing 50 damage per second and making everyone sick. Anyone who dies in it bursts into another cloud.',
+      d: 'Lets out one enormous fart that hangs where she did it for 9 seconds. Nobody can see through it, and enemies inside get sick and take 50 damage per second. She can see a bit better in there. Anyone who dies in it bursts into another cloud.',
     },
   },
   monkey: {
@@ -14067,46 +14069,302 @@ function plantGeo() {
     );
   return g.build();
 }
-/* A green cloud that hurts and makes people sick. It can follow someone around. */
-function gasCloud(u, x, y, z, a, follow) {
+/* ---------- cartoon gas ----------
+   Lumpy puffs with a dark outline and flat shading, wavy stink lines, and floating bubbles. */
+const GAS = { dark: '#3f5a12', shade: '#6f9422', mid: '#9cc53a', light: '#c9e667', shine: '#f0ffb0' };
+const paintGas = (seed) => (c, s) => {
+  const r = (n) => hash3(seed, n, 7),
+    lumps = [[0.5, 0.52, 0.25]];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * 6.283 + r(i) * 0.4;
+    lumps.push([0.5 + Math.cos(a) * 0.235, 0.52 + Math.sin(a) * 0.205, 0.115 + r(i + 20) * 0.055]);
+  }
+  const blob = (color, grow, dx = 0, dy = 0) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (const [x, y, q] of lumps) {
+      c.moveTo((x + dx + q + grow) * s, (y + dy) * s);
+      c.arc((x + dx) * s, (y + dy) * s, Math.max(0.01, q + grow) * s, 0, 6.283);
+    }
+    c.fill();
+  };
+  blob(GAS.dark, 0.02);
+  blob(GAS.shade, 0);
+  /* the lighter tones only paint on top of what is already there */
+  c.globalCompositeOperation = 'source-atop';
+  blob(GAS.mid, -0.018, -0.022, -0.035);
+  blob(GAS.light, -0.062, -0.045, -0.075);
+  c.globalCompositeOperation = 'source-over';
+  c.lineCap = 'round';
+  /* curls */
+  c.strokeStyle = GAS.shade;
+  c.lineWidth = s * 0.017;
+  for (const [x, y, q, flip] of [
+    [0.6, 0.6, 0.075, 1],
+    [0.37, 0.52 + r(3) * 0.1, 0.055, -1],
+  ]) {
+    c.beginPath();
+    for (let k = 0; k <= 26; k++) {
+      const a = k * 0.33 * flip + r(5) * 3,
+        d = q * (1 - k / 30);
+      c.lineTo((x + Math.cos(a) * d) * s, (y + Math.sin(a) * d) * s);
+    }
+    c.stroke();
+  }
+  /* shine */
+  c.strokeStyle = GAS.shine;
+  c.lineWidth = s * 0.022;
+  c.beginPath();
+  c.arc(0.4 * s, 0.4 * s, 0.13 * s, 3.5, 4.6);
+  c.stroke();
+};
+const paintBubble = (c, s) => {
+  c.fillStyle = GAS.dark;
+  c.beginPath();
+  c.arc(s / 2, s / 2, s * 0.46, 0, 6.283);
+  c.fill();
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.arc(s / 2, s / 2, s * 0.35, 0, 6.283);
+  c.fill();
+};
+const paintStinkLine = (c, s) => {
+  c.lineCap = c.lineJoin = 'round';
+  for (const [color, wide] of [
+    [GAS.dark, 0.12],
+    [GAS.light, 0.06],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = s * wide;
+    c.beginPath();
+    for (let k = 0; k <= 30; k++) c.lineTo((0.5 + Math.sin(k * 0.42) * 0.17) * s, (0.1 + (k / 30) * 0.8) * s);
+    c.stroke();
+  }
+};
+const paintStain = (c, s) => {
+  const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, 'rgba(120,160,40,.75)');
+  g.addColorStop(0.8, 'rgba(120,160,40,.45)');
+  g.addColorStop(0.93, 'rgba(201,230,103,.9)');
+  g.addColorStop(0.97, 'rgba(63,90,18,.9)');
+  g.addColorStop(1, 'rgba(63,90,18,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, s, s);
+};
+let gasArt = null;
+function gasPictures() {
+  return (gasArt ||= {
+    puffs: [1, 2, 3, 4].map((n) => paintTexture(256, paintGas(n))),
+    line: paintTexture(128, paintStinkLine),
+    bubble: paintTexture(64, paintBubble),
+    stain: paintTexture(256, paintStain),
+    floor: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+    dome: new THREE.SphereGeometry(1, 24, 16),
+  });
+}
+/* Everything you see of one cloud. big is the ultimate: a wall of gas you cannot see through. */
+function gasLook(r, tall, big) {
+  const art = gasPictures(),
+    g = new THREE.Group(),
+    mats = [],
+    keep = (m) => (mats.push(m), m),
+    sprite = (map) => {
+      const m = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
+      g.add(m);
+      return m;
+    },
+    stain = new THREE.Mesh(art.floor, keep(new THREE.MeshBasicMaterial({ map: art.stain, transparent: true, depthWrite: false })));
+  stain.position.y = 0.2;
+  g.add(stain);
+  const puffs = [];
+  for (let i = 0, n = big ? 58 : 15; i < n; i++) {
+    /* the big one is thickest around the outside, so it hides whoever is inside */
+    const edge = big && i < 42,
+      a = i * 2.4 + rnd(-0.3, 0.3),
+      d = edge ? rnd(0.72, 0.92) : Math.sqrt(rnd(0, big ? 0.55 : 0.75)),
+      m = sprite(art.puffs[i % 4]);
+    m.material.color.set(pick(['#ffffff', '#f1ffd0', '#dcf0b8']));
+    puffs.push({
+      m,
+      a,
+      d: d * r,
+      y: big ? (edge ? [0.14, 0.46, 0.8][i % 3] : rnd(0.55, 1.05)) * tall : rnd(0.12, 0.6) * tall,
+      size: big ? rnd(12, 16) : rnd(5.5, 8.5),
+      wait: (d + rnd(0, 0.3)) * (big ? 0.4 : 0.16),
+      ph: rnd(0, 6.28),
+      way: i % 2 ? 1 : -1,
+    });
+  }
+  const lines = Array.from({ length: big ? 9 : 4 }, (_, i) => ({ m: sprite(art.line), a: i * 2.1, d: rnd(0.2, 0.85) * r, ph: i / (big ? 9 : 4) }));
+  /* bubbles */
+  const n = big ? 260 : 44,
+    at = new Float32Array(n * 3),
+    col = new Float32Array(n * 3),
+    bits = Array.from({ length: n }, (_, i) => {
+      _c.set(pick([GAS.light, GAS.shine, '#a4e03c', '#7fc423']));
+      col.set([_c.r, _c.g, _c.b], i * 3);
+      return { a: rnd(0, 6.28), d: Math.sqrt(Math.random()) * r * 0.95, ph: Math.random(), up: rnd(0.12, 0.34), spin: rnd(-0.5, 0.5) };
+    }),
+    geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const dots = new THREE.Points(
+    geo,
+    keep(
+      new THREE.PointsMaterial({
+        size: big ? 0.62 : 0.5,
+        map: art.bubble,
+        vertexColors: true,
+        transparent: true,
+        alphaTest: 0.3,
+        depthWrite: false,
+        fog: false,
+      }),
+    ),
+  );
+  dots.frustumCulled = false;
+  dots.renderOrder = 2;
+  g.add(dots);
+  /* hides the sky and the far side of the street from anyone inside */
+  let dome = null;
+  if (big) {
+    dome = new THREE.Mesh(
+      art.dome,
+      keep(new THREE.MeshBasicMaterial({ color: SMOG.color, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false })),
+    );
+    dome.renderOrder = -1;
+    g.add(dome);
+  }
+  g.userData.step = (age, left) => {
+    const fade = clamp(left / 0.8, 0, 1),
+      gone = 1 - fade,
+      eye = cam.position,
+      clear = big ? 1 - 0.55 * SMOG.mine : 1;
+    stain.scale.setScalar(r * Math.min(1, age * (big ? 2.2 : 5) + 0.05));
+    stain.material.opacity = 0.75 * fade;
+    for (const q of puffs) {
+      const t = clamp((age - q.wait) / 0.45, 0, 1) - 1,
+        pop = age < q.wait ? 0.001 : 1 + 2.7 * t * t * t + 1.7 * t * t, /* shoots past full size and settles */
+        a = q.a + age * 0.09 * q.way,
+        d = q.d * (0.35 + 0.65 * Math.min(1, pop)) * (1 + gone * 0.15),
+        beat = Math.sin(age * 2.1 + q.ph);
+      q.m.position.set(Math.cos(a) * d, q.y * Math.min(1, pop) + beat * 0.35 + gone * 2.5, Math.sin(a) * d);
+      const size = q.size * Math.max(0.001, pop) * (1 + gone * 0.3);
+      q.m.scale.set(size * (1 + beat * 0.05), size * (1 - beat * 0.05), 1);
+      q.m.material.rotation = Math.sin(age * 0.8 + q.ph) * 0.16;
+      /* puffs right in front of your face fade out, so they never fill the whole screen */
+      const far = Math.hypot(g.position.x + q.m.position.x - eye.x, g.position.y + q.m.position.y - eye.y, g.position.z + q.m.position.z - eye.z),
+        near = clamp((far - q.size * 0.4) / (q.size * 0.5), 0, 1);
+      q.m.material.opacity = (big ? 0.96 : 0.78) * fade * near * clear;
+      q.m.visible = near > 0;
+    }
+    for (const q of lines) {
+      const k = (age * 0.38 + q.ph) % 1;
+      q.m.position.set(Math.cos(q.a) * q.d, tall * (0.35 + k * 0.95), Math.sin(q.a) * q.d);
+      q.m.scale.set(big ? 3.2 : 2, (big ? 5.5 : 3.4) * (0.6 + k * 0.4), 1);
+      q.m.material.opacity = Math.sin(k * Math.PI) * 0.9 * fade * Math.min(1, age * 2);
+    }
+    const grown = Math.min(1, age * (big ? 1.6 : 4));
+    for (let i = 0; i < n; i++) {
+      const b = bits[i],
+        k = (b.ph + age * b.up) % 1,
+        a = b.a + age * b.spin + Math.sin(age * 1.7 + b.ph * 20) * 0.08;
+      at[i * 3] = Math.cos(a) * b.d * grown;
+      at[i * 3 + 1] = 0.3 + k * tall * 1.1;
+      at[i * 3 + 2] = Math.sin(a) * b.d * grown;
+    }
+    geo.attributes.position.needsUpdate = true;
+    dots.material.opacity = fade;
+    if (dome) {
+      dome.scale.set(r * 1.02, tall * 1.6, r * 1.02);
+      dome.material.opacity = SMOG.k * fade * (0.97 - 0.35 * SMOG.mine);
+      dome.visible = SMOG.k > 0.01;
+    }
+  };
+  g.userData.done = () => {
+    geo.dispose();
+    for (const m of mats) m.dispose();
+  };
+  g.userData.step(0, 9);
+  return g;
+}
+/* What the skunk's ultimate does to your eyes. Inside it, the world's fog closes in and turns green. */
+const SMOG = {
+  color: '#86ab2f',
+  k: 0,
+  mine: 0,
+  look(dt, on) {
+    const fog = G.scene?.fog;
+    if (!fog) return;
+    if (fog !== this.fog) {
+      this.fog = fog;
+      this.clean = { color: fog.color.clone(), near: fog.near, far: fog.far };
+      this.green = new THREE.Color(this.color);
+    }
+    const p = cam.position,
+      z =
+        on &&
+        G.zones.find((q) => q.smog && !q.gone && Math.hypot(p.x - q.x, p.z - q.z) < q.r * 0.96 && p.y > q.y - 3 && p.y < q.y + q.tall * 1.3),
+      full = z ? clamp((z.until - G.t) / 0.8, 0, 1) * clamp((G.t - z.born) * 2.5, 0, 1) : 0;
+    this.k = on ? lerp(this.k, full, 1 - Math.exp(-9 * dt)) : 0;
+    if (z) this.mine = z.u === G.me ? 1 : 0;
+    if (this.k < 0.004) {
+      this.k = 0;
+      if (this.set) {
+        fog.color.copy(this.clean.color);
+        fog.near = this.clean.near;
+        fog.far = this.clean.far;
+        this.set = false;
+      }
+      return;
+    }
+    this.set = true;
+    const k = this.k,
+      close = Math.pow(1 - k, 3); /* drops fast at first, then settles */
+    fog.color.copy(this.clean.color).lerp(this.green, Math.min(1, k * 1.6));
+    fog.near = lerp(this.mine ? 5 : 1.5, this.clean.near, close);
+    fog.far = lerp(this.mine ? 40 : 17, this.clean.far, close);
+  },
+};
+/* Is there a wall of gas between these two spots? Up close you can still make each other out. */
+function smoked(a, b, who) {
+  if (!G.zones.length) return false;
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    l = Math.hypot(dx, dz);
+  if (l < 11) return false;
+  return G.zones.some((z) => {
+    if (!z.smog || z.gone || (who && z.u === who && l < 32)) return false;
+    const k = clamp(((z.x - a.x) * dx + (z.z - a.z) * dz) / (l * l), 0, 1),
+      y = a.y + (b.y - a.y) * k;
+    return Math.hypot(a.x + dx * k - z.x, a.z + dz * k - z.z) < z.r * 0.88 && y > z.y - 4 && y < z.y + z.tall;
+  });
+}
+/* A green cloud that hurts and makes people sick. big is the ultimate. */
+function gasCloud(u, x, y, z, a, big) {
   let tick = 0;
-  addZone(u, {
-    gas: !follow,
+  const tall = a.tall || 5.5,
+    shape = gasLook(a.r, tall, big);
+  return addZone(u, {
+    gas: !big,
+    smog: !!big,
+    shape,
+    tall,
     x,
     y: groundY(x, y + 1, z),
     z,
     r: a.r,
     dur: a.dur,
-    col: '#a8c94a',
-    op: 0.16,
+    end: () => shape.userData.done(),
     step(c, dt) {
-      if (follow) {
-        if (u.dead) c.gone = 1;
-        c.x = u.x;
-        c.y = u.y;
-        c.z = u.z;
-        c.m.position.set(u.x, u.y, u.z);
-      }
-      const q = Math.random() * 6.28,
-        d = Math.sqrt(Math.random()) * a.r;
-      if (Math.random() < 0.5)
-        FX.puff(
-          c.x + Math.cos(q) * d,
-          c.y + rnd(0.5, 3),
-          c.z + Math.sin(q) * d,
-          rnd(3, 6),
-          1.1,
-          pick(['#a8c94a', '#c4dd6a', '#7f9d33']),
-          0.34,
-          1.2,
-        );
+      shape.userData.step(G.t - c.born, c.until - G.t);
       tick += dt;
       if (tick < 0.25) return;
       for (const e of enemies(u))
-        if (Math.hypot(e.x - c.x, e.z - c.z) < a.r + e.r * 0.4 && Math.abs(e.y - c.y) < 7 && !e.safe) {
+        if (Math.hypot(e.x - c.x, e.z - c.z) < a.r + e.r * 0.4 && e.y - c.y < (big ? tall : 7) && e.y - c.y > -7 && !e.safe) {
           damage(e, a.dps * tick, u, { kind: 'ability', gun: a.name });
           /* the big cloud spreads from anyone who dies in it */
-          if (e.dead && follow) gasCloud(u, e.x, e.y, e.z, { ...u.h.E, name: a.name });
+          if (e.dead && big) gasCloud(u, e.x, e.y, e.z, { ...HEROES.skunk.E, name: a.name });
           if (!(e.sick > G.t)) SND.play('gasp', e.me ? undefined : e.x, e.z);
           e.sick = G.t + 0.8;
           e.slow = G.t + 0.4;
@@ -14115,6 +14373,21 @@ function gasCloud(u, x, y, z, a, follow) {
       tick = 0;
     },
   });
+}
+/* The can she throws. */
+let canGeo = null;
+function sprayCan() {
+  if (!canGeo) {
+    const g = new Geo();
+    g.cyl('#7fb52a', 0, 0, 0, 0.42, 1.15);
+    g.cyl('#2b2527', 0, 0.05, 0, 0.435, 0.34);
+    g.cyl('#f4f0e4', 0, 0.05, 0, 0.445, 0.1);
+    g.cyl('#c9ccd0', 0, 0.64, 0, 0.34, 0.16);
+    g.cyl('#c9ccd0', 0, -0.6, 0, 0.4, 0.08);
+    g.cyl('#f4f0e4', 0, 0.82, 0, 0.17, 0.24);
+    canGeo = g.build();
+  }
+  return new THREE.Mesh(canGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }));
 }
 /* The skunk's own bullets set her clouds off. */
 function lightGas(u, bullets) {
@@ -14989,13 +15262,21 @@ const AB = {
   puddle(u, a) {
     const land = (p) => {
       SND.play('stink', p.x, p.z);
+      FX.burst(p.x, p.y + 0.5, p.z, GAS.light, 26, 18, 0.5);
+      FX.ring(p.x, p.y, p.z, a.r, GAS.light, 0.35, 0.8);
       gasCloud(u, p.x, p.y, p.z, a);
     };
-    shootBall(u, { col: '#a8c94a', size: 0.6, v: 78, up: 8, g: 60, trail: '#c4dd6a', onFoe: (e, p) => land(p), end: land });
+    /* zombies spit goo instead of throwing a can */
+    shootBall(u, { ...(u.zombie ? {} : { shape: sprayCan() }), col: '#a8c94a', size: 0.6, v: 78, up: 8, g: 60, trail: '#c4dd6a', onFoe: (e, p) => land(p), end: land });
     return true;
   },
   stinkAura(u, a) {
-    SND.play('toot', u.x, u.z, 1.6, { pitch: 0.7 });
+    SND.play('toot', u.x, u.z, 1.9, { pitch: 0.5 });
+    SND.play('stink', u.x, u.z, 1.4, { pitch: 0.7 });
+    FX.ring(u.x, u.y, u.z, a.r * 1.15, GAS.light, 0.6, 0.9);
+    FX.ring(u.x, u.y, u.z, a.r * 0.7, GAS.shine, 0.4, 0.8);
+    FX.burst(u.x, u.y + 1.5, u.z, GAS.light, 60, 34, 0.9, 12);
+    ev('shakeAt', u.x, u.z, 0.7);
     gasCloud(u, u.x, u.y, u.z, a, true);
     return true;
   },
@@ -16811,7 +17092,7 @@ function botThink(u) {
         (ai.hurtBy === e && t - (ai.hurtT || 0) < 2) ||
         e.mark > t;
     if (!front && !noisy && ai.tgt !== e) continue;
-    if (!canSee(u, e)) continue;
+    if (!canSee(u, e) || smoked(u, e, u)) continue;
     const s = d * (e === ai.tgt ? 0.65 : 1) * (0.55 + (0.45 * e.hp) / e.max) * (e.h.role === 'Tank' ? 1.2 : 1) * teamFocus(u, e);
     if (s < bs) {
       bs = s;
@@ -16894,8 +17175,8 @@ const BOT_RULES = {
   mark: { want: (s) => (s.d < 95 ? 0.8 : 0), aim: (s) => s.chest },
   teleBat: { want: (s) => (s.d < 78 ? 0.7 : 0) },
   gasBoost: { leap: 26, want: (s) => (s.hurt && s.low ? 0.8 : s.d < 14 ? 0.3 : !s.e && s.left > 25 && s.left < 110 ? 0.2 : 0) },
-  puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.75 : 0), aim: (s) => lob(s, 78, 8, 60) },
-  stinkAura: { close: 1, want: (s) => (s.d < 30 ? 0.85 : 0) },
+  puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.4 : 0), aim: (s) => lob(s, 78, 8, 60) },
+  stinkAura: { close: 1, want: (s) => (s.d < 23 ? 0.85 : 0) },
   slugger: { close: 1, want: (s) => (s.d < 32 ? 0.9 : 0) },
   vine: { want: (s) => (s.d > 14 && s.d < 60 && !s.low ? 0.45 : 0), aim: (s) => s.chest },
   coconut: { want: (s) => (s.d < 85 ? 0.7 : 0), aim: (s) => lead(s, 120) },
@@ -17002,7 +17283,7 @@ const wantsClose = (u) =>
   ['Q', 'E', 'X'].some((k) => BOT_RULES[u.h[k].k].close && (k === 'X' ? u.ult >= u.h.X.cost : u.cds[k].n > 0));
 /* These want to be right on top of someone. */
 const rushing = (u) =>
-  u.bat > G.t || u.copter > G.t || u.frenzy > G.t || u.under > G.t || (u.ultT > G.t && u.h.X.k === 'stinkAura');
+  u.bat > G.t || u.copter > G.t || u.frenzy > G.t || u.under > G.t;
 function botAbilities(u, e) {
   if (u.safe) return;
   /* the second part of something they already started */
@@ -18876,7 +19157,7 @@ const Waves = (RULES.waves = {
           u = new Unit(1, hero, { name: z.name });
         u.zombie = kind;
         u.h = { ...u.h, name: z.name, short: z.name, hp: z.hp, speed: z.speed, P: { k: 'none' } };
-        u.h.Q = { ...HEROES.skunk.E, name: 'Rotten spit', dps: 14, dur: 3.5, r: 6.5, boom: 0 };
+        u.h.Q = { ...HEROES.skunk.E, n: 1, name: 'Rotten spit', dps: 14, dur: 3.5, r: 6.5, boom: 0 };
         u.brain = zombieStep;
         if (kind === 'boss') Object.assign(u, { tall: 8.6, r: 2 });
         u.dead = true;
@@ -26323,7 +26604,8 @@ const Overlay = {
     if ((this.checkT -= dt) > 0) return;
     this.checkT = 0.1;
     const { x, y, z } = cam.position;
-    for (const e of G.units) if (e.team !== u.team && !e.dead) this.seen.set(e.id, los(x, y, z, e.x, e.y + e.h1 * 0.9, e.z));
+    for (const e of G.units) if (e.team !== u.team && !e.dead) 
+      this.seen.set(e.id, los(x, y, z, e.x, e.y + e.h1 * 0.9, e.z) && !smoked(cam.position, e, u));
   },
   healthBars(u, px, cx, cy) {
     const t = G.t;
@@ -28328,6 +28610,7 @@ function draw(dt) {
   const u = G.me,
     still = IN.paused && !Net.on ? 0 : dt,
     playingNow = u && (inMatch() || G.state === 'over');
+  if (Clip.on || AutopsyShow.on || !playingNow) SMOG.look(dt, false);
   if (Clip.on) {
     Clip.draw(dt);
     return;
@@ -28352,6 +28635,7 @@ function draw(dt) {
   R.shadowMap.needsUpdate = !Speed.now.lite || shadowTurn;
   if (playingNow) moveShadows(u.x, u.z + (u.dead ? 0 : -Math.cos(u.yaw) * 18));
   else moveShadows(0, -28);
+  if (playingNow) SMOG.look(dt, true);
   Picture.draw(G.scene, cam, playingNow && !u.dead && !scopedIn(u) && G.state !== 'over' && GunView);
   Overlay.draw(dt);
 }

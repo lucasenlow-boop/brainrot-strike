@@ -1521,7 +1521,14 @@ const HEROES = {
     c2: '#241610',
     guns: ['MP5', 'SCARL', 'M870', 'Vector'],
     sides: ['Glock17', 'Luger'],
-    P: { k: 'killHeal', name: 'Fresh Meat', heal: 40, d: 'Every kill heals her for 40 and gets Pounce ready again right away.' },
+    /* her melee attack */
+    claws: { tear: 2.2, bleed: 10, bleedTime: 3 },
+    P: {
+      k: 'killHeal',
+      name: 'Fresh Meat',
+      heal: 40,
+      d: 'Every kill heals her for 40 and gets Pounce ready again right away. Her melee is a claw swipe that takes off the arm or leg she looks at and makes them bleed.',
+    },
     Q: {
       k: 'dash',
       name: 'Sprint Burst',
@@ -1530,7 +1537,9 @@ const HEROES = {
       dist: 25,
       time: 0.2,
       dmg: 50,
-      d: 'Bursts 25 studs the way she is moving and scratches anyone she runs through for 50. Holds 2 charges.',
+      bleed: 14,
+      bleedTime: 4,
+      d: 'Drops to all fours and bursts 25 studs the way she is moving. Anyone in the way gets slashed for 50 and bleeds for 14 a second for 4 seconds. Holds 2 charges.',
     },
     E: {
       k: 'maul',
@@ -1544,15 +1553,21 @@ const HEROES = {
       d: 'Leaps on someone, pins them down, and bites 3 times for 40 each. Every bite heals her for 25. Anyone under 20% health gets finished off.',
     },
     X: {
-      k: 'zoomies',
-      name: 'Zoomies',
+      k: 'headhunt',
+      name: 'Head Hunter',
       cost: 1800,
-      dur: 7,
+      dur: 10,
+      tool: 'paws' /* she needs all four, so lost limbs grow back */,
+      fast: 1.85,
       see: 60,
-      dmg: 75,
-      kb: 52,
-      fire: 24,
-      d: 'Loses her mind for 7 seconds. Runs 70% faster, shoots 30% faster, sees enemies through walls, bowls people over for 75 damage, and leaves burning tracks behind her.',
+      reach: 48 /* how far away she can lock on */,
+      lock: 0.4 /* seconds of looking at someone to lock on */,
+      v: 105,
+      rest: 0.55 /* between two bites */,
+      tough: 0.3,
+      boss: 1500,
+      wave: { r: 8.5, dmg: 45, kb: 34, up: 15 },
+      d: 'Runs on all fours for 10 seconds and takes 30% less damage. Look at an enemy to lock on, then shoot to pounce. She bites their head clean off, and a shock wave rolls down the path she took for 45 damage.',
     },
   },
   eagle: {
@@ -1644,7 +1659,7 @@ const HEROES = {
       tear: 3,
       bleed: 15,
       bleedTime: 4,
-      d: 'One wide swipe for 90 damage that often takes a limb with it. They bleed for 15 a second for 4 seconds, and he sees them through walls while they do.',
+      d: 'One wide swipe for 90 damage that rips off the arm or leg closest to where he looks. They bleed for 15 a second for 4 seconds, and he sees them through walls while they do.',
     },
     E: {
       k: 'mark',
@@ -1760,7 +1775,7 @@ const HEROES = {
       dmg: [18, 46],
       v: [52, 135],
       r: [4, 9],
-      blind: [1.4, 3.4],
+      blind: [2.8, 6.8],
       d: 'Hold to charge, let go to throw three pieces that spread out. The longer you hold, the harder they fly, from 18 up to 46 damage each, and the bigger the splat. Anyone who gets splatted cannot see much.',
     },
     X: {
@@ -12483,6 +12498,47 @@ const SOUNDS = {
       { w: 'sin', f: [300, 80], d: 0.14 },
     ],
   },
+  /* teeth going all the way through */
+  chomp: {
+    v: 1,
+    vary: 0.06,
+    push: 1.2,
+    layers: [
+      { n: 1, bp: [2600, 500], q: 1.4, d: 0.05, drive: 6, g: 1.4 },
+      { w: 'sin', f: [190, 34], fc: 0.06, d: 0.34, g: 1.6, drive: 3 },
+      { n: 1, bp: [1500, 420], q: 2, d: 0.07, at: 0.05, drive: 5, g: 1.3 },
+      { n: 1, bp: [2100, 600], q: 2, d: 0.06, at: 0.11, drive: 5, g: 1.2 },
+      { n: 1, bp: [800, 240], q: 2.5, d: 0.3, at: 0.13, drive: 3, g: 1.2 },
+    ],
+  },
+  /* the air cracking open, then rolling away */
+  sonic: {
+    v: 0.85,
+    vary: 0.08,
+    push: 1.2,
+    layers: [
+      { n: 1, lp: [7000, 500], d: 0.09, drive: 6, g: 1.3 },
+      { w: 'sin', f: [150, 28], fc: 0.08, d: 0.55, drive: 3, g: 1.3 },
+      { n: 1, bp: [2600, 260], q: 0.8, d: 0.6, at: 0.04, g: 0.8 },
+    ],
+  },
+  growl: {
+    v: 0.8,
+    vary: 0.08,
+    layers: [
+      { w: 'saw', f: [96, 62], d: 0.95, a: 0.08, drive: 5, vib: [27, 0.22], lp: 1100, g: 1, hold: 1 },
+      { n: 1, bp: [420, 260], q: 2, d: 0.9, a: 0.1, g: 1, drive: 3 },
+    ],
+  },
+  gallop: {
+    v: 0.42,
+    vary: 0.14,
+    layers: [
+      { n: 1, lp: [700, 150], d: 0.07, g: 1.2, drive: 2 },
+      { w: 'sin', f: [120, 46], d: 0.08, g: 1 },
+      { n: 1, lp: [620, 140], d: 0.06, at: 0.07, g: 0.9, drive: 2 },
+    ],
+  },
   turbo: {
     v: 0.62,
     layers: [
@@ -13511,6 +13567,28 @@ const Gore = {
     this.fountain(x, y, z, 1);
     this.floorStain(x, y, z, 1.7);
   },
+  /* Bitten off. The head stays in her mouth for a moment before she spits it out. */
+  headOff(u, by, dir) {
+    const s = Necks.get(u.hero),
+      y = u.y + s.y * (u.h1 / u.tall) * (u.tall / (u.big ? 6 : 5));
+    SND.play('tear', u.me ? undefined : u.x, u.z);
+    this.fountain(u.x, y, u.z, 1.5);
+    FX.spray([u.x, y, u.z], [dir[0], 0.6, dir[2]], BLOOD[1], 34, 26, 0.7);
+    for (let i = 0; i < 3; i++) this.fling(this.meat, u.x, y, u.z, dir[0] * 10 + rnd(-8, 8), rnd(8, 18), dir[2] * 10 + rnd(-8, 8), rnd(0.6, 1));
+    for (let i = 0; i < 5; i++) this.floorStain(u.x + dir[0] * i * 1.4 + rnd(-1, 1), y, u.z + dir[2] * i * 1.4 + rnd(-1, 1), rnd(0.8, 1.9));
+    if (by && !by.dead) by.jaws = { hero: u.hero, until: G.t + 0.5 };
+    else this.spitHead({ x: u.x, y: u.y, z: u.z, yaw: 0, r: 1, tall: 5 }, u.hero);
+  },
+  spitHead(u, hero) {
+    const fx = -Math.sin(u.yaw),
+      fz = -Math.cos(u.yaw),
+      side = Math.random() < 0.5 ? -1 : 1,
+      x = u.x + fx * 2.6,
+      z = u.z + fz * 2.6;
+    this.fling(Necks.get(hero).ball, x, u.y + 2.6, z, fx * 9 - fz * side * 13 + (u.vx || 0) * 0.5, 17, fz * 9 + fx * side * 13 + (u.vz || 0) * 0.5, 1);
+    if (this.on()) FX.burst(x, u.y + 2.6, z, BLOOD[0], 14, 12, 0.6, 30);
+    SND.play('wetDrop', x, z, 1.4);
+  },
   /* Blown to bits. */
   gib(u, dir) {
     const { fore } = animalGeo(u.hero),
@@ -13565,9 +13643,13 @@ const Gore = {
     this.floorStain(u.x + rnd(-0.6, 0.6), u.y + 1, u.z + rnd(-0.6, 0.6), rnd(0.22, 0.5));
     FX.burst(u.x, u.cy, u.z, BLOOD[0], 2, 3, 0.5, 30);
   },
-  /* Blood dripping from a missing limb. */
+  /* Blood dripping from a missing limb, or from claw marks. */
   drip(u) {
     if (!this.on()) return;
+    if (u.burn?.bleed) {
+      FX.burst(u.x, u.cy, u.z, pick(BLOOD), 7, 7, 0.6, 30);
+      this.floorStain(u.x + rnd(-0.7, 0.7), u.cy, u.z + rnd(-0.7, 0.7), rnd(0.4, 0.8));
+    }
     for (const l of LIMBS) {
       if (!u.gone[l]) continue;
       const [x, y, z] = limbSpot(u, l);
@@ -13737,6 +13819,13 @@ class Unit {
       slowK: 0,
       invis: 0,
       frenzy: 0,
+      quad: 0 /* how far down on all fours, from 0 to 1 */,
+      prey: null /* who the cheetah is locking on to */,
+      lockK: 0,
+      jaws: null /* whose head is in her mouth */,
+      bleeding: false,
+      dashAt: -9,
+      chompT: -9,
       dance: 0,
       bat: 0,
       wired: 0,
@@ -13795,7 +13884,7 @@ class Unit {
   }
   /* How far down crouching or losing both legs brings you. */
   get low() {
-    return Math.max(this.crouch * 1.5, this.fallen * this.tall * 0.36, this.sunk * this.tall * 0.62);
+    return Math.max(this.crouch * 1.5, this.quad * this.tall * 0.26, this.fallen * this.tall * 0.36, this.sunk * this.tall * 0.62);
   }
   get gun() {
     return this.guns[this.slot];
@@ -13902,7 +13991,7 @@ function addUlt(u, n) {
   }
 }
 /* Claws and blasts tear at a random limb. Bullets say which one they hit. */
-const dealsLimb = (o, amt) => !o.flatten && (o.kind === 'melee' || (o.blast && amt > 25));
+const dealsLimb = (o, amt) => !o.flatten && !o.behead && (o.kind === 'melee' || (o.blast && amt > 25));
 function damage(t, amt, src, o = {}) {
   if (Net.guest) return 0; /* only the host hurts anyone */
   if (t.dead || !live() || (src && src !== t && src.team === t.team) || t.safe || amt <= 0) return 0;
@@ -13917,6 +14006,7 @@ function damage(t, amt, src, o = {}) {
   amt *= Passive.guard(t, src, amt, o);
   if (src && src !== t && dealsLimb(o, amt)) o.part = o.part || pick(LIMBS);
   if (t.frozen > now) amt *= 1.6;
+  if (t.frenzy > now && src !== t) amt *= 1 - (t.h.X.tough || 0);
   /* big guns rip limbs off, but the rest of the body survives the first time */
   const tear = o.tear || 1,
     raw = amt;
@@ -13994,6 +14084,8 @@ function kill(t, src, o) {
   t.dash = t.charge = t.cast = t.dive = t.flung = null;
   t.again = {};
   t.aimLine = false;
+  t.prey = null;
+  t.bleeding = false;
   t.diedAt = G.t;
   if (src && src !== t) {
     src.st.k++;
@@ -14007,7 +14099,7 @@ function kill(t, src, o) {
       'k',
       Net.id(t),
       src ? Net.id(src) : -1,
-      (o.head ? 1 : 0) + (o.blast ? 4 : 0) + (o.flatten ? 8 : 0) + (o.trap ? 16 : 0),
+      (o.head ? 1 : 0) + (o.blast ? 4 : 0) + (o.flatten ? 8 : 0) + (o.trap ? 16 : 0) + (o.behead ? 32 : 0),
       KINDS.indexOf(o.kind),
       GUN_NAMES().indexOf(o.gun) < 0 ? o.gun || 0 : GUN_NAMES().indexOf(o.gun),
       LIMBS.indexOf(o.part),
@@ -14147,6 +14239,7 @@ const canFire = (u) =>
   u.swapT <= G.t &&
   u.dance <= G.t &&
   u.copter <= G.t &&
+  u.frenzy <= G.t &&
   !u.charge &&
   u.under <= G.t &&
   u.disarmed <= G.t &&
@@ -14276,14 +14369,14 @@ function fire(u) {
 }
 function startReload(u) {
   const g = u.gun;
-  if (u.reload || u.ammo[u.slot] >= g.mag || u.off || u.bat > G.t || !armsLeft(u)) return;
+  if (u.reload || u.ammo[u.slot] >= g.mag || u.off || u.bat > G.t || u.frenzy > G.t || !armsLeft(u)) return;
   u.reload = G.t + g.rel * (armsLeft(u) < 2 ? 1.5 : 1);
   u.reloadTime = u.reload - G.t;
   u.burstN = 0;
   if (u.me) ev('reload', g.mag - u.ammo[u.slot]);
 }
 function swapGun(u, i) {
-  if (i === u.slot || u.off) return;
+  if (i === u.slot || u.off || u.frenzy > G.t) return;
   if (i === 0 && armsLeft(u) < 2) {
     if (u.me) ev('toast', 'You need two arms for that gun');
     return;
@@ -14319,7 +14412,7 @@ function inFront(u, e, range, half) {
   return (-Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz) / d > Math.cos(rad(half));
 }
 function melee(u) {
-  if (u.meleeT > G.t || u.off || u.dance > G.t || u.cast) return;
+  if (u.meleeT > G.t || u.off || u.dance > G.t || u.cast || u.frenzy > G.t) return;
   u.meleeT = G.t + CFG.melee.cd;
   u.swing = 1;
   if (u.invis > G.t) u.invis = 0;
@@ -14337,8 +14430,48 @@ function melee(u) {
       }
     }
   if (!best) return;
-  damage(best, CFG.melee.dmg + (u.gun.does.stab || 0), u, { kind: 'melee', gun: 'Melee' });
-  SND.play('thud', best.x, best.z);
+  const c = u.h.claws;
+  damage(best, CFG.melee.dmg + (u.gun.does.stab || 0), u, {
+    kind: 'melee',
+    gun: c ? 'Claws' : 'Melee',
+    ...(c && { tear: c.tear, part: clawPart(u, best), dir: [best.x - u.x, 0, best.z - u.z] }),
+  });
+  SND.play(c ? 'slash' : 'thud', best.x, best.z);
+  if (!c) return;
+  makeBleed(u, best, 'Claws', c);
+  clawMarks(best);
+}
+/* ---------- claws ---------- */
+/* The arm or leg that is closest to where you are looking. */
+function clawPart(u, e) {
+  const [dx, dy, dz] = u.dir();
+  let best = null,
+    most = -9;
+  for (const l of LIMBS) {
+    if (e.gone[l]) continue;
+    const [x, y, z] = limbSpot(e, l),
+      k = ((x - u.x) * dx + (y - u.eyeY) * dy + (z - u.z) * dz) / (Math.hypot(x - u.x, y - u.eyeY, z - u.z) || 1);
+    if (k > most) {
+      most = k;
+      best = l;
+    }
+  }
+  return best || pick(LIMBS);
+}
+function makeBleed(u, e, name, { bleed, bleedTime }) {
+  if (Net.guest || e.dead || e.safe) return;
+  e.burn = { until: G.t + bleedTime, dps: bleed, by: u, gun: name, next: G.t + 0.5, bleed: 1 };
+}
+/* Three red cuts hanging in the air where the claws went through. */
+function clawMarks(e) {
+  const a = Math.random() * 6.28,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  for (let i = -1; i < 2; i++) {
+    const y = e.cy + i * 0.55;
+    FX.tracer([e.x - c * 2.6, y + 1, e.z - s * 2.6], [e.x + c * 2.6, y - 0.9, e.z + s * 2.6], i ? '#ff5a3c' : '#fff3dc', 2.6, 0.24);
+  }
+  ev('clawed', e);
 }
 </script>
 <script>
@@ -14363,7 +14496,6 @@ const locked = (u, g) => g.trait.k === 'steady' && u.streak >= 4,
 function fireSpeed(u, g) {
   const k = g.trait.k;
   return (
-    (u.frenzy > G.t ? 1.3 : 1) *
     (u.banana > G.t ? HEROES.monkey.Q.rate : 1) *
     (u.wired > G.t ? 1.2 : 1) *
     (k === 'ramp' ? 1 + Math.min(0.4, u.pat * 0.02) : 1) *
@@ -14992,6 +15124,8 @@ function groundY(x, y, z) {
 }
 /* Something that stays on the map for a while. Most are a colored circle on the ground, but shape can be any mesh. */
 function addZone(u, o) {
+  /* nobody owns it, it is only there to look at */
+  u = u || { team: -1 };
   const m = o.shape || new THREE.Group(),
     flat = (geo, y, opacity) => {
       const part = new THREE.Mesh(
@@ -16083,7 +16217,7 @@ function repeat(u, k) {
   }
   if (u.invis > G.t) u.invis = 0;
   ev('cast', u, u.h[k], true);
-  Net.cast(u, k, true);
+  Net.cast(u, k, true, u.h[k].k === 'headhunt' ? u.preyId / 100 : undefined);
   return true;
 }
 function stepOffers(u) {
@@ -16092,6 +16226,194 @@ function stepOffers(u) {
     if (!next || G.t < next.until) continue;
     u.again[k] = null;
     next.late?.();
+  }
+}
+/* ---------- the cheetah's hunt ----------
+   She looks at somebody to lock on, pounces, bites their head off, and a shock wave follows down her path. */
+function huntPick(u, a) {
+  const [dx, dy, dz] = u.dir();
+  let best = null,
+    most = 0.93;
+  for (const e of enemies(u)) {
+    const x = e.x - u.x,
+      y = e.cy - u.eyeY,
+      z = e.z - u.z,
+      d = Math.hypot(x, y, z) || 1,
+      /* up close they fill more of the screen, and it holds on to who it already has */
+      k = (x * dx + y * dy + z * dz) / d + (e === u.prey ? 0.03 : 0) + clamp((14 - d) * 0.012, 0, 0.12);
+    if (k > most && d < a.reach && !e.safe && !hidden(e, u) && canSee(u, e)) {
+      most = k;
+      best = e;
+    }
+  }
+  return best;
+}
+const huntReady = (u) => !!u.prey && u.lockK >= 1 && !u.prey.dead && !u.prey.safe && !u.dash && !u.off && legsLeft(u) > 0;
+function huntOffer(u, a, wait) {
+  if (u.frenzy - G.t < wait) return;
+  offer(u, a, u.frenzy - G.t, () => huntPounce(u, a), { wait, ok: () => huntReady(u), good: () => true });
+}
+function huntPounce(u, a) {
+  const e = u.prey;
+  if (!e || e.dead || e.safe || u.off) return false;
+  u.preyId = Net.id(e);
+  const path = [[u.x, u.y, u.z]];
+  u.dash = {
+    t: G.t + dist3(u, e) / a.v + 0.35,
+    vx: 0,
+    vz: 0,
+    vy: 0,
+    v: a.v,
+    home: e,
+    path,
+    touch: (x) => huntBite(u, a, x, path),
+    land: () => huntWave(u, a, path),
+  };
+  const dir = [(e.x - u.x) / (dist3(u, e) || 1), 0, (e.z - u.z) / (dist3(u, e) || 1)];
+  pathRing([u.x, u.y + 1.8, u.z], dir, 5.5, '#ffffff');
+  dustRing(u.x, u.y, u.z, 2.6, '#e2d2b4', 8);
+  SND.play('cry_cheetah', u.me ? undefined : u.x, u.z, 1.1, { pitch: 0.8 });
+  SND.play('sprint', u.x, u.z, 1.3);
+  if (u.me) ev('zoomOut', 42);
+  huntOffer(u, a, a.rest);
+  return true;
+}
+/* Flies at whoever she picked, and turns to face them on the way. */
+function chase(u, d) {
+  const e = d.home;
+  if (e.dead || e.safe) {
+    d.home = d.touch = null;
+    d.t = 0;
+    return;
+  }
+  const x = e.x - u.x,
+    y = e.y + (e.big ? 1.6 : 0.8) - u.y,
+    z = e.z - u.z,
+    l = Math.hypot(x, y, z) || 1;
+  d.vx = (x / l) * d.v;
+  d.vz = (z / l) * d.v;
+  d.vy = u.wall > G.t ? 45 : (y / l) * d.v;
+  u.yaw += angDiff(Math.atan2(-x, -z), u.yaw) * 0.3;
+  u.pitch = lerp(u.pitch, Math.atan2(e.y + e.h1 * 0.85 - u.eyeY, Math.hypot(x, z)), 0.3);
+  const last = d.path[d.path.length - 1];
+  if (Math.hypot(u.x - last[0], u.y - last[1], u.z - last[2]) > 4) d.path.push([u.x, u.y, u.z]);
+}
+function huntBite(u, a, e, path) {
+  const l = Math.hypot(e.x - path[0][0], e.z - path[0][2]) || 1,
+    dir = [(e.x - path[0][0]) / l, 0, (e.z - path[0][2]) / l],
+    boss = e.zombie === 'boss';
+  path.push([e.x, e.y, e.z]);
+  /* she keeps going, right over the body */
+  u.vx = dir[0] * 40;
+  u.vz = dir[2] * 40;
+  u.vy = 17;
+  u.kb = G.t + 0.3;
+  u.ground = false;
+  u.prey = null;
+  u.lockK = 0;
+  SND.play('chomp', u.me || e.me ? undefined : e.x, e.z);
+  ev('chomped', u, e);
+  damage(e, boss ? a.boss : 99999, u, { kind: 'melee', gun: a.name, behead: boss ? 0 : 1, dir });
+  huntWave(u, a, path);
+}
+/* Rings of air roll down the path she took, one after the other, and throw everyone near it aside. */
+function huntWave(u, a, path) {
+  const spots = [];
+  let left = 0;
+  for (let i = 1; i < path.length; i++) {
+    const from = path[i - 1],
+      way = path[i].map((v, k) => v - from[k]),
+      l = Math.hypot(...way);
+    if (l < 0.1) continue;
+    for (; left < l; left += 5) spots.push({ at: from.map((v, k) => v + (way[k] * left) / l), dir: way.map((v) => v / l) });
+    left -= l;
+  }
+  if (!spots.length) return;
+  const { r, dmg, kb, up } = a.wave,
+    hit = new Set(),
+    GAP = 0.03;
+  let next = 0;
+  SND.play('sonic', u.me ? undefined : u.x, u.z);
+  addZone(u, {
+    shape: new THREE.Group(),
+    x: u.x,
+    y: u.y,
+    z: u.z,
+    dur: spots.length * GAP + 0.1,
+    step(q) {
+      for (; next < spots.length && G.t - q.born >= next * GAP; next++) {
+        const { at, dir } = spots[next],
+          end = next === spots.length - 1,
+          far = end ? r * 1.35 : r;
+        pathRing([at[0], at[1] + 2, at[2]], dir, far, next % 2 ? '#ffe9b8' : '#ffffff');
+        const floor = groundY(at[0], at[1] + 1, at[2]);
+        if (at[1] - floor < 6) {
+          FX.ring(at[0], floor, at[2], far, '#ffffff', 0.45, 0.6);
+          for (const s of [-1, 1]) FX.puff(at[0] + dir[2] * s * 3, floor + 0.8, at[2] - dir[0] * s * 3, 3.4, 0.6, '#e2d2b4', 0.5, 1.6);
+        }
+        if (end) {
+          FX.boom(at[0], at[1] + 2, at[2], far, '#ffffff', 0.3, 0.35);
+          ev('shakeAt', at[0], at[2], 0.7);
+        }
+        for (const e of enemies(u)) {
+          if (hit.has(e) || e.safe || Math.hypot(e.x - at[0], e.y - at[1], e.z - at[2]) > far + e.r) continue;
+          hit.add(e);
+          /* away from the path, to whichever side they are on */
+          const side = Math.sign((e.x - at[0]) * dir[2] - (e.z - at[2]) * dir[0]) || 1;
+          damage(e, dmg, u, { kind: 'ability', gun: a.name, dir: [dir[2] * side, 0, -dir[0] * side] });
+          if (!e.dead) push(e, dir[2] * side + dir[0] * 0.5, -dir[0] * side + dir[2] * 0.5, up, kb);
+          SND.play('thwack', e.x, e.z, 0.8);
+        }
+      }
+    },
+  });
+}
+/* A hoop of air around a path, that grows and fades. */
+const hoopGeo = once(() => new THREE.RingGeometry(0.8, 1, 40));
+function pathRing(at, dir, r, color, time = 0.42) {
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+    m = new THREE.Mesh(hoopGeo(), mat);
+  m.lookAt(...dir);
+  m.scale.setScalar(0.01);
+  addZone(null, {
+    shape: m,
+    x: at[0],
+    y: at[1],
+    z: at[2],
+    dur: time,
+    end: () => mat.dispose(),
+    step(q) {
+      const k = clamp((G.t - q.born) / time, 0, 1);
+      m.scale.setScalar(Math.max(0.01, r * (1 - (1 - k) ** 3)));
+      mat.opacity = 0.8 * (1 - k) ** 1.5;
+    },
+  });
+}
+/* Every tick of the hunt. Runs on everybody's computer, so whoever is being hunted hears it coming. */
+function stepHunt(u, dt) {
+  const a = u.h.X,
+    t = G.t;
+  if (!(u.pickT > t && u.pickT < t + 1)) {
+    u.pickT = t + 0.06;
+    const e = u.dash?.home || (u.dash ? null : huntPick(u, a));
+    if (e !== u.prey) u.lockK = 0;
+    u.prey = e;
+  }
+  if (u.prey && !u.dash && !u.off) {
+    const was = u.lockK;
+    u.lockK = Math.min(1, was + dt / a.lock);
+    if (u.me && was < 1 && u.lockK >= 1) SND.play('mark');
+  }
+  if (u.prey?.me && !(u.beatT > t && u.beatT < t + 1)) {
+    u.beatT = t + 0.5;
+    SND.play('heartbeat', undefined, undefined, 1.5);
+  }
+  const speed = Math.hypot(u.vx, u.vz);
+  if (u.ground && speed > 8 && !(u.pawT > t && u.pawT < t + 1)) {
+    u.pawT = t + clamp(5.2 / speed, 0.13, 0.4);
+    SND.play('gallop', u.me ? undefined : u.x, u.z);
+    FX.puff(u.x, u.y + 0.5, u.z, 2.6, 0.5, '#e2d2b4', 0.45, 1);
+    FX.burst(u.x, u.y + 0.2, u.z, '#b89b72', 4, 9, 0.4, 34);
   }
 }
 /* A heavy landing. Everyone close gets thrown into the air. */
@@ -16126,6 +16448,7 @@ function useAbility(u, k) {
   if (u.off || u.cast || u.dance > G.t || !(live() || G.state === 'setup')) return false;
   if (repeat(u, k)) return true;
   const a = u.h[k];
+  if (k === 'X' && u.frenzy > G.t) return false; /* already hunting */
   if ((u.held || !legsLeft(u)) && ['stampede', 'dash', 'maul', 'deathRoll', 'launch', 'gasBoost'].includes(a.k)) return false;
   if (k === 'X') {
     if (u.ult < a.cost) {
@@ -16530,8 +16853,15 @@ const AB = {
     }
     const l = Math.hypot(x, z),
       v = a.dist / a.time;
-    u.dash = { t: G.t + a.time, vx: (x / l) * v, vz: (z / l) * v, cut: { dmg: a.dmg, name: a.name, hit: new Set() } };
-    FX.burst(u.x, u.y + 1, u.z, u.h.c1, 12, 9, 0.4);
+    u.dash = { t: G.t + a.time, vx: (x / l) * v, vz: (z / l) * v, cut: { dmg: a.dmg, name: a.name, bleed: a.bleed, bleedTime: a.bleedTime, hit: new Set() } };
+    u.dashAt = G.t;
+    FX.burst(u.x, u.y + 1, u.z, u.h.c1, 14, 12, 0.45);
+    FX.burst(u.x, u.y + 0.4, u.z, '#d8c3a2', 16, 14, 0.5, 30);
+    for (let i = 0; i < 5; i++)
+      FX.puff(u.x - (x / l) * (1 + i * 1.3) + rnd(-0.8, 0.8), u.y + 0.7, u.z - (z / l) * (1 + i * 1.3) + rnd(-0.8, 0.8), 3.4 - i * 0.3, 0.6, '#e2d2b4', 0.55, 1.4);
+    pathRing([u.x, u.y + 2, u.z], [x / l, 0, z / l], 4.6, u.h.c1);
+    if (u.me) ev('zoomOut', 22);
+    SND.play('swipe', u.x, u.z);
     SND.play('sprint', u.x, u.z);
     return true;
   },
@@ -16572,10 +16902,14 @@ const AB = {
     if (u.me) ev('swing', 'fist');
     return true;
   },
-  zoomies(u, a) {
-    u.frenzy = G.t + a.dur;
-    FX.ring(u.x, u.y, u.z, 9, u.h.c1, 0.5);
+  headhunt(u, a) {
+    Object.assign(u, { frenzy: G.t + a.dur, prey: null, lockK: 0, reload: 0, aimK: 0 });
+    FX.ring(u.x, u.y, u.z, 11, u.h.c1, 0.55);
+    FX.ring(u.x, u.y, u.z, 6, '#ffffff', 0.35);
+    dustRing(u.x, u.y, u.z, 4, '#e2d2b4', 12);
     SND.play('turbo', u.x, u.z);
+    SND.play('growl', u.me ? undefined : u.x, u.z);
+    huntOffer(u, a, 0.35);
     return true;
   },
   launch(u, a) {
@@ -16843,9 +17177,10 @@ const AB = {
     for (const e of enemies(u))
       if (inFront(u, e, a.range, a.arc / 2) && canSee(u, e)) {
         const dir = [e.x - u.x, 0, e.z - u.z];
-        damage(e, a.dmg, u, { kind: 'melee', gun: a.name, tear: a.tear, dir });
+        damage(e, a.dmg, u, { kind: 'melee', gun: a.name, tear: a.tear, dir, part: clawPart(u, e) });
         push(e, dir[0], dir[2], 20, 40);
-        if (!e.dead) e.burn = { until: G.t + a.bleedTime, dps: a.bleed, by: u, gun: a.name, next: G.t + 0.5, bleed: 1 };
+        makeBleed(u, e, a.name, a);
+        clawMarks(e);
         SND.play('slash', e.x, e.z, 1.3);
       }
     return true;
@@ -17377,24 +17712,6 @@ function throwPancake(u, e, a) {
   });
 }
 /* Fire in the cheetah's footprints. */
-function burningTrack(u, a) {
-  addZone(u, {
-    x: u.x,
-    y: groundY(u.x, u.y + 1, u.z),
-    z: u.z,
-    r: 2.6,
-    dur: 2,
-    col: '#ff7a1f',
-    op: 0.4,
-    step(c) {
-      if (Math.random() < 0.35)
-        FX.puff(c.x + rnd(-1.5, 1.5), c.y + 0.7, c.z + rnd(-1.5, 1.5), 2.2, 0.5, pick(['#ff8a2a', '#ffc23d', '#ff5a1a']), 0.7, 3);
-      for (const e of enemies(u))
-        if (!e.safe && !(e.burn?.until > G.t + 1.5) && Math.hypot(e.x - c.x, e.z - c.z) < c.r + e.r && Math.abs(e.y - c.y) < 3)
-          e.burn = { until: G.t + 2, dps: a.fire, by: u, gun: a.name, next: G.t + 0.2 };
-    },
-  });
-}
 </script>
 <script>
 /* ==================== CRITTERS ====================
@@ -18190,7 +18507,7 @@ function moveUnit(u, dt) {
     t = G.t;
   let sp = u.h.speed;
   const run =
-    !u.draw && i.sprint && i.mz < 0 && legsLeft(u) === 2 && !i.aim && (t - u.lastShot > 0.25 || u.gun.cls === 'SMG') && !u.reload;
+    !u.draw && !(u.frenzy > t) && i.sprint && i.mz < 0 && legsLeft(u) === 2 && !i.aim && (t - u.lastShot > 0.25 || u.gun.cls === 'SMG') && !u.reload;
   u.running = run && u.ground;
   u.fallen = clamp(u.fallen + (legsLeft(u) ? -3 : 4) * dt, 0, 1);
   if (run) sp *= CFG.sprint;
@@ -18202,7 +18519,7 @@ function moveUnit(u, dt) {
   if (u.quick > t) sp *= u.quickK;
   if (u.under > t) sp *= u.h.E.fast;
   if (u.hops) sp *= 1 + u.h.P.fast * u.hops;
-  if (u.frenzy > t) sp *= 1.7;
+  if (u.frenzy > t) sp *= u.h.X.fast || 1;
   if (u.banana > t) sp *= HEROES.monkey.Q.fast;
   if (u.copter > t) sp *= 1.25;
   if (u.bat > t) sp *= 1.25;
@@ -18211,6 +18528,8 @@ function moveUnit(u, dt) {
   const wantC = i.crouch && !u.held ? 1 : 0;
   if (wantC || !u.crouch || !hitBox(u.x, u.y + 0.1, u.z, u.r * 0.9, u.tall, walkTeam(u)))
     u.crouch = clamp(u.crouch + (wantC ? 1 : -1) * dt * 8, 0, 1);
+  if (u.frenzy > t) u.quad = Math.min(1, u.quad + dt * 6);
+  else if (u.quad && !hitBox(u.x, u.y + 0.1, u.z, u.r * 0.9, u.tall, walkTeam(u))) u.quad = Math.max(0, u.quad - dt * 6);
   let wx = 0,
     wz = 0;
   if (!u.held && (!u.cast || u.cast.walk)) {
@@ -18246,12 +18565,13 @@ function moveUnit(u, dt) {
     if (Math.random() < 0.5) FX.puff(u.x, u.y + 0.5, u.z, 3, 0.6, '#d8c3a2', 0.5, 1);
     if (t > c.until || u.off) u.charge = null;
   } else if (u.dash) {
+    if (u.dash.home) chase(u, u.dash);
     u.vx = u.dash.vx;
     u.vz = u.dash.vz;
-    if (!u.dash.arc) u.vy = 0;
+    if (!u.dash.arc) u.vy = u.dash.vy || 0;
     if (u.dash.cut) scratch(u, u.dash.cut);
     if (u.dash?.touch) {
-      const e = enemies(u).find((q) => !q.safe && dist3(u, q) < 4.6 + q.r),
+      const e = enemies(u).find((q) => !q.safe && (!u.dash.home || u.dash.home === q) && dist3(u, q) < (u.dash.home ? 3.4 : 4.6) + q.r),
         { touch } = u.dash;
       if (e) {
         u.dash = null;
@@ -18443,7 +18763,9 @@ function scratch(u, c) {
     if (c.hit.has(e) || e.safe || dist3(u, e) > 3.4 + e.r) continue;
     c.hit.add(e);
     damage(e, c.dmg, u, { kind: 'melee', gun: c.name, dir: [e.x - u.x, 0, e.z - u.z] });
-    FX.burst(e.x, e.cy, e.z, '#fff3dc', 8, 14, 0.35);
+    if (c.bleed) makeBleed(u, e, c.name, c);
+    clawMarks(e);
+    if (u.me) ev('shakeAt', u.x, u.z, 0.35);
     SND.play('slash', e.x, e.z);
   }
 }
@@ -18535,14 +18857,7 @@ function stepUnit(u, dt) {
     }
   }
   u.stag = Math.max(0, u.stag - STAGGER.cool * dt);
-  if (u.frenzy > t) {
-    ram(u, u.h.X);
-    if (u.ground && !(u.trackT > t)) {
-      u.trackT = t + 0.16;
-      burningTrack(u, u.h.X);
-    }
-    if (Math.random() < 0.5) FX.puff(u.x, u.y + 0.6, u.z, 2.2, 0.45, '#ead9b8', 0.4, 0.8);
-  }
+  if (u.frenzy > t && u.h.X.k === 'headhunt') stepHunt(u, dt);
   /* an angry monkey keeps screaming, with steam coming out of his ears */
   if (u.bat > t && u.h.X.k === 'slugger') {
     if (t > (u.roarT || 0) && u.bat - t > 0.7) {
@@ -18589,7 +18904,10 @@ function stepUnit(u, dt) {
   }
   if (u.draw && (u.gun.mode !== 'draw' || u.bat > t || !canFire(u))) u.draw = 0;
   if (u.zombie) i.fireP = false; /* claws only, see the zombies */
-  else if (u.aimLine) {
+  else if (u.frenzy > t) {
+    if (i.fireP && (u.me || u.bot)) useAbility(u, 'X');
+    i.fireP = i.aimP = false;
+  } else if (u.aimLine) {
     if (i.fireP) {
       i.fireP = false;
       useAbility(u, 'X');
@@ -18886,7 +19204,7 @@ const BOT_RULES = {
   freeze: { close: 1, want: (s) => (s.foes(23) >= 2 ? 0.9 : s.d < 20 ? 0.25 : 0) },
   dash: { leap: 25, want: (s) => (s.hurt ? 0.45 : s.e ? (s.d > 25 ? 0.35 : 0.15) : s.left > 40 ? 0.25 : 0) },
   maul: { leap: 17, close: 1, want: (s) => (s.d < 18 ? 0.9 : 0), aim: (s) => s.chest },
-  zoomies: { want: (s) => (s.d < 60 ? 0.75 : 0) },
+  headhunt: { close: 1, want: (s) => (s.d < 55 ? 0.8 : 0), aim: (s) => s.chest },
   launch: { want: (s) => (s.hurt ? 0.5 : s.e && s.d < 70 ? 0.3 : 0) },
   bomb: { want: (s) => (s.d > 9 && s.d < 95 ? 0.75 : 0), aim: (s) => lob(s, 88, 9, 55) },
   bombLine: { want: (s) => (s.d < 120 ? 0.6 : 0), aim: (s) => s.feet },
@@ -19588,7 +19906,7 @@ function stepWorld(dt) {
 const TAPE_FRAMES = 1500,
   TAPE_GAP = 1 / 50;
 /* these slide smoothly from one moment to the next */
-const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'crouch', 'aimK', 'swing', 'fallen', 'sunk'];
+const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'crouch', 'aimK', 'swing', 'fallen', 'sunk', 'quad'];
 /* and these switch */
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
@@ -19613,7 +19931,7 @@ const Tape = {
   init() {
     for (const [box, names] of [
       [FX, 'tracer burst spray fly shape boom ring explosion puff flash mark stretchRope'],
-      [Gore, 'stain wound limbOff gib fountain fling burstOpen drip floorStain'],
+      [Gore, 'stain wound limbOff headOff gib fountain fling burstOpen drip floorStain'],
       [Characters, 'struck died cast'],
       [GunFeel, 'fired'],
       [SND, 'play'],
@@ -19731,6 +20049,7 @@ function whatWasCool(src, t, o) {
     foes = G.mode === 'match' && !Mode.now && !G.units.some((u) => u.team === t.team && !u.dead);
   return [
     o.flatten && ['Pancaked', 10],
+    o.behead && ['Head bitten off', 10],
     t.wasFrozen && ['Shattered', 9],
     foes && ['Last one standing', 9],
     src.hp < src.max * 0.25 && !src.dead && ['Barely alive', 9],
@@ -20023,6 +20342,7 @@ const Net = {
       u[k] = left ? G.t + left : Math.min(u[k], G.t);
     }
     if (s.timed.slow) u.slowK = 0.35;
+    u.bleeding = this.has(s, 13);
     this.limbs(u, s);
     if (ult !== undefined && G.t > (u.ultSent || 0)) {
       if (ult >= u.h.X.cost && u.ult < u.h.X.cost) SND.play('ready');
@@ -20166,7 +20486,12 @@ const Net = {
     if (again) {
       const next = u.again[k];
       u.again[k] = null;
-      next?.f();
+      if (a.k === 'headhunt') {
+        u.prey = G.units[+at[3]] || null;
+        u.lockK = 1;
+        if (next && next.f() === false) u.again[k] = next;
+        else if (!next) huntPounce(u, a);
+      } else next?.f();
     } else {
       if (k === 'X') {
         if (a.tool) growLimbs(u);
@@ -20230,6 +20555,7 @@ const Net = {
       blast: flags & 4 ? 1 : 0,
       flatten: flags & 8 ? 1 : 0,
       trap: flags & 16 ? 1 : 0,
+      behead: flags & 32 ? 1 : 0,
       kind: KINDS[kind],
       gun: typeof gun === 'number' ? GUN_NAMES()[gun] : String(gun).slice(0, 40),
       part: LIMBS[part],
@@ -22060,7 +22386,7 @@ const IC = {
   freeze: 'M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3',
   dash: 'M3 8h8M2 12h10M3 16h8M13 5l8 7-8 7',
   maul: 'M3 7c6 2 12 2 18 0-1 3-2 5-3 5l-2-2-2 3-2-3-2 3-2-3-2 2c-1 0-2-2-3-5M5 19c5-3 9-3 14 0',
-  zoomies: 'M13 2L5 14h6l-1 8 9-13h-6z',
+  headhunt: 'M2 3c6 4 14 4 20 0-1 4-2 6-4 8l-2-4-2 4-2-4-2 4-2-4-2 4C4 9 3 7 2 3M12 13a4 4 0 0 1 4 4v2l-2 1v2h-4v-2l-2-1v-2a4 4 0 0 1 4-4',
   launch: 'M12 20V5M6 10l6-7 6 7M5 21h14',
   bomb: 'M12 3c4 0 7 6 7 11a7 7 0 01-14 0c0-5 3-11 7-11M8 13l3 2 2-3 3 3',
   bombLine:
@@ -22695,13 +23021,14 @@ function wantLock(click) {
 }
 function lockFail() {
   if (IN.locked || IN.soft || !playing()) return;
-  /* some pages never give the mouse back, so after a few tries play without catching it */
-  if (window.top !== window.self && !IN.ever && ++IN.fails >= 2) {
+  /* some windows never let a page hold the mouse (the browser panel in the Claude app is one), so after two
+     tries say so and offer to play without it. A window that has held it before just needs another click. */
+  if (!IN.ever && ++IN.fails >= 2) {
     IN.paused = false;
     pause('Mouse blocked');
     $('#pause h1').insertAdjacentHTML(
       'afterend',
-      '<p style="font-size:1.35rem;line-height:1.3;margin:0 0 1.4rem">This preview will not let the game hold your mouse. Download the game file and open it from your Downloads folder to aim normally.</p>',
+      `<p style="font-size:1.35rem;line-height:1.3;margin:0 0 1.4rem">This window will not let the game hold your mouse. Open the game in Chrome or Edge to aim normally.${location.protocol === 'https:' && window.top === window.self ? `<br><b style="user-select:all;overflow-wrap:anywhere">${location.host + location.pathname}</b>` : ''}</p>`,
     );
     $('#pause [data-p="go"]').textContent = 'Try again';
     $('#pause [data-p="go"]').insertAdjacentHTML('afterend', '<button data-p="loose">Play anyway</button>');
@@ -24122,6 +24449,80 @@ const GunView = {
     root.position.y = -1.25 + this.tipOpen * 0.55;
     this.tips.pose(1, diving ? 0.5 : (k < 1 ? 0.12 + flapLift(k) * 0.5 : 0.12 + Math.sin(G.t * 2.3) * 0.05), diving ? 0.8 : 0.1);
   },
+  /* Your own front paws: running under you, slashing in a dash, and reaching out in a pounce. */
+  frontPaws(u, dt) {
+    const t = G.t,
+      hunting = u.frenzy > t,
+      age = t - (u.dashAt || -9),
+      dashing = u.hero === 'cheetah' && age >= 0 && age < 0.42;
+    this.pawK = clamp((this.pawK || 0) + (hunting || dashing ? 9 : -6) * dt, 0, 1);
+    if (this.paws?.hero !== u.hero) {
+      if (this.paws) this.scene.remove(...this.paws.sides);
+      this.paws = null;
+      if (!this.pawK || u.hero !== 'cheetah') return;
+      const g = new GunGeo('');
+      for (let i = -1.5; i < 2; i++) {
+        g.add('cyl:0.55', '#efe6d2', i * 0.15, 0.03, -0.42, 0.055, 0.4, 0.055, -84);
+        g.add('cyl:0.05', '#fffaf0', i * 0.15, -0.02, -0.74, 0.032, 0.36, 0.032, -104);
+      }
+      const claws = g.build();
+      this.paws = { hero: u.hero };
+      this.paws.sides = [1, -1].map((side) => {
+        const p = new THREE.Group();
+        p.add(new THREE.Mesh(this.hand(0, 0, 0, side), this.skin), new THREE.Mesh(claws, this.metal));
+        p.scale.setScalar(0.4);
+        p.side = side;
+        this.scene.add(p);
+        return p;
+      });
+    }
+    const show = this.pawK > 0.01,
+      speed = Math.hypot(u.vx, u.vz),
+      go = u.ground ? clamp(speed / 20, 0, 1) : 0.25,
+      ph = (this.gallop = (this.gallop || 0) + dt * (3 + speed * 0.42));
+    this.leap = lerp(this.leap || 0, hunting && u.dash?.home ? 1 : 0, 1 - Math.exp(-18 * dt));
+    for (const p of this.paws.sides) {
+      p.visible = show;
+      if (!show) continue;
+      const s = p.side,
+        k = smooth(this.pawK),
+        step = ph + s * 0.35,
+        lift = Math.max(0, Math.sin(step)) * go;
+      let x = 0.33,
+        y = -0.46 + lift * 0.27,
+        z = -0.76 - Math.cos(step) * 0.24 * go,
+        rx = 0.35 - lift * 0.7,
+        rz = 0;
+      if (dashing && !this.leap) {
+        /* one paw after the other rakes across the screen */
+        const q = clamp((age - (s < 0 ? 0.09 : 0)) / 0.27, 0, 1),
+          w = Math.sin(q * Math.PI);
+        x = lerp(0.62, -0.12, smooth(q));
+        y = lerp(-0.02, -0.42, q) + w * 0.06;
+        z = -0.62 - w * 0.4;
+        rx = 0.5 - w * 0.5;
+        rz = lerp(-0.7, 0.9, q);
+      }
+      x = lerp(x, 0.3, this.leap);
+      y = lerp(y, -0.2, this.leap);
+      z = lerp(z, -1.05, this.leap);
+      rx = lerp(rx, 0.15, this.leap);
+      p.position.set(s * x, y - (1 - k) * 0.5, z);
+      p.rotation.set(rx, 0, s * rz);
+    }
+    /* and what you just bit off */
+    if (!this.prize) {
+      this.prize = new THREE.Mesh(new THREE.BufferGeometry(), this.skin);
+      this.scene.add(this.prize);
+    }
+    this.prize.visible = !!u.jaws;
+    if (u.jaws) {
+      this.prize.geometry = Necks.get(u.jaws.hero).ball;
+      this.prize.scale.setScalar(HEROES[u.jaws.hero].role === 'Tank' ? 0.15 : 0.2);
+      this.prize.position.set(Math.sin(t * 48) * 0.03, -0.36 + Math.sin(t * 39) * 0.015, -0.85);
+      this.prize.rotation.set(0.35, 2.5 + Math.sin(t * 45) * 0.25, 1.05);
+    }
+  },
   /* What the monkey is holding up, what is in his mouth, and how red his hands are. */
   monkeyHands(u, dt) {
     const mad = u.bat > G.t && u.h.X.k === 'slugger';
@@ -24219,10 +24620,12 @@ const GunView = {
       ease = (rate) => 1 - Math.exp(-rate * dt);
     if (moving > 0.1) this.walk += dt * (5 + speed * 0.42);
     this.lower = Math.max(0, this.lower - dt * 3.6);
-    this.robbed = clamp(this.robbed + (u.disarmed > G.t ? 6 : -4) * dt, 0, 1);
+    const busy = u.frenzy > G.t || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36);
+    this.robbed = clamp(this.robbed + (busy ? 9 : u.disarmed > G.t ? 6 : -4) * dt, 0, 1);
     this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
     this.monkeyHands(u, dt);
     this.eagleTips(u, dt);
+    this.frontPaws(u, dt);
     this.swing = Math.max(0, this.swing - dt / this.swingTime);
     this.run = lerp(this.run, u.running && G.t - u.lastShot > 0.4 && this.mode === 'gun' ? 1 : 0, ease(9));
     this.dip = lerp(this.dip, u.ground ? 0 : clamp(u.vy / 60, -1, 1), ease(8));
@@ -24293,7 +24696,7 @@ const GunView = {
     rz += tip * (bow ? 1 : hip);
     /* bringing a new gun up: it swings in from below */
     const low = smooth(Math.max(this.lower, u.sunk, this.robbed));
-    y -= low * 0.5;
+    y -= low * (u.frenzy > G.t ? 1.2 : 0.5);
     rx -= low * 0.75;
     rz += low * 0.35;
     this.twirl(this.mode === 'gun' && this.feel.action === 'cylinder' ? low : 0);
@@ -24858,6 +25261,217 @@ const animOf = (u) =>
     special: '',
   });
 
+/* ---------- heads ----------
+   The head is part of the same shape as the body, so it is cut in two at the thinnest part of the neck. */
+const Necks = {
+  made: {},
+  get(id) {
+    if (this.made[id]) return this.made[id];
+    const { spec, body } = animalGeo(id),
+      ay = spec.arm.at[1],
+      y = [0.3, 0.4, 0.5, 0.6, 0.7]
+        .map((k) => lerp(ay, DEAD_FACE[id][1], k))
+        .reduce((a, b) => (Body.girth(body.near, b).r < Body.girth(body.near, a).r ? b : a)),
+      { x, z, r } = Body.girth(body.near, y),
+      cut = (geo, above, extra = 0) => {
+        const P = geo.attributes.position,
+          I = geo.index.array,
+          keep = [];
+        for (let i = 0; i < I.length; i += 3)
+          if ((P.getY(I[i]) + P.getY(I[i + 1]) + P.getY(I[i + 2])) / 3 > y - (above ? extra : -extra) === above) keep.push(I[i], I[i + 1], I[i + 2]);
+        const g = new THREE.BufferGeometry();
+        for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+        g.setIndex(keep);
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        g.boundingSphere = geo.boundingSphere;
+        return g;
+      },
+      both = (above, extra) => ({ near: cut(body.near, above, extra), far: cut(body.far, above, extra) }),
+      head = both(true);
+    return (this.made[id] = { x, y, z, r, trunk: both(false), head, bent: both(false, r * 0.7), nod: cut(body.near, true, r * 0.6) /* these two overlap */, ball: this.loose(id, head.near, x, y, z, r) });
+  },
+  /* The head on its own around its middle, with a ripped end below, for flying through the air. */
+  loose(id, geo, x, y, z, r) {
+    const top = DEAD_FACE[id][1] + 0.35,
+      a = geo.toNonIndexed().translate(-x, -top, -z),
+      b = tornEnd(r, 6, 1).clone().rotateX(Math.PI).translate(0, y - top, 0),
+      out = new THREE.BufferGeometry();
+    for (const [k, size] of [
+      ['position', 3],
+      ['normal', 3],
+      ['color', 3],
+      ['kind', 1],
+      ['fur', 1],
+    ]) {
+      const [p, q] = [a, b].map((g) => g.attributes[k]?.array || new Float32Array(g.attributes.position.count * size)),
+        list = new Float32Array(p.length + q.length);
+      list.set(p);
+      list.set(q, p.length);
+      out.setAttribute(k, new THREE.BufferAttribute(list, size));
+    }
+    return out;
+  },
+  /* how: 'on' for normal, 'loose' to turn it on its own, 'off' when it has been bitten off. */
+  wear(m, id, how) {
+    if ((m.headIs || 'on') === how) return;
+    m.headIs = how;
+    const s = this.get(id),
+      far = !!m.far;
+    m.whole = m.whole || m.body.shapes;
+    m.body.shapes = how === 'on' ? m.whole : how === 'loose' ? s.bent : s.trunk;
+    m.far = undefined;
+    m.detail(far);
+    if (how === 'loose' && !m.loose) {
+      m.loose = new THREE.Group();
+      const skin = new THREE.Mesh(s.nod, m.body.mat),
+        neck = new Geo().sph(HEROES[id].c1, s.x, s.y, s.z, s.r * 0.72).build();
+      skin.castShadow = true;
+      m.loose.add(skin, new THREE.Mesh(neck, m.body.mat));
+      if (m.out) m.loose.add(new THREE.Mesh(s.nod, m.out));
+      m.tilt.add(m.loose);
+    }
+    if (how === 'off' && !m.neckEnd) {
+      m.neckEnd = new THREE.Group();
+      m.neckEnd.add(new THREE.Mesh(tornEnd(s.r, 5, -1), m.mats[0]));
+      m.neckEnd.position.set(s.x, s.y, s.z);
+      m.body.add(m.neckEnd);
+    }
+    if (m.loose) m.loose.visible = how === 'loose';
+    if (m.neckEnd) m.neckEnd.visible = how === 'off';
+    (how === 'loose' ? m.loose : m.body).add(m.pupils);
+    m.pupils.visible = how !== 'off';
+    if (m.face && how === 'off') m.face.angry.visible = m.face.snack.visible = false;
+  },
+};
+/* ---------- running on all fours ---------- */
+const AllFours = {
+  /* Bends an animal down onto its hands and runs it, legs, spine and all. */
+  pose(u, m, a, dt) {
+    const t = G.t,
+      hunting = u.frenzy > t,
+      want = hunting || (u.dash && !u.dash.arc);
+    a.quad = clamp((a.quad || 0) + (want ? 10 : -6) * dt, 0, 1);
+    if (!a.quad) {
+      if (m.headIs === 'loose') {
+        Necks.wear(m, u.hero, 'on');
+        m.body.rotation.x = m.body.position.z = 0;
+        m.body.scale.y = 1;
+      }
+      return;
+    }
+    Necks.wear(m, u.hero, 'loose');
+    const spec = animalGeo(u.hero).spec,
+      s = Necks.get(u.hero),
+      k = smooth(a.quad),
+      speed = Math.hypot(u.vx, u.vz),
+      go = clamp(speed / 20, 0, 1),
+      leap = (a.leap = lerp(a.leap || 0, u.dash ? 1 : 0, 1 - Math.exp(-16 * dt))),
+      ph = (a.gallop = (a.gallop || 0) + dt * (u.dash ? 9 : 3 + speed * 0.42)),
+      wave = Math.sin(ph) * go * (1 - leap),
+      still = Math.sin(t * 2.4) * 0.03 * (1 - go),
+      bend = -(1.38 - wave * 0.24 - leap * -0.1 + still) * k,
+      c = Math.cos(bend),
+      n = Math.sin(bend),
+      long = 1 + 0.16 * k,
+      [hx, hy, hz] = spec.hip,
+      H = [hy * long, hz],
+      /* where a spot on the standing body ends up */
+      at = (y, z) => [hy + (y * long - H[0]) * c - (z - H[1]) * n, hz + (y * long - H[0]) * n + (z - H[1]) * c],
+      zero = at(0, 0),
+      b = m.body;
+    m.tilt.rotation.x = lerp(m.tilt.rotation.x, wave * -0.12 - leap * 0.06, k);
+    m.tilt.rotation.z *= 1 - k * 0.6;
+    m.tilt.position.y = lerp(m.tilt.position.y, Math.max(0, Math.sin(ph + 0.9)) * 0.5 * go * (1 - leap) + leap * 0.5, k);
+    b.scale.y = long;
+    b.rotation.set(bend, b.rotation.y * (1 - k), 0);
+    b.position.set(0, zero[0], zero[1]);
+    /* the head stays up and looks ahead */
+    const nod = bend * 0.1 + wave * 0.1 + clamp(u.pitch, -0.5, 0.5) * 0.6 * k - leap * 0.12,
+      [ny, nz] = at(s.y, s.z),
+      hc = Math.cos(nod),
+      hn = Math.sin(nod);
+    m.loose.rotation.x = nod;
+    m.loose.position.set(0, ny - (s.y * hc - s.z * hn), nz - (s.y * hn + s.z * hc));
+    /* back legs push together, front legs reach together, half a stride apart */
+    m.legL.rotation.x = lerp(m.legL.rotation.x, Math.sin(ph) * 1.05 * go * (1 - leap) - leap * 1.15, k);
+    m.legR.rotation.x = lerp(m.legR.rotation.x, Math.sin(ph + 0.5) * 1.05 * go * (1 - leap) - leap * 1.0, k);
+    if (k > 0.35) {
+      m.gun.visible = false;
+      const [ax, ay, az] = spec.arm.at,
+        [sy, sz] = at(ay, az);
+      for (const arm of m.arms) {
+        const x = arm.side * ax * 0.86,
+          swing = lerp(Math.sin(ph + 2.7 + arm.side * 0.25) * 1.05 * go, 1.42, leap),
+          l = Math.max(1.3, sy - 0.1),
+          hand = V3(x * 0.92, sy - Math.cos(swing) * l, sz - Math.sin(swing) * l * 1.1),
+          from = V3(x, sy, sz),
+          elbow = from.clone().add(hand).multiplyScalar(0.5);
+        elbow.z += 0.3 * (1 - leap);
+        for (const [piece, p, q] of [
+          [arm.upper, from, elbow],
+          [arm.fore, elbow, hand],
+        ]) {
+          const way = q.clone().sub(p),
+            far = Math.max(0.3, way.length());
+          piece.position.copy(p);
+          piece.quaternion.setFromUnitVectors(_down, way.divideScalar(far));
+          piece.scale.set(1, far * (piece === arm.fore ? 0.95 : 1), 1);
+        }
+      }
+    }
+    /* copies of her hang in the air behind her when she really goes */
+    if ((u.dash || speed > 27) && !Clip.on && !(a.ghostT > t && a.ghostT < t + 1) && m.root.visible) {
+      a.ghostT = t + (u.dash ? 0.03 : 0.11);
+      this.ghost(m, u.dash ? '#ffb347' : '#ffd28a', u.dash ? 0.42 : 0.2);
+    }
+  },
+  ghost(m, color, strength) {
+    m.root.updateMatrixWorld(true);
+    const g = new THREE.Group(),
+      mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: strength, depthWrite: false });
+    for (const p of [m.body, m.loose, m.legL, m.legR, ...m.arms.flatMap((a) => [a.upper, a.fore])]) {
+      if (!p?.visible) continue;
+      const x = new THREE.Mesh(p.shapes ? p.shapes.far : p.children[0].geometry, mat);
+      x.matrixAutoUpdate = false;
+      x.matrix.copy(p.matrixWorld);
+      g.add(x);
+    }
+    addZone(null, {
+      shape: g,
+      x: 0,
+      y: 0,
+      z: 0,
+      dur: 0.32,
+      end: () => mat.dispose(),
+      step: (q) => (mat.opacity = strength * clamp((q.until - G.t) / 0.32, 0, 1)),
+    });
+  },
+  /* The head she just bit off, still in her teeth. */
+  carry(u, m) {
+    const j = u.jaws;
+    if (j && !(j.until > G.t && j.until < G.t + 2)) {
+      u.jaws = null;
+      if (!u.dead) Gore.spitHead(u, j.hero);
+    }
+    const show = !!u.jaws && !u.me && !u.dead;
+    if (!show) {
+      if (m.prize) m.prize.visible = false;
+      return;
+    }
+    if (!m.prize) m.prize = new THREE.Mesh(new THREE.BufferGeometry(), Gore.skin);
+    const s = Necks.get(u.hero);
+    m.prize.geometry = Necks.get(j.hero).ball;
+    (m.headIs === 'loose' ? m.loose : m.body).add(m.prize);
+    m.prize.visible = true;
+    m.prize.scale.setScalar(0.8);
+    m.prize.position.set(0, DEAD_FACE[u.hero][1] - 0.25, s.z - 1.5);
+    m.prize.rotation.set(0.2, 1.3, 1.2 + Math.sin(G.t * 45) * 0.3);
+    if (Gore.on() && Math.random() < 0.5) {
+      m.prize.getWorldPosition(_v);
+      FX.burst(_v.x, _v.y, _v.z, BLOOD[0], 3, 5, 0.5, 30);
+    }
+  },
+};
 const Characters = {
   /* ---------- reactions ---------- */
   struck(t, amount, o) {
@@ -24883,7 +25497,8 @@ const Characters = {
     a.fly = dir || [0, 0, 0];
     a.flat = !!o.flatten;
     a.power = o.head ? 13 : 9;
-    a.gib = !a.flat && (o.blast || (o.hard || 0) > 58);
+    a.gib = !a.flat && !o.behead && (o.blast || (o.hard || 0) > 58);
+    a.headless = !!o.behead && Gore.on() && !t.wasFrozen;
     a.popped = false;
     if (t.wasFrozen) {
       a.gib = !a.flat;
@@ -24891,6 +25506,7 @@ const Characters = {
       for (const c of ['#e6fbff', '#9fdcf2', '#ffffff']) FX.burst(t.x, t.cy, t.z, c, 26, 22, 0.9);
     }
     if (a.gib) Gore.gib(t, a.fly);
+    else if (a.headless) Gore.headOff(t, src, a.fly);
     else if (!o.flatten && src) {
       Gore.fountain(t.x, t.cy, t.z, 1);
       if (o.part && !t.gone[o.part]) {
@@ -24929,6 +25545,7 @@ const Characters = {
   draw(u, dt) {
     const m = u.model,
       a = animOf(u);
+    AllFours.carry(u, m);
     if (u.me) m.root.visible = false;
     else if (u.dead) this.drawDeath(u, m, a);
     else this.drawAlive(u, m, a, dt);
@@ -24975,14 +25592,18 @@ const Characters = {
       this.drawPancake(u, m, a);
       return;
     }
-    const t = G.t - u.diedAt;
-    m.root.visible = t < DEATH_TIME && !a.gib;
+    /* without a head the body stays on its feet for a moment before it notices */
+    const wait = a.headless ? 1 : 0,
+      age = G.t - u.diedAt,
+      t = Math.max(0, age - wait);
+    m.root.visible = age < DEATH_TIME + wait * 1.4 && !a.gib && !(wait && G.me && !G.me.dead && Math.hypot(G.me.x - u.x, G.me.y - u.y, G.me.z - u.z) < 2.7);
     if (!m.root.visible || !a.fly) return;
     /* thrown back, hits the ground, and lies there in a pool of blood */
-    const slide = a.power * (1 - Math.exp(-3.4 * t)) * 0.45,
+    const slide = (a.headless ? 2.5 : a.power) * (1 - Math.exp(-3.4 * t)) * 0.45,
       fall = Math.pow(clamp(t / 0.42, 0, 1), 2),
       bounce = bump(t, 0.42, 0.5, 0.62) * 0.1,
-      shrink = 1 - part(t, DEATH_TIME - 0.3, DEATH_TIME),
+      last = DEATH_TIME + wait * 1.4,
+      shrink = 1 - part(t, last - 0.3, last),
       x = u.x + a.fly[0] * slide,
       z = u.z + a.fly[2] * slide;
     m.root.position.set(x, Math.min(u.y, groundY(x, u.y + 1, z)) + bump(t, 0, 0.14, 0.42) * 0.8, z);
@@ -24994,7 +25615,9 @@ const Characters = {
     this.limbs(u, m);
     m.legL.rotation.x = 0.25 - fall * 0.5;
     m.legR.rotation.x = -0.15 + fall * 0.35;
-    m.tint(t < 0.07 ? '#ff5a40' : '#000000');
+    m.tint(t < 0.07 && !a.headless ? '#ff5a40' : '#000000');
+    if (a.headless) this.headless(u, m, a, age, fall);
+    else Necks.wear(m, u.hero, 'on');
     if (m.out) m.out.opacity = 0;
     if (!a.popped && t > 0.42) {
       a.popped = true;
@@ -25003,6 +25626,28 @@ const Characters = {
         for (let i = 0; i < 3; i++) Gore.floorStain(x + a.fly[0] * i * 1.3, u.y + 1, z + a.fly[2] * i * 1.3, 2.6 - i * 0.5);
       FX.puff(x, u.y + 0.5, z, 4, 0.5, '#d8c3a2', 0.4, 0.6);
     }
+  },
+  /* Swaying on its feet, arms going limp, and blood pumping out of the neck. */
+  headless(u, m, a, age, fall) {
+    Necks.wear(m, u.hero, 'off');
+    if (m.body.rotation.x) {
+      m.body.rotation.x = m.body.position.z = m.body.position.y = 0;
+      m.body.scale.y = 1;
+    }
+    const sway = (1 - fall) * Math.min(1, age * 3);
+    m.tilt.rotation.x += Math.sin(age * 5.5) * 0.09 * sway;
+    m.tilt.rotation.z += Math.sin(age * 3.7) * 0.11 * sway;
+    m.gun.rotation.set(-1.15 * Math.min(1, age * 2.2), 0, 0);
+    poseArms(m);
+    const power = clamp(1 - age / 3, 0, 1),
+      beat = 0.55 + 0.45 * Math.sin(age * 12);
+    if (power <= 0 || !m.root.visible) return;
+    m.root.updateMatrixWorld(true);
+    m.neckEnd.getWorldPosition(_v);
+    const p = [_v.x, _v.y, _v.z],
+      up = V3(0, 1, 0).transformDirection(m.neckEnd.matrixWorld);
+    FX.spray(p, [up.x, up.y, up.z], pick(BLOOD), Math.ceil(5 * power * beat), 19 * power * (0.4 + beat * 0.6), 0.75);
+    if (Math.random() < 0.12) Gore.floorStain(p[0] + rnd(-1.6, 1.6), p[1], p[2] + rnd(-1.6, 1.6), rnd(0.4, 1.1));
   },
   /* An arrow stays in the part it hit and moves with it. Only the last few, or they would look like a hedgehog. */
   stick(u, b) {
@@ -25046,6 +25691,7 @@ const Characters = {
     this.limbs(u, m);
     if (m.arrows?.length && !u.arrows) this.pullArrows(m);
     if (m.butter) m.butter.visible = false;
+    if (m.headIs === 'off') Necks.wear(m, u.hero, 'on');
     const furious = u.h.X.k === 'slugger' && u.bat > G.t && !u.dead;
     for (const x of m.mats) x.color.set(u.zombie ? ROTTEN : furious ? '#ff6a50' : u.splat > G.t ? '#a8784c' : '#ffffff');
     this.monkeyFace(u, m, furious);
@@ -25081,6 +25727,8 @@ const Characters = {
     this.posture(u, m, a, stride, dt);
     this.eyes(m, a, dt, forward, sideways, u);
     this.gun(u, m, a, dt);
+    if (u.hero === 'cheetah' && !u.zombie) AllFours.pose(u, m, a, dt);
+    if (u.burn?.bleed && Gore.on() && Math.random() < dt * 14) FX.burst(u.x, u.cy, u.z, pick(BLOOD), 2, 4, 0.55, 30);
     this.colors(u, m, a, ally, unseen);
   },
   /* The pupils are loose, so they slosh around whenever the head speeds up, stops, or gets hit. */
@@ -25156,7 +25804,6 @@ const Characters = {
     }
     if (u.charge) tilt.rotation.x -= 0.5;
     if (u.dive && t >= u.dive.at) tilt.rotation.x -= 1.2;
-    if (u.frenzy > t) tilt.rotation.z += Math.sin(t * 19) * 0.1;
     if (u.copter > t) {
       /* a tilted giraffe spinning like a rotor */
       tilt.rotation.order = 'YXZ';
@@ -25465,7 +26112,7 @@ const Autopsy = {
   died(u, src, o) {
     const a = animOf(u),
       shot = !!src && src !== u,
-      lost = a.gib ? [...LIMBS, ...(Gore.on() ? ['head'] : [])] : LIMBS.filter((l) => u.gone[l]);
+      lost = a.gib ? [...LIMBS, ...(Gore.on() ? ['head'] : [])] : [...LIMBS.filter((l) => u.gone[l]), ...(a.headless ? ['head'] : [])];
     this.health.push([G.t, 0]);
     this.report = {
       hero: u.hero,
@@ -25490,6 +26137,7 @@ const Autopsy = {
     const by = `${src.name} the ${src.h.short}`;
     if (o.flatten) return `Turned into a pancake by ${by}`;
     if (u.wasFrozen) return `Frozen solid, then smashed by ${by}`;
+    if (o.behead) return `Head bitten off by ${by}`;
     if (o.kind === 'melee') return `Beaten up by ${by}`;
     if (o.kind !== 'bullet') return `${o.gun} from ${by}`;
     if (o.head) return `Shot in the head by ${by}`;
@@ -25502,6 +26150,7 @@ const Autopsy = {
     if (a.flat) return 'Fits under a door. Smells like butter.';
     if (u.wasFrozen) return 'Arrived in a cooler. Some pieces may be regular ice.';
     if (a.gib) return 'Arrived in a wheelbarrow. We think we got everything.';
+    if (a.headless) return 'Identified by the shoes. The head is still out there somewhere.';
     if (lost.length > 1) return `${lost.length} limbs came separately. We counted twice.`;
     if (lost.length) return `The ${LIMB_NAME[lost[0]]} came in its own bag.`;
     if (holes > 14) return 'More hole than animal. Would make a good colander.';
@@ -27787,6 +28436,23 @@ Object.assign(UI, {
     SND.play('lock', undefined, undefined, 0.35, { pitch: 1.6 });
   },
   dripping: (u) => Gore.drip(u),
+  /* claws went through somebody */
+  clawed(e) {
+    if (!Gore.on()) return FX.burst(e.x, e.cy, e.z, '#fff3dc', 8, 14, 0.35);
+    for (const c of BLOOD) FX.burst(e.x, e.cy, e.z, c, 7, 15, 0.6, 30);
+    Gore.floorStain(e.x + rnd(-1, 1), e.cy, e.z + rnd(-1, 1), rnd(0.8, 1.5));
+  },
+  /* the cheetah's jaws close on somebody */
+  chomped(u, e) {
+    FX.flash(e.x, e.y + e.h1 * 0.9, e.z, 5, 3);
+    ev('shakeAt', e.x, e.z, 0.6);
+    if (!u.me) return;
+    u.chompT = G.t;
+    CamFeel.add(0.9);
+    CamFeel.slow = Math.max(CamFeel.slow, 0.2);
+    CamFeel.zoom.hit(-26 * SV.set.shake);
+    if (Gore.on()) Smears.splash();
+  },
   shakeAt: (x, z, n) => CamFeel.add(n * clamp(1.2 - Math.hypot(x - G.me.x, z - G.me.z) / 45, 0, 1)),
   ropeTo(u, x, y, z) {
     FX.rope.material.color.set(TONGUE);
@@ -28444,6 +29110,19 @@ function leanBar(x, y, w, h, full, color) {
   slab(x, x + w * full, 0);
 }
 /* Poop on your eyes, the banana's yellow tint, and seeing red. Drawn flat, so it works at every quality. */
+const bloodArt = once(() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  paintSplat(x, 256);
+  x.globalCompositeOperation = 'source-in';
+  const g = x.createRadialGradient(110, 100, 10, 128, 128, 128);
+  g.addColorStop(0, '#d01c1c');
+  g.addColorStop(1, '#6d0606');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 256, 256);
+  return c;
+});
 const Smears = {
   list: [],
   last: 0,
@@ -28456,7 +29135,11 @@ const Smears = {
     this.gold = lerp(this.gold, !u.dead && u.banana > t ? 1 : 0, ease);
     this.red = lerp(this.red, !u.dead && u.bat > t && u.h.X.k === 'slugger' ? 1 : 0, ease);
     if (this.gold > 0.01) this.tint('255,214,40', this.gold * 0.2, this.gold * 0.42);
-    if (u.dive && t >= u.dive.at && !u.dead) this.speedLines();
+    this.hunt = lerp(this.hunt || 0, !u.dead && u.frenzy > t ? 1 : 0, ease);
+    if (this.hunt > 0.01) this.tint('255,120,16', this.hunt * 0.05, this.hunt * 0.36);
+    if (!u.dead && (u.burn?.bleed || u.bleeding)) this.tint('150,0,0', 0, 0.3 + Math.sin(t * 9) * 0.1);
+    if (!u.dead && ((u.dive && t >= u.dive.at) || u.dash?.cut || u.dash?.home)) this.speedLines();
+    this.blood(u, t);
     if (this.red > 0.01) this.tint('235,24,8', this.red * 0.1, this.red * (0.5 + Math.sin(t * 13) * 0.08));
     if (left > 0 && u.splat > this.last + 0.4) {
       const n = Math.round(3 + left * 2.2);
@@ -28491,6 +29174,37 @@ const Smears = {
       X.rotate(q.turn);
       X.drawImage(splatArt()[q.art].image, -size / 2, -size / 2, size, size);
       X.restore();
+    }
+  },
+  /* the splash on your face after a bite */
+  drops: [],
+  blood(u, t) {
+    if (u.dead || !this.drops.length) return void (this.drops.length = 0);
+    this.drops = this.drops.filter((q) => t - q.born < 2.4 && t >= q.born);
+    for (const q of this.drops) {
+      const age = t - q.born,
+        p = Math.min(1, age * 10) - 1,
+        size = q.size * H * (1 + 2.7 * p * p * p + 1.7 * p * p);
+      X.save();
+      X.globalAlpha = clamp((2.4 - age) / 1.2, 0, 1) * 0.92;
+      X.translate(q.x * W, (q.y + age * q.slide) * H);
+      X.rotate(q.turn);
+      X.drawImage(bloodArt(), -size / 2, -size / 2, size, size);
+      X.restore();
+    }
+  },
+  splash() {
+    for (let i = 0; i < 11; i++) {
+      const a = Math.random() * 6.28,
+        d = rnd(0.3, 0.52);
+      this.drops.push({
+        x: 0.5 + Math.cos(a) * d,
+        y: 0.5 + Math.sin(a) * d,
+        size: rnd(0.12, 0.36),
+        turn: Math.random() * 6.28,
+        born: G.t + i * 0.006,
+        slide: rnd(0.01, 0.06),
+      });
     }
   },
   speedLines() {
@@ -28566,7 +29280,10 @@ const Overlay = {
     X.strokeStyle = X.fillStyle = CROSS_COLORS[SV.set.cross];
     if (u.aimLine) this.bombLine(u);
     X.strokeStyle = X.fillStyle = CROSS_COLORS[SV.set.cross];
-    if (!scopedIn(u) && G.state !== 'roundEnd') this.crosshair(u, px, cx, cy);
+    if (u.frenzy > G.t) this.hunting(u, px, cx, cy);
+    else if (!scopedIn(u) && G.state !== 'roundEnd') this.crosshair(u, px, cx, cy);
+    this.hunted(u, px, cx);
+    this.teeth(u);
     if (u.wind) Smears.charge(u, px, cx, cy);
     if (u.h.P.k === 'glide') this.stamina(u, px, cx, cy, dt);
     drawHitMark(dt, px, cx, cy);
@@ -28702,6 +29419,130 @@ const Overlay = {
     X.strokeText(text, cx, y + h + 15 * px);
     X.fillText(text, cx, y + h + 15 * px);
     X.restore();
+  },
+  words(text, x, y, size, color) {
+    X.font = `italic 900 ${size}px "Sofia Sans Extra Condensed",sans-serif`;
+    X.textAlign = 'center';
+    X.lineWidth = size * 0.17;
+    X.strokeStyle = '#121314';
+    X.fillStyle = color;
+    X.strokeText(text, x, y);
+    X.fillText(text, x, y);
+  },
+  /* The cheetah's lock: brackets close in on a head and turn red when she can pounce. */
+  hunting(u, px, cx, cy) {
+    const a = u.h.X,
+      t = G.t,
+      left = clamp((u.frenzy - t) / a.dur, 0, 1),
+      ready = huntReady(u) && canRepeat(u, 'X');
+    X.save();
+    /* a claw shaped crosshair, with the time left around it */
+    X.lineCap = 'round';
+    for (const [color, wide] of [
+      ['rgba(18,19,20,.7)', 7],
+      ['#ffe9c8', 3.4],
+    ]) {
+      X.strokeStyle = color;
+      X.lineWidth = wide * px;
+      for (let i = -1; i < 2; i++) {
+        X.beginPath();
+        X.moveTo(cx + (i * 7 + 4) * px, cy - 9 * px);
+        X.quadraticCurveTo(cx + (i * 7 + 2) * px, cy, cx + (i * 7 - 4) * px, cy + 9 * px);
+        X.stroke();
+      }
+    }
+    for (const [color, wide, to] of [
+      ['rgba(18,19,20,.6)', 8, 1],
+      [left < 0.25 && Math.sin(t * 16) > 0 ? '#ff4b3e' : '#ffb03a', 4.5, left],
+    ]) {
+      X.strokeStyle = color;
+      X.lineWidth = wide * px;
+      X.beginPath();
+      X.arc(cx, cy, 30 * px, -1.571, -1.571 + 6.283 * Math.max(0.001, to));
+      X.stroke();
+    }
+    X.lineCap = 'butt';
+    const e = u.prey;
+    if (e && !e.dead && !u.dash) {
+      const top = proj(e.x, e.y + e.h1 * 1.12, e.z),
+        low = proj(e.x, e.y + e.h1 * 0.62, e.z);
+      if (top && low) {
+        const k = u.lockK,
+          x = (top[0] + low[0]) / 2,
+          y = (top[1] + low[1]) / 2,
+          size = Math.max(17 * px, Math.abs(low[1] - top[1]) * 0.62) * (1 + (1 - k) * 1.3 + (ready ? Math.sin(t * 18) * 0.05 : 0)),
+          arm = size * 0.55;
+        X.translate(x, y);
+        X.rotate((1 - k) * 1.2);
+        for (const [color, wide] of [
+          ['#121314', 8],
+          [ready ? '#ff2e1f' : '#ffd65a', 4.5],
+        ]) {
+          X.strokeStyle = color;
+          X.lineWidth = wide * px;
+          for (const [sx, sy] of [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ]) {
+            X.beginPath();
+            X.moveTo(sx * (size - arm), sy * size);
+            X.lineTo(sx * size, sy * size);
+            X.lineTo(sx * size, sy * (size - arm));
+            X.stroke();
+          }
+        }
+      }
+    }
+    X.restore();
+    if (u.dash?.home || G.t - u.chompT < 0.45) return;
+    this.words(
+      ready ? ev('how', 'Click to pounce', 'Tap Shoot to pounce') : e ? 'Locking on' : 'Look at someone to lock on',
+      cx,
+      cy + 66 * px,
+      (ready ? 30 : 21) * px,
+      ready ? '#ff5a48' : '#ffffff',
+    );
+  },
+  /* Someone is about to lose their head, and it is you. */
+  hunted(u, px, cx) {
+    const by = G.units.find((e) => !e.dead && e.team !== u.team && e.frenzy > G.t && e.prey === u);
+    this.fear = clamp((this.fear || 0) + (by ? 0.12 : -0.08), 0, 1);
+    if (!this.fear) return;
+    Smears.tint('170,0,0', 0, this.fear * (0.3 + Math.sin(G.t * 12.5) * 0.08));
+    if (by) this.words('A cheetah is hunting you', cx, H * 0.34, (34 + Math.sin(G.t * 12.5) * 2) * px, '#ff4b3e');
+  },
+  /* Your own jaws snapping shut over the screen. */
+  teeth(u) {
+    const age = G.t - (u.chompT ?? -9);
+    if (age < 0 || age > 0.42) return;
+    const shut = age < 0.07 ? smooth(age / 0.07) : 1 - smooth(clamp((age - 0.13) / 0.29, 0, 1)),
+      n = 7,
+      w = W / n;
+    for (const s of [-1, 1]) {
+      const y = s < 0 ? 0 : H,
+        gum = H * 0.2 * shut,
+        long = (i) => H * (i === 1 || i === n - 2 ? 0.4 : i === 0 || i === n - 1 ? 0.2 : 0.23) * shut;
+      X.fillStyle = '#3a0708';
+      X.fillRect(0, s < 0 ? 0 : H - gum, W, gum);
+      X.fillStyle = '#a3262a';
+      X.fillRect(0, s < 0 ? gum * 0.72 : H - gum, W, gum * 0.28);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * w,
+          from = y - s * gum,
+          to = from - s * long(i);
+        X.fillStyle = '#fff8e6';
+        X.strokeStyle = '#1a0c08';
+        X.lineWidth = Math.max(3, H * 0.006);
+        X.beginPath();
+        X.moveTo(x - w * 0.36, from);
+        X.quadraticCurveTo(x - w * 0.22, (from + to) / 2, x, to);
+        X.quadraticCurveTo(x + w * 0.22, (from + to) / 2, x + w * 0.36, from);
+        X.fill();
+        X.stroke();
+      }
+    }
   },
   /* what the buttons do while you are placing the run */
   bombLine(u) {
@@ -29860,7 +30701,7 @@ $('#clip').addEventListener('mousedown', (e) => Clip.skip('Mouse' + e.button));
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 6,
+const PARTY_VERSION = 7,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [
@@ -30519,7 +31360,7 @@ function gameCam(dt) {
     t = G.t;
   CamFeel.step(dt);
   const vz = 1 + (u.gun.zoom - 1) * u.aimK,
-    hf = rad(clamp(SV.set.fov + (u.dash ? 6 : 0) + (u.running ? 3 : 0) + CamFeel.zoom.x * 6, 60, 128));
+    hf = rad(clamp(SV.set.fov + (u.dash ? 6 : 0) + (u.running ? 3 : 0) + (u.frenzy > t ? 9 : 0) + CamFeel.zoom.x * 6, 60, 128));
   G.hf = lerp(G.hf || hf, hf, 1 - Math.exp(-10 * dt));
   cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(G.hf / 2) / Math.max(1.1, cam.aspect) / vz));
   cam.updateProjectionMatrix();

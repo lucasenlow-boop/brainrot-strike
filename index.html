@@ -1574,8 +1574,11 @@ const HEROES = {
       flap: 24,
       gap: 0.12,
       top: 48 /* flaps get weak up here */,
+      flaps: 34 /* how many one full bar of stamina is good for */,
+      rest: 3 /* seconds to get it all back on the ground */,
+      airRest: 11 /* and in the air, while he is not flapping */,
       bonus: 0.15,
-      d: 'Tap jump over and over in the air to flap his wings and climb. Hold it to glide. He hits 15% harder while he is off the ground.',
+      d: 'Tap jump over and over in the air to flap his wings and climb. Hold it to glide. Flapping uses stamina, and he flies worse when he is hurt. He hits 15% harder while he is off the ground.',
     },
     Q: {
       k: 'launch',
@@ -13704,6 +13707,7 @@ class Unit {
       wash: 0,
       splat: 0 /* cannot see until then */,
       banana: 0,
+      stam: 1 /* the eagle's, from 0 to 1 */,
       wind: 0 /* when he started charging a throw */,
       copter: 0,
       under: 0 /* the croc is in the ground until then */,
@@ -15377,6 +15381,9 @@ function dustRing(x, y, z, r, color, n = 14) {
     FX.puff(x + Math.cos(a) * r, y + 0.9, z + Math.sin(a) * r, r * 0.42, rnd(0.6, 0.95), color, 0.6, 1.4);
   }
 }
+/* How well he can fly, from 1 when healthy down to less than half. Below 85% health it gets worse and worse,
+   and every missing arm is a missing wing. */
+const wingPower = (u) => lerp(0.4, 1, clamp(u.hp / u.max / 0.85, 0, 1)) * [0.45, 0.75, 1][armsLeft(u)];
 /* Where each bomb of the run will land, from first to last. */
 function bombSpots(u, a) {
   const [dx, dy, dz] = u.dir(),
@@ -18291,10 +18298,22 @@ function moveUnit(u, dt) {
       SND.play('jump', u.me ? undefined : u.x, u.z, 1.6, { pitch: 1.35 });
     } else if (u.h.P.k === 'glide' && !u.dive && !u.dash && !u.off && t - (u.flapT || 0) > u.h.P.gap) {
       /* every tap is one beat of his wings, and he sinks again if he stops */
-      const { flap, top } = u.h.P;
-      u.flapT = t;
-      u.vy = Math.max(u.vy, flap * clamp((top + 12 - u.y) / 12, 0.12, 1));
-      ev('flapped', u);
+      const { flap, flaps, top } = u.h.P;
+      if (u.stam >= 1 / flaps) {
+        u.flapT = t;
+        u.stam -= 1 / flaps;
+        u.vy = Math.max(u.vy, flap * wingPower(u) * clamp((top + 12 - u.y) / 12, 0.12, 1));
+        /* with one wing gone he gets thrown to that side */
+        if (armsLeft(u) === 1) {
+          const side = u.gone.armR ? 1 : -1;
+          u.vx += Math.cos(u.yaw) * side * 7;
+          u.vz -= Math.sin(u.yaw) * side * 7;
+        }
+        ev('flapped', u);
+      } else if (u.me && t - (u.tiredT || 0) > 0.5) {
+        u.tiredT = t;
+        SND.play('no');
+      }
     } else if (u.h.P.k === 'climb' && u.wall > t) {
       /* off the wall, the way you are looking */
       u.vx = -Math.sin(u.yaw) * u.h.P.leap;
@@ -18307,7 +18326,12 @@ function moveUnit(u, dt) {
   }
   i.jumpP = false;
   if (!(u.dash && !u.dash.arc)) u.vy -= CFG.gravity * dt;
-  if (u.h.P.k === 'glide' && i.jump && u.vy < -u.h.P.fall && !u.off) u.vy = -u.h.P.fall;
+  if (u.h.P.k === 'glide') {
+    /* hurt wings hold less air */
+    const fall = u.h.P.fall / Math.max(0.4, wingPower(u));
+    if (i.jump && u.vy < -fall && !u.off) u.vy = -fall;
+    if (t - (u.flapT || 0) > 0.6) u.stam = Math.min(1, u.stam + dt / (u.ground ? u.h.P.rest : u.h.P.airRest));
+  }
   if (u.h.P.k === 'climb' && i.jump && u.wall > t && u.climb < u.h.P.time && !u.held) {
     u.vy = 18;
     u.climb += dt;
@@ -27825,7 +27849,7 @@ Object.assign(UI, {
     SND.play('wingbeat', u.me ? undefined : u.x, u.z, u.me ? 0.8 : 1, { pitch: rnd(0.9, 1.12) });
     FX.ring(u.x, u.y - 0.3, u.z, 4.5, '#ffffff', 0.3, 0.45);
     for (const q of [-1, 1]) FX.puff(u.x + Math.cos(u.yaw) * q * 2, u.y + 0.4, u.z - Math.sin(u.yaw) * q * 2, 2.6, 0.45, '#ffffff', 0.4, -5);
-    if (Math.random() < 0.4) feathers(u, u.x, u.y + 2, u.z, 1, { speed: 5, up: 2 });
+    if (Math.random() < 0.4 || wingPower(u) < 0.85) feathers(u, u.x, u.y + 2, u.z, wingPower(u) < 0.7 ? 2 : 1, { speed: 5, up: 2 });
     if (u.me) CamFeel.up.hit(0.5 * SV.set.shake);
   },
   /* the second part of an ability just opened up */
@@ -28544,6 +28568,7 @@ const Overlay = {
     X.strokeStyle = X.fillStyle = CROSS_COLORS[SV.set.cross];
     if (!scopedIn(u) && G.state !== 'roundEnd') this.crosshair(u, px, cx, cy);
     if (u.wind) Smears.charge(u, px, cx, cy);
+    if (u.h.P.k === 'glide') this.stamina(u, px, cx, cy, dt);
     drawHitMark(dt, px, cx, cy);
     this.hurtArrows(dt, u, px, cx, cy);
   },
@@ -28650,6 +28675,33 @@ const Overlay = {
     X.strokeText(s, x, y + 32);
     X.fillStyle = '#fff';
     X.fillText(s, x, y + 32);
+  },
+  /* the eagle's stamina: a small bar under the crosshair that hides once it is full and he has landed */
+  stamina(u, px, cx, cy, dt) {
+    const need = !u.ground || u.stam < 0.995;
+    this.stamK = clamp((this.stamK || 0) + (need ? 7 : -2.5) * dt, 0, 1);
+    if (this.stamK <= 0) return;
+    const w = 118 * px,
+      h = 7 * px,
+      x = cx - w / 2,
+      y = cy + 62 * px,
+      low = u.stam < 0.25,
+      hurt = wingPower(u) < 0.95;
+    X.save();
+    X.globalAlpha = this.stamK;
+    X.fillStyle = 'rgba(18,19,20,.72)';
+    X.fillRect(x - 2 * px, y - 2 * px, w + 4 * px, h + 4 * px);
+    X.fillStyle = low ? (Math.sin(G.t * 18) > 0 ? '#ff4b3e' : '#ff8a6a') : '#ffd65a';
+    X.fillRect(x, y, w * clamp(u.stam, 0, 1), h);
+    X.textAlign = 'center';
+    X.font = `800 ${15 * px}px "Sofia Sans Extra Condensed",sans-serif`;
+    X.lineWidth = 3.5 * px;
+    X.strokeStyle = '#121314';
+    X.fillStyle = hurt ? '#ff8a7a' : '#ffffff';
+    const text = hurt ? 'HURT WINGS' : 'STAMINA';
+    X.strokeText(text, cx, y + h + 15 * px);
+    X.fillText(text, cx, y + h + 15 * px);
+    X.restore();
   },
   /* what the buttons do while you are placing the run */
   bombLine(u) {

@@ -19480,7 +19480,11 @@ const DIRECT = {
   code: 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
   id: 'brainrot-strike-',
   letters: 'BCDFGHJKLMNPRTVWXZ' /* no vowels, so it never spells anything */,
-  wait: 15000,
+  wait: 7000,
+  /* finds the way between two homes */
+  ice: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] },
+  /* free public message servers, for when two devices cannot reach each other directly (often on phone data) */
+  mail: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
 };
 const partyCode = () => Array.from({ length: 5 }, () => pick([...DIRECT.letters])).join('');
 const cleanCode = (s) =>
@@ -19500,44 +19504,258 @@ function loadPeerJs() {
   });
 }
 
+/* The smallest client that speaks MQTT, which is what those message servers talk. */
+class Mail {
+  static open(url, will) {
+    return new Promise((ok, no) => {
+      const m = new Mail(),
+        w = (m.w = new WebSocket(url, 'mqtt')),
+        late = setTimeout(() => (w.close(), no(new Error('late'))), 6000);
+      m.subs = new Map();
+      m.buf = new Uint8Array(0);
+      w.binaryType = 'arraybuffer';
+      w.onopen = () => {
+        const id = 'bs' + Math.random().toString(36).slice(2, 14);
+        /* the will is what the server tells the others if this device suddenly goes away */
+        m.packet(0x10, [...m.str('MQTT'), 4, 0x06, 0, 120, ...m.str(id), ...m.str(will[0]), ...m.str(JSON.stringify(will[1]))]);
+      };
+      w.onmessage = (e) => m.read(new Uint8Array(e.data), ok, late);
+      w.onerror = () => no(new Error('mail'));
+      w.onclose = () => {
+        clearInterval(m.beat);
+        no(new Error('mail'));
+        m.onclose?.();
+      };
+      m.beat = setInterval(() => m.packet(0xc0, []), 30000);
+    });
+  }
+  str(s) {
+    const b = new TextEncoder().encode(s);
+    return [b.length >> 8, b.length & 255, ...b];
+  }
+  packet(type, body) {
+    if (this.w.readyState !== 1) return;
+    const size = [];
+    let n = body.length;
+    do {
+      size.push((n & 127) | (n > 127 ? 128 : 0));
+      n >>= 7;
+    } while (n);
+    this.w.send(new Uint8Array([type, ...size, ...body]));
+  }
+  hear(topic, f) {
+    this.subs.set(topic, f);
+    this.packet(0x82, [0, this.subs.size, ...this.str(topic), 0]);
+  }
+  send(topic, what) {
+    this.packet(0x30, [...this.str(topic), ...new TextEncoder().encode(JSON.stringify(what))]);
+  }
+  read(more, ok, late) {
+    const all = new Uint8Array(this.buf.length + more.length);
+    all.set(this.buf);
+    all.set(more, this.buf.length);
+    let at = 0;
+    for (;;) {
+      let n = 0,
+        i = at + 1,
+        shift = 0;
+      while (i < all.length && all[i] & 128) {
+        n |= (all[i++] & 127) << shift;
+        shift += 7;
+      }
+      if (i >= all.length) break;
+      n |= all[i++] << shift;
+      if (i + n > all.length) break;
+      const type = all[at] >> 4,
+        body = all.subarray(i, i + n);
+      at = i + n;
+      if (type === 2) {
+        clearTimeout(late);
+        ok(this);
+      } else if (type === 3) {
+        const l = body[0] * 256 + body[1],
+          say = (q) => new TextDecoder().decode(q);
+        let what = null;
+        try {
+          what = JSON.parse(say(body.subarray(2 + l)));
+        } catch (e) {}
+        if (what && typeof what === 'object') this.subs.get(say(body.subarray(2, 2 + l)))?.(what);
+      }
+    }
+    this.buf = all.slice(at);
+  }
+  close() {
+    this.packet(0xe0, []);
+    this.w.close();
+  }
+}
+/* One friend at the other end of a message server. Used just like a direct connection. */
+class MailLine {
+  constructor(mail, topic, me, peer) {
+    Object.assign(this, { mail, topic, me, peer, open: true, f: {}, next: new Map(), last: performance.now() });
+    /* only the newest state of everybody is worth sending, so nothing piles up on a slow connection */
+    this.flush = setInterval(() => {
+      if (mail.w.bufferedAmount > 30000) return;
+      for (const m of this.next.values()) mail.send(topic, { from: me, m });
+      this.next.clear();
+    }, 60);
+    this.ping = setInterval(() => {
+      mail.send(topic, { from: me });
+      if (performance.now() - this.last > 90000) this.close();
+    }, 5000);
+  }
+  on(what, f) {
+    this.f[what] = f;
+    if (what === 'open') f();
+  }
+  send(m) {
+    this.next.set(m.id, m);
+  }
+  got(m) {
+    this.last = performance.now();
+    if (m) this.f.data?.(m);
+  }
+  close() {
+    if (!this.open) return;
+    this.open = false;
+    clearInterval(this.flush);
+    clearInterval(this.ping);
+    this.f.close?.();
+  }
+}
+
 class DirectLine {
   static async open(code, host) {
-    await loadPeerJs();
     const room = new DirectLine();
     room.code = code;
     room.host = host;
-    await new Promise((ok, no) => {
-      const late = setTimeout(() => no(new Error('It took too long to connect. Try again')), DIRECT.wait);
-      const peer = (room.peer = new window.Peer(host ? DIRECT.id + code : undefined, window.PEER_OPTIONS));
-      const done = () => {
-        clearTimeout(late);
-        room.all.set(room.self, {});
-        ok();
-      };
-      peer.on('error', (e) => {
-        clearTimeout(late);
-        no(new Error(e.type === 'peer-unavailable' ? 'There is no party with that code' : 'Could not connect. Try again'));
-      });
-      /* the meeting point went away. The players stay connected, only newcomers need it */
-      peer.on('disconnected', () => !peer.destroyed && !room.closed && setTimeout(() => room.closed || peer.reconnect(), 1500));
-      peer.on('open', (id) => {
-        room.self = id;
-        if (host) {
-          peer.on('connection', (c) => room.welcome(c));
-          done();
-          return;
+    room.mails = [];
+    try {
+      if (host) {
+        /* friends can come in either way, so one that works is enough */
+        const ways = await Promise.allSettled([room.meet().catch((e) => (room.peer?.destroy(), Promise.reject(e))), ...DIRECT.mail.map((url) => room.hostMail(url))]);
+        if (ways.every((w) => w.status === 'rejected')) throw new Error('Could not connect. Check your internet and try again');
+        room.self = room.self || 'host-' + code;
+      } else {
+        const found = await room.meet().then(
+          () => true,
+          () => false,
+        );
+        if (!found) {
+          room.peer?.destroy();
+          room.lines.clear();
+          await room.joinMail();
         }
-        const c = peer.connect(DIRECT.id + code, { serialization: 'json' });
-        room.lines.set(c.peer, c);
-        c.on('open', done);
-        c.on('data', (m) => room.hear(m));
-        c.on('close', () => room.end());
-      });
-    }).catch((e) => {
+      }
+    } catch (e) {
       room.leave();
       throw e;
-    });
+    }
+    room.all.set(room.self, room.all.get(room.self) || {});
     return room;
+  }
+  /* Straight from one device to the other. */
+  async meet() {
+    await loadPeerJs();
+    await new Promise((ok, no) => {
+      const late = setTimeout(() => no(new Error('late')), DIRECT.wait),
+        done = () => {
+          clearTimeout(late);
+          ok();
+        },
+        peer = (this.peer = new window.Peer(this.host ? DIRECT.id + this.code : undefined, { config: DIRECT.ice, ...window.PEER_OPTIONS }));
+      peer.on('error', (e) => {
+        clearTimeout(late);
+        no(e);
+      });
+      /* the meeting point went away. The players stay connected, only newcomers need it */
+      peer.on('disconnected', () => !peer.destroyed && !this.closed && setTimeout(() => this.closed || peer.destroyed || peer.reconnect(), 1500));
+      peer.on('open', (id) => {
+        this.self = id;
+        if (this.host) {
+          peer.on('connection', (c) => this.welcome(c));
+          return done();
+        }
+        const c = peer.connect(DIRECT.id + this.code, { serialization: 'json' });
+        c.on('open', () => {
+          if (this.peer !== peer || peer.destroyed) return;
+          this.lines.set(c.peer, c);
+          done();
+        });
+        c.on('data', (m) => this.hear(m));
+        c.on('close', () => this.lines.has(c.peer) && this.end());
+      });
+    });
+  }
+  topic(end) {
+    return `${DIRECT.id}v1/${this.code}/${end}`;
+  }
+  /* Through a message server: the host reads "up", each friend reads their own line. */
+  async hostMail(url) {
+    const mail = await Mail.open(url, [this.topic('all'), { bye: 1 }]),
+      lines = new Map();
+    this.mails.push(mail);
+    mail.hear(this.topic('up'), (q) => {
+      const { from } = q;
+      if (typeof from !== 'string' || !/^m-[a-z0-9]{8,16}$/.test(from)) return;
+      let c = lines.get(from);
+      if (q.bye) {
+        lines.delete(from);
+        c?.close();
+        return;
+      }
+      if (q.hi && !c && lines.size < 12) {
+        c = new MailLine(mail, this.topic(from), 'host', from);
+        lines.set(from, c);
+        mail.send(this.topic(from), { ok: this.self || 'host-' + this.code });
+        this.welcome(c);
+      }
+      c?.got(q.m);
+    });
+    mail.onclose = () => {
+      this.mails.splice(this.mails.indexOf(mail), 1);
+      for (const c of lines.values()) c.close();
+      const again = () => this.closed || this.hostMail(url).catch(() => setTimeout(again, 5000));
+      setTimeout(again, 1500);
+    };
+  }
+  async joinMail() {
+    this.self = 'm-' + Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[(Math.random() * 31) | 0]).join('');
+    let reached = false;
+    for (const url of DIRECT.mail) {
+      const mail = await Mail.open(url, [this.topic('up'), { from: this.self, bye: 1 }]).catch(() => null);
+      if (!mail) continue;
+      reached = true;
+      const early = [];
+      let c = null;
+      const host = await new Promise((ok) => {
+        let n = 0;
+        const hi = () => (n++ < 4 ? mail.send(this.topic('up'), { from: this.self, hi: 1 }) : (clearInterval(again), ok(null))),
+          again = setInterval(hi, 900);
+        mail.hear(this.topic(this.self), (q) => {
+          if (q.ok) {
+            clearInterval(again);
+            ok(String(q.ok));
+          } else if (c) c.got(q.m);
+          else early.push(q.m);
+        });
+        mail.hear(this.topic('all'), (q) => q.bye && c?.close());
+        hi();
+      });
+      if (!host) {
+        mail.close();
+        continue;
+      }
+      c = new MailLine(mail, this.topic('up'), this.self, host);
+      this.mails.push(mail);
+      this.lines.set(host, c);
+      c.on('data', (m) => this.hear(m));
+      c.on('close', () => this.end());
+      mail.onclose = () => c.close();
+      early.forEach((m) => c.got(m));
+      return;
+    }
+    throw new Error(reached ? 'There is no party with that code' : 'Could not connect. Check your internet and try again');
   }
   all = new Map(); /* what everyone shows, by id */
   lines = new Map(); /* open connections. The host has one to everybody, the others only to the host */
@@ -19581,8 +19799,15 @@ class DirectLine {
     this.lost?.();
   }
   leave() {
+    if (this.closed) return;
     this.closed = true;
     this.peer?.destroy();
+    for (const mail of this.mails) {
+      mail.onclose = null;
+      mail.send(this.topic(this.host ? 'all' : 'up'), { from: this.self, bye: 1 });
+      mail.close();
+    }
+    for (const c of this.lines.values()) if (c instanceof MailLine) c.close();
   }
 
   async presence(patch) {

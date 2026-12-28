@@ -1735,23 +1735,25 @@ const HEROES = {
       d: 'Hold jump against a wall to climb for up to 3 seconds. Let go and press jump again to leap off it.',
     },
     Q: {
-      k: 'vine',
-      name: 'Vine Swing',
-      cd: 12,
-      range: 65,
-      dmg: 85,
-      r: 8,
-      again: 'Let go',
-      d: 'Throws a vine up to 65 studs and swings there with a full gun. Landing kicks everyone close for 85 damage. Press again on the way to let go and leap.',
+      k: 'banana',
+      name: 'Banana Boost',
+      cd: 14,
+      dur: 5,
+      rate: 1.5,
+      fast: 1.35,
+      d: 'Stuffs a banana in his mouth and reloads on the spot. For 5 seconds he shoots 50% faster and runs 35% faster.',
     },
     E: {
-      k: 'coconut',
-      name: 'Coconut Bonk',
-      cd: 12,
-      dmg: 80,
-      hops: 3,
-      back: 4,
-      d: 'Throws a coconut that bonks up to 3 enemies in a row for 80 damage each and pops them up into the air. If it hits anyone it comes back to him, and he can throw it again 4 seconds sooner.',
+      k: 'poop',
+      name: 'Poop Toss',
+      cd: 9,
+      hold: 1,
+      full: 1.1 /* seconds to a full charge */,
+      dmg: [18, 46],
+      v: [52, 135],
+      r: [4, 9],
+      blind: [1.4, 3.4],
+      d: 'Hold to charge, let go to throw three pieces that spread out. The longer you hold, the harder they fly, from 18 up to 46 damage each, and the bigger the splat. Anyone who gets splatted cannot see much.',
     },
     X: {
       k: 'slugger',
@@ -1764,7 +1766,7 @@ const HEROES = {
       every: 0.6,
       flatten: 1,
       frisbee: 100,
-      d: 'Grabs a bat and goes wild for 6 seconds. One hit flattens anyone into a pancake, and the pancake flies off like a frisbee for 100 damage.',
+      d: 'Turns red with rage, grabs a bat and goes wild for 6 seconds. One hit flattens anyone into a pancake, and the pancake flies off like a frisbee for 100 damage.',
     },
   },
   horse: {
@@ -11132,6 +11134,55 @@ const VOICES = {
         drive: 1.8,
       },
     ],
+/* a deep growl that tears open into a scream, then three furious shrieks */
+    rage: [
+      {
+        d: 0.42,
+        pitch: [0, 95, 0.5, 150, 1, 330],
+        loud: [0, 0.2, 0.5, 0.8, 1, 1],
+        mouth: [
+          [420, 700, 2, 1.4],
+          [1100, 1500, 2.4, 0.7],
+        ],
+        bright: 8,
+        breath: 0.35,
+        rough: [34, 0.85],
+        sub: 0.6,
+        drive: 3.4,
+      },
+      {
+        at: 0.36,
+        d: 0.72,
+        pitch: [0, 520, 0.14, 1180, 0.45, 1320, 0.75, 1050, 1, 620],
+        mouth: [
+          [1300, 1050, 1.8, 1.2],
+          [2700, 2300, 2.4, 0.9],
+        ],
+        bright: 15,
+        breath: 0.45,
+        rough: [58, 0.8],
+        sub: 0.45,
+        drive: 3.6,
+      },
+      ...again(
+        3,
+        0.19,
+        {
+          at: 1.06,
+          d: 0.17,
+          pitch: [0, 700, 0.4, 1450, 1, 820],
+          mouth: [
+            [1400, 1150, 2, 1.1],
+            [2800, 2500, 2.6, 0.8],
+          ],
+          bright: 14,
+          breath: 0.4,
+          rough: [66, 0.7],
+          sub: 0.3,
+          drive: 3.2,
+        },
+      ),
+    ],
     talk: again(3, 0.24, { d: 0.17, pitch: [0, 230, 0.5, 300, 1, 220], mouth: [[430, 390, 3, 1.4]], bright: 5, breath: 0.3 }),
   },
   horse: {
@@ -11541,7 +11592,7 @@ const VOICES = {
     ],
   },
 };
-const VOICE_LEVEL = { cry: 1, hurt: 0.7, die: 0.9, talk: 0.5 };
+const VOICE_LEVEL = { cry: 1, hurt: 0.7, die: 0.9, talk: 0.5, rage: 1.25 };
 </script>
 <script>
 /* ==================== SOUND ====================
@@ -12018,6 +12069,27 @@ const SOUNDS = {
       { ring: [980, 1470, 2450], d: 0.16, g: 0.8 },
       { w: 'sin', f: [190, 62], d: 0.13, g: 1.4, drive: 2 },
       { n: 1, bp: [2600, 1500], q: 2, d: 0.03, g: 0.7 },
+    ],
+  },
+  munch: {
+    v: 0.75,
+    layers: [0, 0.16, 0.32, 0.46].flatMap((at, i) => [
+      { n: 1, bp: [900 + i * 120, 420], q: 1.6, d: 0.09, at, g: 1.1, drive: 2 },
+      { w: 'sin', f: [240, 130], d: 0.08, at, g: 0.5 },
+    ]),
+  },
+  squish: {
+    v: 0.6,
+    layers: [
+      { n: 1, bp: [420, 900], q: 3, d: 0.22, a: 0.03, g: 1.2 },
+      { w: 'sin', f: [120, 260], d: 0.2, a: 0.03, g: 0.6, vib: [24, 0.2] },
+    ],
+  },
+  fling: {
+    v: 0.7,
+    layers: [
+      { n: 1, bp: [500, 2400], q: 1.4, d: 0.24, a: 0.04 },
+      { w: 'sin', f: [300, 120], d: 0.16, g: 0.7, vib: [30, 0.15] },
     ],
   },
   bonus: {
@@ -13615,6 +13687,9 @@ class Unit {
       groove: 0,
       sick: 0,
       wash: 0,
+      splat: 0 /* cannot see until then */,
+      banana: 0,
+      wind: 0 /* when he started charging a throw */,
       copter: 0,
       under: 0 /* the croc is in the ground until then */,
       sunk: 0 /* and this is how deep, from 0 to 1 */,
@@ -13895,7 +13970,7 @@ function kill(t, src, o) {
   t.hp = 0;
   t.respawn = G.t + (Mode.now?.wait?.(t) ?? (G.mode === 'practice' ? (t.dummy ? 2.5 : 6) : CFG.respawn));
   t.st.d++;
-  t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = 0;
+  t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = t.banana = t.splat = t.wind = 0;
   t.wasFrozen = t.frozen > G.t;
   t.dash = t.charge = t.cast = t.dive = t.flung = null;
   t.again = {};
@@ -14270,6 +14345,7 @@ function fireSpeed(u, g) {
   const k = g.trait.k;
   return (
     (u.frenzy > G.t ? 1.3 : 1) *
+    (u.banana > G.t ? HEROES.monkey.Q.rate : 1) *
     (u.wired > G.t ? 1.2 : 1) *
     (k === 'ramp' ? 1 + Math.min(0.4, u.pat * 0.02) : 1) *
     (k === 'spin' ? Math.min(1, g.trait.from + u.pat * 0.04) : 1) *
@@ -14966,6 +15042,167 @@ function plantGeo() {
     );
   return g.build();
 }
+/* ---------- the monkey's things ---------- */
+const POOP = { dark: '#2f1a0c', base: '#6b3f1d', mid: '#8a5528', light: '#b57a42', shine: '#f0cf9f' };
+/* A cartoon splat: a lumpy blob with arms, loose drops, a dark outline, and a shine. */
+const paintPoop = (seed) => (c, s) => {
+  const r = (n) => hash3(seed, n, 13),
+    N = 13,
+    /* every other point is a valley, and the peaks are all different lengths */
+    edge = Array.from({ length: N * 2 }, (_, i) => {
+      const a = (i / (N * 2)) * 6.283 + (r(i) - 0.5) * 0.16,
+        long = r(i + 50);
+      return [a, i % 2 ? 0.17 + long * 0.055 : 0.24 + Math.pow(long, 1.8) * 0.2];
+    }),
+    drops = Array.from({ length: 9 }, (_, i) => [r(i + 60) * 6.283, 0.3 + r(i + 70) * 0.15, 0.01 + Math.pow(r(i + 80), 2) * 0.034]);
+  const layer = (color, grow, dx = 0, dy = 0) => {
+    const X0 = (0.5 + dx) * s,
+      Y0 = (0.5 + dy) * s,
+      at = ([a, d]) => [X0 + Math.cos(a) * (d + grow) * s, Y0 + Math.sin(a) * (d + grow) * s],
+      mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(...mid(at(edge[N * 2 - 1]), at(edge[0])));
+    edge.forEach((e, i) => c.quadraticCurveTo(...at(e), ...mid(at(e), at(edge[(i + 1) % (N * 2)]))));
+    c.fill();
+    /* round tips on the long ones, like it is still dripping */
+    edge.forEach((e, i) => {
+      if (i % 2 || e[1] < 0.29) return;
+      const [x, y] = [X0 + Math.cos(e[0]) * (e[1] - 0.045) * s, Y0 + Math.sin(e[0]) * (e[1] - 0.045) * s];
+      c.beginPath();
+      c.arc(x, y, Math.max(0.3, (0.026 + grow) * s), 0, 6.283);
+      c.fill();
+    });
+    for (const [a, far, w] of drops) {
+      c.beginPath();
+      c.arc(X0 + Math.cos(a) * far * s, Y0 + Math.sin(a) * far * s, Math.max(0.3, (w + grow) * s), 0, 6.283);
+      c.fill();
+    }
+  };
+  layer(POOP.dark, 0.016);
+  layer(POOP.base, 0);
+  c.globalCompositeOperation = 'source-atop';
+  layer(POOP.mid, -0.016, -0.012, -0.018);
+  c.fillStyle = POOP.light;
+  for (const [x, y, w, h] of [
+    [0.41, 0.4, 0.085, 0.05],
+    [0.58, 0.58, 0.05, 0.032],
+    [0.54, 0.38, 0.03, 0.022],
+  ]) {
+    c.beginPath();
+    c.ellipse(x * s, y * s, w * s, h * s, -0.6, 0, 6.283);
+    c.fill();
+  }
+  c.fillStyle = POOP.shine;
+  c.beginPath();
+  c.ellipse(0.385 * s, 0.385 * s, 0.034 * s, 0.018 * s, -0.7, 0, 6.283);
+  c.fill();
+  c.globalCompositeOperation = 'source-over';
+};
+const splatArt = once(() => [1, 2, 3].map((n) => paintTexture(256, paintPoop(n))));
+/* A swirly pile with a dark edge, like in a cartoon. */
+const poopGeo = once(() => {
+  const g = new Geo();
+  for (const [y, r, h] of [
+    [-0.42, 0.72, 0.34],
+    [-0.02, 0.55, 0.3],
+    [0.34, 0.37, 0.25],
+  ]) {
+    g.sph(POOP.base, 0, y, 0, r, h, r);
+    g.sph(POOP.mid, -0.05, y + 0.07, -0.04, r * 0.93, h * 0.86, r * 0.93);
+    g.sph(POOP.light, -r * 0.45, y + h * 0.45, -r * 0.5, r * 0.26, h * 0.3, r * 0.22);
+  }
+  g.cone(POOP.mid, 0.05, 0.68, 0, 0.21, 0.42, 0, 0, -14);
+  return g.build();
+});
+const poopEdge = once(() => {
+  const g = new Geo();
+  for (const [y, r, h] of [
+    [-0.42, 0.72, 0.34],
+    [-0.02, 0.55, 0.3],
+    [0.34, 0.37, 0.25],
+  ])
+    g.sph(POOP.dark, 0, y, 0, r + 0.085, h + 0.085, r + 0.085);
+  g.cone(POOP.dark, 0.05, 0.7, 0, 0.3, 0.56, 0, 0, -14);
+  return g.build();
+});
+function poopMesh(size = 1) {
+  const m = new THREE.Group();
+  m.add(
+    new THREE.Mesh(poopGeo(), new THREE.MeshStandardMaterial({ color: '#a58f80', vertexColors: true, roughness: 0.4 })),
+    new THREE.Mesh(poopEdge(), new THREE.MeshBasicMaterial({ color: POOP.dark, side: THREE.BackSide })),
+  );
+  m.scale.setScalar(size);
+  return m;
+}
+const bananaGeo = once(() => {
+  const g = new Geo();
+  for (let i = 0; i <= 14; i++) {
+    const a = -1.05 + i * 0.15,
+      thick = 0.17 * Math.sqrt(Math.max(0.12, 1 - Math.pow(i / 7 - 1, 2) * 0.85));
+    g.sph(i < 1 || i > 13 ? '#5a3f1c' : '#ffd62e', Math.sin(a) * 0.8, -Math.cos(a) * 0.8 + 0.8, 0, thick, thick, thick);
+    if (i > 1 && i < 13) g.sph('#fff08a', Math.sin(a) * 0.8, -Math.cos(a) * 0.8 + 0.8 + thick * 0.45, -thick * 0.5, thick * 0.6, thick * 0.5, thick * 0.5);
+  }
+  g.cyl('#7a6a22', -0.8, 0.5, 0, 0.05, 0.22, 0, 0, 40);
+  return g.build();
+});
+const toyMat = once(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
+/* A splat that sticks to the wall or floor, plus one that jumps out at you for a moment. */
+function splatAt(u, x, y, z, size) {
+  const n = wallNormal([x, y, z]),
+    art = splatArt(),
+    mark = new THREE.Mesh(
+      new THREE.PlaneGeometry(size * 2, size * 2),
+      new THREE.MeshBasicMaterial({ map: pick(art), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 }),
+    ),
+    k = 0.08 + Math.random() * 0.05;
+  mark.quaternion.setFromUnitVectors(V3(0, 0, 1), V3(...n));
+  mark.rotateZ(Math.random() * 6.28);
+  const clean = (m) => () => {
+    m.material.dispose();
+    if (m.isMesh) m.geometry.dispose();
+  };
+  addZone(u, {
+    shape: mark,
+    x: x + n[0] * k,
+    y: y + n[1] * k,
+    z: z + n[2] * k,
+    dur: 9,
+    end: clean(mark),
+    step(q) {
+      const t = Math.min(1, (G.t - q.born) * 7) - 1;
+      mark.scale.setScalar(1 + 2.7 * t * t * t + 1.7 * t * t);
+      mark.material.opacity = clamp(q.until - G.t, 0, 1);
+    },
+  });
+  const pop = new THREE.Sprite(new THREE.SpriteMaterial({ map: pick(art), transparent: true, depthWrite: false, fog: false }));
+  pop.material.rotation = Math.random() * 6.28;
+  addZone(u, {
+    shape: pop,
+    x: x + n[0] * 0.8,
+    y: y + n[1] * 0.8,
+    z: z + n[2] * 0.8,
+    dur: 0.32,
+    end: clean(pop),
+    step(q) {
+      const t = (G.t - q.born) / 0.32;
+      pop.scale.setScalar(Math.max(0.01, size * 2.1 * Math.sqrt(t)));
+      pop.material.opacity = 1 - t * t;
+    },
+  });
+  FX.burst(x + n[0], y + n[1], z + n[2], POOP.mid, Math.round(10 + size * 3), 12 + size * 1.6, 0.7, 34);
+  FX.burst(x + n[0], y + n[1], z + n[2], POOP.light, Math.round(4 + size), 9 + size, 0.6, 30);
+  SND.play('splat', x, z, 0.7 + size * 0.06, { pitch: 1.15 - size * 0.045 });
+}
+/* Lets go of a throw that was being charged. */
+function letFly(u) {
+  if (!u.wind) return;
+  u.power = clamp((G.t - u.wind) / u.h.E.full, 0, 1);
+  u.wind = 0;
+  u.letGo = true;
+  useAbility(u, 'E');
+  u.letGo = false;
+}
 /* ---------- cartoon gas ----------
    Lumpy puffs with a dark outline and flat shading, wavy stink lines, and floating bubbles. */
 const GAS = { dark: '#3f5a12', shade: '#6f9422', mid: '#9cc53a', light: '#c9e667', shine: '#f0ffb0' };
@@ -15477,8 +15714,15 @@ function useAbility(u, k) {
     if (u.me) SND.play('no');
     return false;
   }
+  /* some throws are charged by holding the button, see letFly */
+  if (a.hold && u.me && !u.letGo) {
+    if (!u.wind) SND.play('squish');
+    u.wind = u.wind || G.t;
+    return false;
+  }
+  const power = u.power;
   if (!AB[a.k](u, a)) return false;
-  Net.cast(u, k);
+  Net.cast(u, k, false, power);
   c.n--;
   ev('cast', u, a);
   if (c.t <= G.t) c.t = G.t + a.cd;
@@ -16179,109 +16423,76 @@ const AB = {
   },
   slugger(u, a) {
     u.bat = G.t + a.dur;
+    u.roarT = G.t + 1.7;
+    u.wind = 0;
+    FX.ring(u.x, u.y, u.z, 10, '#ff3a20', 0.5, 0.9);
+    FX.burst(u.x, u.cy, u.z, '#ff5a30', 40, 22, 0.6);
+    ev('shakeAt', u.x, u.z, 0.6);
     u.nextShot = G.t + 0.25;
     u.reload = 0;
     SND.play('batReady', u.x, u.z);
     if (u.me) ev('gun');
     return true;
   },
-  vine(u, a) {
-    const [dx, dy, dz] = u.dir(),
-      foe = aimTarget(u, enemies(u), a.range, 0.985),
-      far = foe ? dist3(u, foe) : rayWorld(u.x, u.eyeY, u.z, dx, dy, dz, a.range);
-    if (!foe && (far >= a.range || far < 6)) {
-      if (u.me) ev('toast', far < 6 ? 'Too close to swing' : 'Nothing there to grab');
-      return false;
-    }
-    /* stop a little short, so he lands next to it and not inside it */
-    const to = foe
-        ? { x: foe.x, y: foe.y + 0.5, cy: foe.cy, z: foe.z }
-        : { x: u.x + dx * far, y: u.eyeY + dy * far, z: u.z + dz * far },
-      time = clamp(far / 72, 0.25, 0.9),
-      share = Math.max(0, far - 2.5) / far / time;
-    to.cy = to.cy ?? to.y;
+  banana(u, a) {
+    u.banana = G.t + a.dur;
     u.reload = 0;
     u.ammo[u.slot] = u.gun.mag;
-    u.charge = null;
-    u.dash = {
-      t: G.t + time,
-      vx: (to.x - u.x) * share,
-      vz: (to.z - u.z) * share,
-      arc: 1,
-      land() {
-        FX.ring(u.x, u.y + 0.3, u.z, a.r, '#8fd06a', 0.35);
-        const hit = area(u, u.x, u.y + 1.5, u.z, a.r, a.dmg, { name: a.name, kb: 30, up: 16 });
-        if (hit.length) SND.play('thwack', u.me ? undefined : u.x, u.z, 1.2);
-      },
-    };
-    u.vy = (to.y - u.y) / time + 0.5 * CFG.gravity * time;
-    u.ground = false;
-    ev('rope', u, to, time, '#5c8f3a');
-    SND.play('vine', u.x, u.z);
-    offer(
-      u,
-      a,
-      time,
-      () => {
-        u.dash = null;
-        u.vy = 42;
-        u.kb = G.t + 0.6; /* keeps his speed in the air */
-        ev('rope', u, to, 0);
-        SND.play('leap', u.x, u.z);
-      },
-      { wait: 0.1, ok: () => !!u.dash?.arc },
-    );
+    u.swing = 1;
+    if (u.me) ev('swing', 'fist', 0.35);
+    FX.ring(u.x, u.y, u.z, 7, '#ffe14f', 0.45, 0.9);
+    FX.burst(u.x, u.eyeY - 0.4, u.z, '#ffe14f', 26, 12, 0.6);
+    FX.burst(u.x, u.eyeY - 0.4, u.z, '#fff6c0', 10, 8, 0.5);
+    SND.play('munch', u.me ? undefined : u.x, u.z, 1.2);
     return true;
   },
-  coconut(u, a) {
-    const bonked = new Set();
+  poop(u, a) {
+    const power = u.bot ? rnd(0.35, 1) : clamp(u.power ?? 0.5, 0, 1),
+      at = (pair) => lerp(pair[0], pair[1], power),
+      [dx, dy, dz] = u.dir(),
+      v = at(a.v),
+      r = at(a.r),
+      spread = lerp(0.15, 0.085, power),
+      hitBy = new Map(); /* nobody gets the splash of a piece that already hit them */
+    u.power = null;
     u.swing = 1;
-    if (u.me) ev('swing', 'fist', 0.3);
-    SND.play('swipe', u.x, u.z);
-    const speed = 120,
-      look = { col: '#5a3a22', size: 0.6, v: speed, trail: '#fff3dc' },
-      above = (e) => [e.x, e.y + e.h1 + 0.6, e.z];
-    /* the first throw goes where he looks, and each bounce goes straight at the next one */
-    const fly = (at, to) =>
+    if (u.me) ev('swing', 'fist', 0.28);
+    SND.play('fling', u.x, u.z, 0.8 + power * 0.5, { pitch: 0.9 + power * 0.3 });
+    const blind = (e, k) => {
+      if (Net.guest || e.dead || e.safe) return;
+      e.splat = Math.max(e.splat, G.t + at(a.blind) * k);
+    };
+    for (let i = -1; i < 2; i++) {
+      const turn = i * spread + rnd(-0.015, 0.015),
+        c = Math.cos(turn),
+        q = Math.sin(turn),
+        land = (p) => {
+          splatAt(u, p.x, p.y, p.z, r * 0.62);
+          for (const e of enemies(u)) {
+            if (hitBy.get(p) === e || e.safe || dist3(p, e) > r + e.r || !los(p.x - dx * 0.4, p.y - dy * 0.4 + 0.3, p.z - dz * 0.4, e.x, e.cy, e.z)) continue;
+            damage(e, at(a.dmg) * 0.35, u, { kind: 'ability', gun: a.name });
+            blind(e, 0.6);
+          }
+        };
       shootBall(u, {
-        ...look,
-        at,
-        dir: to && [to.x - at[0], to.cy - at[1], to.z - at[2]].map((v, _, d) => v / (Math.hypot(...d) || 1)),
-        skip: bonked,
-        up: to ? 0 : 1,
-        g: to ? 0 : 9,
-        life: 1.2,
-        wallDmg: a.dmg,
+        shape: poopMesh(0.5 + power * 0.32),
+        dir: [dx * c - dz * q, dy + (i ? rnd(-0.02, 0.03) : 0.02), dz * c + dx * q],
+        v,
+        up: 7,
+        g: 55,
+        quiet: true,
+        trail: POOP.mid,
+        wallDmg: at(a.dmg),
         onFoe(e, p) {
-          bonked.add(e);
-          damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
-          push(e, p.vx, p.vz, 30, 30);
-          FX.boom(p.x, p.y, p.z, 5, '#fff3dc', 0.3);
-          SND.play('bonk', p.x, p.z, 1, { pitch: 0.9 + bonked.size * 0.18 });
-          const next = enemies(u)
-            .filter((o) => !bonked.has(o) && !o.safe && dist3(e, o) < 38 && canSee(e, o))
-            .sort((q, w) => dist3(e, q) - dist3(e, w))[0];
-          if (next && bonked.size < a.hops) fly(above(e), next);
-          else
-            shootBall(u, {
-              ...look,
-              at: above(e),
-              v: 70,
-              life: 3,
-              home() {
-                u.cds.E.t -= a.back;
-                SND.play('lock', u.x, u.z);
-                FX.burst(u.x, u.cy, u.z, '#fff3dc', 10, 8, 0.4);
-                if (u.me) ev('toast', 'Caught it');
-              },
-            });
+          hitBy.set(p, e);
+          damage(e, at(a.dmg), u, { kind: 'ability', gun: a.name });
+          push(e, p.vx, p.vz, 8 + power * 20, 6 + power * 12);
+          blind(e, 1);
+          land(p);
         },
-        end: (p) => {
-          FX.burst(p.x, p.y, p.z, '#fff3dc', 8, 12, 0.4);
-          SND.play('thud', p.x, p.z, 0.7);
-        },
+        end: land,
       });
-    fly();
+    }
     return true;
   },
 
@@ -17426,6 +17637,7 @@ function moveUnit(u, dt) {
   if (u.under > t) sp *= u.h.E.fast;
   if (u.hops) sp *= 1 + u.h.P.fast * u.hops;
   if (u.frenzy > t) sp *= 1.7;
+  if (u.banana > t) sp *= HEROES.monkey.Q.fast;
   if (u.copter > t) sp *= 1.25;
   if (u.bat > t) sp *= 1.25;
   if (u.wired > t) sp *= 1.25;
@@ -17733,6 +17945,18 @@ function stepUnit(u, dt) {
     }
     if (Math.random() < 0.5) FX.puff(u.x, u.y + 0.6, u.z, 2.2, 0.45, '#ead9b8', 0.4, 0.8);
   }
+  /* an angry monkey keeps screaming, with steam coming out of his ears */
+  if (u.bat > t && u.h.X.k === 'slugger') {
+    if (t > (u.roarT || 0) && u.bat - t > 0.7) {
+      u.roarT = t + rnd(1.5, 1.9);
+      SND.play('rage_monkey', u.me ? undefined : u.x, u.z, 1, { pitch: rnd(0.92, 1.12) });
+    }
+    if (!u.me && Math.random() < 0.3) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      FX.puff(u.x + Math.cos(u.yaw) * side * 1.1, u.y + u.h1 * 0.95, u.z - Math.sin(u.yaw) * side * 1.1, 1.5, 0.5, '#ffffff', 0.65, 4);
+    }
+  }
+  if (u.banana > t && Math.random() < 0.35) FX.burst(u.x, u.y + 1.5, u.z, '#ffe14f', 1, 5, 0.5, 8);
   if (u.copter > t) {
     const a = u.h.X;
     for (const e of allies(u)) if (dist3(u, e) < 25) heal(e, a.heal * dt, u);
@@ -17964,7 +18188,7 @@ function aimTrouble(u, e) {
   return (
     (1 + 1.3 * Math.exp(-(G.t - u.ai.lined) / skillOf(u).settle)) *
     (0.85 + Math.min(0.7, across * 0.6)) *
-    (u.sick > G.t || u.wash > G.t ? 4 : 1)
+    (u.sick > G.t || u.wash > G.t ? 4 : u.splat > G.t ? 3 : 1)
   );
 }
 function botThink(u) {
@@ -18075,8 +18299,8 @@ const BOT_RULES = {
   puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.4 : 0), aim: (s) => lob(s, 78, 8, 60) },
   stinkAura: { close: 1, want: (s) => (s.d < 23 ? 0.85 : 0) },
   slugger: { close: 1, want: (s) => (s.d < 32 ? 0.9 : 0) },
-  vine: { want: (s) => (s.d > 14 && s.d < 60 && !s.low ? 0.45 : 0), aim: (s) => s.chest },
-  coconut: { want: (s) => (s.d < 85 ? 0.7 : 0), aim: (s) => lead(s, 120) },
+  banana: { want: (s) => (s.e && s.d < 60 ? 0.6 : 0) },
+  poop: { want: (s) => (s.d > 5 && s.d < 60 ? 0.6 : 0), aim: (s) => lob(s, 100, 7, 55) },
   hayBale: {
     want: (s) => ((s.friend = s.ally(4, 60, 30)) ? 0.85 : s.d < 40 ? 0.35 : s.low ? 0.7 : 0),
     aim: (s) => (s.friend ? [s.friend.x, s.friend.cy, s.friend.z] : s.chest),
@@ -18766,7 +18990,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 /* and these switch */
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
-  ...['frenzy', 'bat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed'],
+  ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -19313,7 +19537,7 @@ const Net = {
 
   /* ---------- hooks in the game ---------- */
   /* An ability was used. Everyone else plays it too. */
-  cast(u, k, again) {
+  cast(u, k, again, power) {
     if (!this.on || this.apply || (!this.host && !u.me)) return;
     this.tell(
       'c',
@@ -19323,6 +19547,7 @@ const Net = {
       Math.round(angDiff(this.turn(u.yaw), 0) * 100),
       Math.round(u.pitch * 100),
       ...this.spot(u.x, u.y, u.z),
+      ...(power == null ? [] : [Math.round(power * 100)]),
     );
     if (u.me && k === 'X') u.ultSent = G.t + 1.5;
   },
@@ -19334,6 +19559,7 @@ const Net = {
     const [x, y, z] = this.place(at);
     if (Math.hypot(x - u.x, z - u.z) > 5) Object.assign(u, { x, y, z });
     const a = u.h[k];
+    if (a.hold) u.power = clamp((+at[3] || 0) / 100, 0, 1);
     if (again) {
       const next = u.again[k];
       u.again[k] = null;
@@ -19447,8 +19673,8 @@ const Net = {
   },
 };
 const TIMED =
-    'stun frozen down groove slow sick disarmed mark exposed rotten wired invis bat copter dance frenzy under quick'.split(' '),
-  DONE_TO_YOU = TIMED.slice(0, 11),
+    'stun frozen down groove slow sick disarmed mark exposed rotten wired splat invis bat copter dance frenzy under quick banana'.split(' '),
+  DONE_TO_YOU = TIMED.slice(0, 12),
   STATES = ['setup', 'live', 'roundEnd', 'over'],
   KINDS = ['bullet', 'melee', 'ability', 'round'],
   NOTE_ROOM = 3100;
@@ -21243,8 +21469,8 @@ const IC = {
   puddle: 'M4 18a4 4 0 010-8 5 5 0 019-3 5 5 0 017 5 3 3 0 010 6zM8 21h.01M13 22h.01M17 21h.01',
   stinkAura: 'M7 3c-3 3 3 5 0 9s3 5 0 9M12 3c-3 3 3 5 0 9s3 5 0 9M17 3c-3 3 3 5 0 9s3 5 0 9',
   slugger: 'M4 20l4-4M7 13l8-9c2-2 6 2 4 4l-9 8zM3 17l4 4',
-  vine: 'M4 2c0 6 7 5 7 10s-6 5-4 10M11 9c3-3 6-2 8-4-1 4-4 5-8 4M7 16c-2 0-4-1-4-4 3 0 4 2 4 4M14 14l6 6M20 15v5h-5',
-  coconut: 'M12 4a8 8 0 100 16 8 8 0 000-16M10 9h.01M14 9h.01M12 12h.01M2 8l2 1M1 12h2M2 16l2-1',
+  banana: 'M5 3c-1 9 4 16 14 17 2 0 2-2 1-3C13 16 9 11 8 4 8 2 5 2 5 3M9 6c1 6 5 10 11 11',
+  poop: 'M12 3c0 2 4 2 3 5 3 0 3 4 1 5 4 0 5 7 0 7H8c-5 0-4-7 0-7-2-1-2-5 1-5 0-3 3-2 3-5M9.500 15.500h.01M14.500 15.500h.01',
   hayBale: 'M12 4a8 8 0 100 16 8 8 0 000-16M12 8a4 4 0 100 8 4 4 0 000-8M12 12h.01',
   kick: 'M5 3v8l4 3h5M14 14l5 4M14 14l2-5M19 18l2-2M3 21h8',
   dance: 'M9 18V5l10-2v13M6.500 21a2.500 2.500 0 100-5 2.500 2.500 0 000 5M16.500 19a2.500 2.500 0 100-5 2.500 2.500 0 000 5',
@@ -22076,6 +22302,11 @@ function readInput(dt) {
   i.sprint = D('sprint');
   i.fire = D('fire') && G.state !== 'roundEnd' && !Build.on;
   i.aim = D('aim') && !Build.on;
+  if (me.wind) {
+    i.fire = i.fireP = false; /* his hands are full */
+    if (me.dead || me.off || !me.h.E.hold || G.state === 'roundEnd') me.wind = 0;
+    else if (!D('E')) letFly(me);
+  }
   const help = Thumbs.on ? Thumbs.read(i, me, dt) : 1;
   const z = lerp(1, 1 / me.gun.zoom, me.aimK),
     k =
@@ -23263,6 +23494,33 @@ const GunView = {
     this.reticle = { Iron: null, Sniper: null, Telescope: null, Holo: this.ring }[u.gun.eq.Sight];
     if (this.reticle === undefined) this.reticle = this.dot;
   },
+  /* What the monkey is holding up, what is in his mouth, and how red his hands are. */
+  monkeyHands(u, dt) {
+    const mad = u.bat > G.t && u.h.X.k === 'slugger';
+    this.skin.color.set(mad ? '#ff6a50' : '#ffffff');
+    this.skin.emissive?.set(mad ? '#430702' : '#000000');
+    if (!this.turd) {
+      this.turd = poopMesh(0.1);
+      this.snack = new THREE.Mesh(bananaGeo(), toyMat());
+      this.scene.add(this.turd, this.snack);
+    }
+    const k = u.wind ? clamp((G.t - u.wind) / u.h.E.full, 0, 1) : 0;
+    this.turd.visible = !!u.wind;
+    if (u.wind) {
+      const shake = k * 0.012;
+      this.turd.scale.setScalar(0.085 + k * 0.055);
+      this.turd.position.set(-0.36 + rnd(-shake, shake), -0.17 + k * 0.05 + rnd(-shake, shake), -0.95 + k * 0.16);
+      this.turd.rotation.y += dt * (1 + k * 5);
+    }
+    this.bite = clamp((this.bite || 0) + (u.banana > G.t ? 5 : -5) * dt, 0, 1);
+    this.snack.visible = this.bite > 0;
+    if (this.bite > 0) {
+      const b = smooth(this.bite);
+      this.snack.scale.setScalar(0.24);
+      this.snack.position.set(0, lerp(-0.62, -0.335, b) + Math.sin(G.t * 16) * 0.006, -0.62);
+      this.snack.rotation.set(0.5, 0, Math.sin(G.t * 9) * 0.07);
+    }
+  },
   equipMelee() {
     const h = HELD[this.mode],
       gap = 2.3; /* your two paws are further apart up close */
@@ -23334,7 +23592,8 @@ const GunView = {
     if (moving > 0.1) this.walk += dt * (5 + speed * 0.42);
     this.lower = Math.max(0, this.lower - dt * 3.6);
     this.robbed = clamp(this.robbed + (u.disarmed > G.t ? 6 : -4) * dt, 0, 1);
-    this.toss = Math.max(0, this.toss - dt * 3);
+    this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
+    this.monkeyHands(u, dt);
     this.swing = Math.max(0, this.swing - dt / this.swingTime);
     this.run = lerp(this.run, u.running && G.t - u.lastShot > 0.4 && this.mode === 'gun' ? 1 : 0, ease(9));
     this.dip = lerp(this.dip, u.ground ? 0 : clamp(u.vy / 60, -1, 1), ease(8));
@@ -24158,7 +24417,9 @@ const Characters = {
     this.limbs(u, m);
     if (m.arrows?.length && !u.arrows) this.pullArrows(m);
     if (m.butter) m.butter.visible = false;
-    for (const x of m.mats) x.color.set(u.zombie ? ROTTEN : '#ffffff');
+    const furious = u.h.X.k === 'slugger' && u.bat > G.t && !u.dead;
+    for (const x of m.mats) x.color.set(u.zombie ? ROTTEN : furious ? '#ff6a50' : u.splat > G.t ? '#a8784c' : '#ffffff');
+    this.monkeyFace(u, m, furious);
     const t = G.t,
       me = G.me,
       ally = me && u.team === me.team,
@@ -24230,6 +24491,7 @@ const Characters = {
       const p = age / SPAWN_TIME;
       grow = 1 + 2.4 * Math.pow(p - 1, 3) + 1.4 * Math.pow(p - 1, 2);
     }
+    if (u.bat > t && u.h.X.k === 'slugger') grow *= 1.16 + Math.sin(t * 24) * 0.02; /* puffed up and shaking */
     tilt.scale.set(wide * grow, tall * grow, wide * grow);
     tilt.position.y = cast * 0.7;
     tilt.rotation.set(
@@ -24316,6 +24578,40 @@ const Characters = {
     m.gun.position.y = rest.y + Math.abs(Math.cos(a.walk)) * 0.1 * clamp(Math.hypot(u.vx, u.vz) / 16, 0, 1) - dip * 0.2;
     poseArms(m);
   },
+  /* a banana in his mouth, and a very angry face for the ultimate */
+  monkeyFace(u, m, furious) {
+    const full = u.banana > G.t && !u.dead;
+    if (!m.face && (furious || full)) {
+      const g = new Geo(),
+        angry = new THREE.Group(),
+        snack = new THREE.Group(); /* bare meshes in here get swapped for the simple model far away */
+      snack.add(new THREE.Mesh(bananaGeo(), toyMat()));
+      for (const s of [-1, 1]) {
+        g.box('#160805', s * 0.27, 4.79, -1.2, 0.5, 0.17, 0.2, 0, 0, s * 30);
+        g.box('#160805', s * 0.5, 4.93, -1.12, 0.14, 0.12, 0.16, 0, 0, s * 45);
+      }
+      /* bared teeth */
+      g.box('#4a0c08', 0, 4.02, -1.24, 0.64, 0.36, 0.1);
+      for (let i = 0; i < 5; i++)
+        for (const y of [-1, 1]) g.box('#fffbe8', -0.24 + i * 0.12, 4.02 + y * 0.085, -1.3, 0.1, 0.14, 0.05);
+      for (const s of [-1, 1]) for (const y of [-1, 1]) g.cone('#fffbe8', s * 0.27, 4.02 + y * 0.06, -1.31, 0.05, 0.2 * -y);
+      /* the big vein */
+      for (const [x, y, t] of [
+        [0.4, 5.02, 40],
+        [0.52, 5.02, -40],
+      ])
+        g.box('#ff2a1a', x, y, -0.72, 0.05, 0.2, 0.06, 0, 0, t);
+      angry.add(new THREE.Mesh(g.build(), toyMat()));
+      snack.position.set(0, 3.95, -1.38);
+      snack.scale.setScalar(0.85);
+      m.body.add(angry, snack);
+      m.face = { angry, snack };
+    }
+    if (!m.face) return;
+    m.face.angry.visible = furious;
+    m.face.snack.visible = full && !furious;
+    m.face.snack.rotation.z = Math.sin(G.t * 16) * 0.12;
+  },
   colors(u, m, a, ally, unseen) {
     const t = G.t,
       me = G.me,
@@ -24323,6 +24619,10 @@ const Characters = {
       glow =
         a.flash > 0
           ? '#6a2a1c'
+          : u.bat > t && u.h.X.k === 'slugger'
+            ? Math.sin(t * 14) > 0
+              ? '#6a0c05'
+              : '#430702'
           : a.lit > 0.45
             ? u.h.c2
             : heat
@@ -26868,11 +27168,11 @@ Object.assign(UI, {
   cast(u, a, again) {
     Characters.cast(u);
     Callouts.used(u, a, again);
-    if (u.me && ['bomb', 'puddle', 'toss', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang'].includes(a.k))
+    if (u.me && ['bomb', 'puddle', 'toss', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang', 'poop'].includes(a.k))
       GunView.toss = 1;
   },
   ulted(u, a) {
-    Characters.call(u, 'cry', 2, 1.3);
+    Characters.call(u, u.h.X.k === 'slugger' ? 'rage' : 'cry', 2, 1.3);
     if (u.me) {
       UI.banner(a.name, '', 1.4, '#ffc63d');
       CamFeel.add(0.4);
@@ -27469,6 +27769,81 @@ function leanBar(x, y, w, h, full, color) {
   X.fillStyle = color;
   slab(x, x + w * full, 0);
 }
+/* Poop on your eyes, the banana's yellow tint, and seeing red. Drawn flat, so it works at every quality. */
+const Smears = {
+  list: [],
+  last: 0,
+  gold: 0,
+  red: 0,
+  draw(u, dt) {
+    const t = G.t,
+      left = u.dead ? 0 : u.splat - t,
+      ease = 1 - Math.exp(-8 * dt);
+    this.gold = lerp(this.gold, !u.dead && u.banana > t ? 1 : 0, ease);
+    this.red = lerp(this.red, !u.dead && u.bat > t && u.h.X.k === 'slugger' ? 1 : 0, ease);
+    if (this.gold > 0.01) this.tint('255,214,40', this.gold * 0.2, this.gold * 0.42);
+    if (this.red > 0.01) this.tint('235,24,8', this.red * 0.1, this.red * (0.5 + Math.sin(t * 13) * 0.08));
+    if (left > 0 && u.splat > this.last + 0.4) {
+      const n = Math.round(3 + left * 2.2);
+      for (let i = 0; i < n && this.list.length < 16; i++) {
+        const near = i < 2; /* the first ones land right in the middle */
+        this.list.push({
+          x: 0.5 + rnd(-1, 1) * (near ? 0.13 : 0.45),
+          y: 0.48 + rnd(-1, 1) * (near ? 0.12 : 0.42),
+          size: (near ? rnd(0.62, 0.8) : rnd(0.28, 0.6)) * Math.min(1.15, 0.7 + left * 0.15),
+          turn: Math.random() * 6.28,
+          art: (Math.random() * 3) | 0,
+          born: t + i * 0.025,
+          slide: rnd(0.01, 0.045),
+        });
+      }
+    }
+    this.last = left > 0 ? Math.max(this.last, u.splat) : 0;
+    if (left <= 0) {
+      this.list.length = 0;
+      return;
+    }
+    const fade = clamp(left / 0.7, 0, 1);
+    for (const q of this.list) {
+      const age = t - q.born;
+      if (age < 0) continue;
+      const p = Math.min(1, age * 9) - 1,
+        size = q.size * Math.max(W * 0.62, H) * (1 + 2.7 * p * p * p + 1.7 * p * p);
+      if (size < 1) continue;
+      X.save();
+      X.globalAlpha = fade * 0.97;
+      X.translate(q.x * W, (q.y + age * q.slide) * H);
+      X.rotate(q.turn);
+      X.drawImage(splatArt()[q.art].image, -size / 2, -size / 2, size, size);
+      X.restore();
+    }
+  },
+  /* flat color over everything, stronger toward the edges */
+  tint(rgb, middle, edge) {
+    const g = X.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    g.addColorStop(0, `rgba(${rgb},${middle})`);
+    g.addColorStop(1, `rgba(${rgb},${edge})`);
+    X.fillStyle = g;
+    X.fillRect(0, 0, W, H);
+  },
+  /* the ring that fills up while you hold a throw */
+  charge(u, px, cx, cy) {
+    const k = clamp((G.t - u.wind) / u.h.E.full, 0, 1),
+      r = 34 * px;
+    X.lineCap = 'round';
+    for (const [color, wide, to] of [
+      ['rgba(18,19,20,.75)', 10, 1],
+      [k < 1 ? '#a5662f' : Math.sin(G.t * 24) > 0 ? '#ffd65a' : '#ff8a2a', 6, k],
+    ]) {
+      X.strokeStyle = color;
+      X.lineWidth = wide * px;
+      X.beginPath();
+      X.arc(cx, cy, r, -1.571, -1.571 + 6.283 * Math.max(0.001, to));
+      X.stroke();
+    }
+    X.lineCap = 'butt';
+  },
+};
 const Overlay = {
   seen: new Map(),
   checkT: 0,
@@ -27480,6 +27855,7 @@ const Overlay = {
       cx = W / 2,
       cy = H / 2;
     this.checkSight(dt, u);
+    Smears.draw(u, dt);
     X.textAlign = 'center';
     X.lineJoin = 'round';
     this.healthBars(u, px, cx, cy);
@@ -27502,6 +27878,7 @@ const Overlay = {
     if (u.aimLine) this.bombLine(u);
     X.strokeStyle = X.fillStyle = CROSS_COLORS[SV.set.cross];
     if (!scopedIn(u) && G.state !== 'roundEnd') this.crosshair(u, px, cx, cy);
+    if (u.wind) Smears.charge(u, px, cx, cy);
     drawHitMark(dt, px, cx, cy);
     this.hurtArrows(dt, u, px, cx, cy);
   },
@@ -28767,7 +29144,7 @@ $('#clip').addEventListener('mousedown', (e) => Clip.skip('Mouse' + e.button));
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 4,
+const PARTY_VERSION = 5,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

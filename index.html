@@ -568,6 +568,47 @@ const GUNS = {
       [0.9, 0.1],
     ],
   },
+  SCARL: {
+    name: 'FN SCAR L',
+    trait: {
+      k: 'crisp',
+      name: 'Clean hits',
+      every: 5,
+      extra: 10,
+      d: 'Every 5th hit in a row lands with a clunk and does 10 extra damage. Miss and the count starts over.',
+    },
+    cls: 'Assault rifle',
+    mode: 'auto',
+    dmg: 16.5,
+    pel: 1,
+    rpm: 625,
+    mag: 30,
+    rel: 2,
+    hs: 1.5,
+    fs: 75,
+    fe: 165,
+    fm: 0.65,
+    range: 500,
+    hip: 2,
+    ads: 0.22,
+    sps: 0.12,
+    max: 3.6,
+    ru: 0.72,
+    rs: 0.16,
+    at: 0.22,
+    am: 0.75,
+    /* climbs almost straight up, so it is easy to learn */
+    pat: [
+      [1, 0],
+      [1, 0.1],
+      [0.9, -0.1],
+      [0.8, 0.2],
+      [0.7, -0.2],
+      [0.6, 0.3],
+      [0.6, -0.3],
+      [0.55, 0.1],
+    ],
+  },
   MP5: {
     name: 'MP5',
     trait: { k: 'mobile', name: 'Light step', d: 'You move 10% faster while holding it, and aiming does not slow you down.' },
@@ -1475,7 +1516,7 @@ const HEROES = {
     look: 'Zero to sixty in three seconds',
     c1: '#d9a75c',
     c2: '#241610',
-    guns: ['MP5', 'P90', 'M870', 'Vector'],
+    guns: ['MP5', 'SCARL', 'M870', 'Vector'],
     sides: ['Glock17', 'Luger'],
     P: { k: 'killHeal', name: 'Fresh Meat', heal: 40, d: 'Every kill heals her for 40 and gets Pounce ready again right away.' },
     Q: {
@@ -1573,7 +1614,7 @@ const HEROES = {
     look: 'You never hear him until it is too late',
     c1: '#d9772b',
     c2: '#1c120d',
-    guns: ['M4A1', 'AK47', 'SPAS12', 'Bow'],
+    guns: ['M4A1', 'AK47', 'SCARL', 'SPAS12', 'Bow'],
     sides: ['DesertEagle', 'Luger'],
     P: {
       k: 'camo',
@@ -2180,6 +2221,22 @@ const GUN_FEEL = {
     flashShape: 'star',
     pose: [0, 0, 0.02, 0.02],
     spring: [320, 19],
+  },
+  /* a firm push straight back that snaps right home */
+  SCARL: {
+    kick: 1.2,
+    rise: 0.42,
+    shake: 0.17,
+    punch: 0.95,
+    smoke: 0.3,
+    weight: 0.85,
+    action: 'bolt',
+    load: 'mag',
+    flash: 1.05,
+    flashColor: '#ffefc0',
+    flashShape: 'star',
+    pose: [0, 0, 0.02, 0],
+    spring: [540, 34],
   },
   MP5: {
     kick: 0.85,
@@ -5551,6 +5608,50 @@ const GUN_MODEL = {
     for (let i = 0; i < 3; i++) mag.box('#7c8692', 0, -0.34 - i * 0.14, -0.14 - i * 0.025, 0.14, 0.025, 0.2, 6 + i * 4);
     return { m: [0, 0.04, -2.46], s: 0.4, r: 0.36, f: -1.05, e: [0.14, 0.09, -0.05] };
   },
+  SCARL(g, c, act, mag) {
+    const TAN = c === '#3a4048' ? '#b79a6c' : c,
+      EDGE = '#9a7f55',
+      BLACK = '#23262a';
+    /* one long square upper with a rail along the whole top */
+    g.box(TAN, 0, 0.08, -0.42, 0.2, 0.2, 1.95);
+    g.box(EDGE, 0, 0.185, -0.42, 0.15, 0.03, 1.95);
+    g.box(BLACK, 0, 0.21, -0.42, 0.11, 0.04, 1.95);
+    rail(g, 0.24, -1.36, 1.9);
+    for (const x of [-1, 1]) {
+      g.box(BLACK, x * 0.106, 0.05, -1.05, 0.03, 0.06, 0.62);
+      for (let i = 0; i < 5; i++) g.box('#101214', x * 0.124, 0.05, -1.3 + i * 0.125, 0.012, 0.075, 0.06);
+      for (let i = 0; i < 3; i++) g.box(EDGE, x * 0.102, 0.13, -1.28 + i * 0.22, 0.006, 0.035, 0.13);
+      g.box(EDGE, x * 0.102, 0.11, 0.1, 0.006, 0.03, 0.8);
+    }
+    g.box(BLACK, 0, -0.045, -1.05, 0.1, 0.03, 0.62);
+    /* lower half, with a flared opening for the magazine */
+    g.box(TAN, 0, -0.1, 0.1, 0.18, 0.2, 0.86);
+    g.box(TAN, 0, -0.17, -0.2, 0.19, 0.24, 0.34, 4);
+    g.box(EDGE, 0, -0.29, -0.21, 0.205, 0.03, 0.36, 4);
+    /* barrel, gas block, and a brake with cuts in it */
+    g.cyl(BLACK, 0, 0.05, -1.72, 0.042, 0.75, 90);
+    g.box(BLACK, 0, 0.1, -1.5, 0.11, 0.2, 0.14);
+    g.cyl(BLACK, 0, 0.16, -1.6, 0.036, 0.16, 90);
+    g.cyl(MET, 0, 0.05, -2.08, 0.064, 0.26, 90);
+    for (let i = 0; i < 3; i++) g.box('#0b0c0e', 0, 0.05, -2.0 - i * 0.065, 0.135, 0.045, 0.024);
+    /* the boot shaped stock */
+    g.box(EDGE, 0, 0.03, 0.6, 0.17, 0.26, 0.12);
+    g.box(TAN, 0, 0.02, 0.98, 0.15, 0.2, 0.7);
+    g.box(TAN, 0, -0.12, 1.16, 0.145, 0.24, 0.42, -14);
+    g.box(TAN, 0, 0.145, 0.92, 0.12, 0.07, 0.44);
+    g.box(EDGE, 0, -0.03, 1.32, 0.155, 0.42, 0.1);
+    g.box(BLACK, 0, -0.03, 1.39, 0.16, 0.44, 0.05);
+    g.box(BLACK, 0, -0.36, 0.38, 0.14, 0.44, 0.19, -20);
+    triggerGuard(g, 0.14);
+    act.box(STEEL, 0.1, 0.07, -0.05, 0.03, 0.09, 0.34);
+    act.cyl(BLACK, -0.17, 0.12, -0.3, 0.03, 0.16, 0, 0, 90);
+    act.sph(BLACK, -0.25, 0.12, -0.3, 0.045, 0.045, 0.045);
+    mag.box(MET, 0, -0.42, -0.21, 0.13, 0.42, 0.25, 5);
+    mag.box(MET, 0, -0.72, -0.27, 0.13, 0.32, 0.25, 16);
+    mag.box(BLACK, 0, -0.88, -0.32, 0.15, 0.05, 0.28, 16);
+    for (let i = 0; i < 4; i++) mag.box('#7c8692', 0, -0.4 - i * 0.12, -0.21 - i * 0.025, 0.14, 0.022, 0.2, 6 + i * 3);
+    return { m: [0, 0.05, -2.22], s: 0.27, r: 0.13, f: -0.98, e: [0.14, 0.09, -0.02] };
+  },
   MP5(g, c, act, mag) {
     g.box(c, 0, 0, 0, 0.19, 0.28, 1.05);
     g.cyl(c, 0, 0.12, -0.2, 0.1, 1.4, 90);
@@ -6297,6 +6398,30 @@ const GUN_EXTRA = {
     g.box(MET, 0, -0.03, -1.72, 0.05, 0.05, 0.16);
     muzzleHole(g, 0.04, -2.44, 0.06);
     act.box('#2a2e33', 0.112, 0.02, -0.08, 0.012, 0.03, 0.36);
+  },
+  SCARL(g, c, act) {
+    for (const x of [-1, 1])
+      for (const [y, z] of [
+        [0.02, -0.6],
+        [0.02, 0.44],
+        [-0.13, 0.46],
+        [-0.13, -0.02],
+      ])
+        screw(g, x * 0.102, y, z);
+    writing(g, -0.103, 0.03, -0.25, 12);
+    /* safety, bolt catch, and the stock's hinge */
+    for (const x of [-1, 1]) {
+      g.cyl('#23262a', x * 0.1, -0.1, 0.34, 0.032, 0.03, 0, 0, 90);
+      g.box('#23262a', x * 0.115, -0.09, 0.39, 0.012, 0.025, 0.1, 25);
+    }
+    g.box('#23262a', -0.1, -0.05, 0.08, 0.015, 0.09, 0.05);
+    g.cyl('#23262a', 0.1, 0.02, 0.62, 0.035, 0.22);
+    /* the slot the charging handle runs in */
+    g.box('#101214', -0.102, 0.12, -0.12, 0.006, 0.03, 0.55);
+    for (let i = 0; i < 4; i++) for (const x of [-1, 1]) g.box('#9a7f55', x * 0.077, 0.03, 0.78 + i * 0.1, 0.006, 0.11, 0.03);
+    gripLines(g, 0.072, -0.26, 0.38, 6, 0.13);
+    sling(g, 0, -0.27, 1.2);
+    muzzleHole(g, 0.05, -2.2, 0.062);
   },
   MP5(g, c, act) {
     for (const s of [-1, 1])
@@ -9441,6 +9566,21 @@ const GUN_VOICE = {
     clank([2600, 3900, 5200], 0.14, 0.2, 0.02),
     snick(2700, 0.055),
   ),
+  /* a deep clean thud with a crisp click right behind it, and nothing rattling */
+  SCARL: shot(
+    0.86,
+    2.4,
+    [1.9, 1.45],
+    [82, 0.105, 1.25],
+    0.95,
+    [0.85, 1.15, 1.2, 1, 0.6],
+    0.08,
+    0.5,
+    [1, 0.24],
+    snick(2900, 0.05, 0.75),
+    snick(1700, 0.082, 0.6),
+    clank([1480, 2220], 0.05, 0.22, 0.05),
+  ),
   /* tight and mean, with the bolt chattering */
   MP5: shot(
     0.76,
@@ -11128,6 +11268,16 @@ const SOUNDS = {
     ],
   },
   sizzle: { v: 0.28, vary: 0.2, layers: [{ n: 1, bp: [4200, 2600], q: 1.2, d: 0.35, a: 0.03, g: 1 }] },
+  /* the 5th clean hit in a row */
+  clunk: {
+    v: 0.62,
+    vary: 0.02,
+    layers: [
+      { ring: [980, 1470, 2450], d: 0.16, g: 0.8 },
+      { w: 'sin', f: [190, 62], d: 0.13, g: 1.4, drive: 2 },
+      { n: 1, bp: [2600, 1500], q: 2, d: 0.03, g: 0.7 },
+    ],
+  },
   bonus: {
     v: 0.5,
     vary: 0,
@@ -13465,6 +13615,11 @@ function onGunHit(u, g, t, sum) {
     t.markBy = u;
     t.markTeam = u.team;
     if (u.me) ev('toast', 'Your team can see ' + t.h.short);
+  }
+  if (k === 'crisp' && u.streak && u.streak % g.trait.every === 0) {
+    damage(t, g.trait.extra, u, { kind: 'bullet', gun: g.name, dir: sum.dir });
+    FX.flash(...sum.at[0], 1.6);
+    if (u.me) SND.play('clunk');
   }
   if (k === 'triple') {
     u.triple = u.triple?.t === t && u.burstN !== 1 ? { t, n: u.triple.n + 1 } : { t, n: 1 };
@@ -27861,7 +28016,7 @@ $('#clip').addEventListener('mousedown', (e) => Clip.skip('Mouse' + e.button));
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 2,
+const PARTY_VERSION = 3,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [
@@ -27955,15 +28110,23 @@ const Party = {
         peer: p.peer,
         me: p.sameTab,
         card: this.check(p.presence?.card),
+        old: !!p.presence?.card && p.presence.card.v !== PARTY_VERSION,
         game: p.presence?.game,
         note: p.presence?.note,
       }));
     /* the first news after you joined says who the host is */
     if (!this.host) {
       const h = this.people.find((p) => !p.me && p.game && p.card?.in === p.peer);
+      if (!h && this.people.some((p) => !p.me && p.old))
+        return this.drop('That party is on a different version. Everyone needs to refresh the page');
       if (!h) return;
       if (this.people.filter((p) => p.card?.in === h.peer).length >= 10) return this.drop('That party is full');
       this.join(h.peer);
+    }
+    /* someone who has not refreshed since the last update cannot play with you */
+    if (this.people.some((p) => p.old) && !this.toldOld) {
+      this.toldOld = true;
+      UI.toast('A friend is on an older version. Tell them to refresh the page');
     }
     const here = new Set(this.people.map((p) => p.peer));
     if (this.host !== this.self && (!here.has(this.host) || !this.gameOf(this.host))) return this.drop('The host left the party');

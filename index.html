@@ -59,13 +59,16 @@ button:disabled{cursor:not-allowed}
 .ladder button{width:2.5rem;height:calc(34% + var(--n)*11%);background:#12131433;transform:skewX(-10deg);transition:background .1s}
 :where(:root:not(.touch)) .ladder button:hover{background:#12131480}.ladder button.lit{background:var(--ink)}
 .about h3{font-size:1.9rem;margin:.7rem 0 .2rem}
+.sides{display:grid;grid-template-columns:auto auto;justify-content:start;gap:.4rem 1.6rem;margin-top:.9rem}.sides h4{margin:0;white-space:nowrap;font:800 1.15rem/1 var(--disp);text-transform:uppercase;opacity:.7}.sides .ladder{height:3.2rem;margin-top:.5rem}.sides .ladder button{width:1.5rem}.sides h3{margin:.45rem 0 0;font-size:1.7rem}
 .start{margin-top:auto;width:100%;background:var(--ink);color:var(--sun);font:italic 900 5.2rem/.8 var(--disp);text-transform:uppercase;padding:.2em .45em .14em;clip-path:polygon(0 0,100% 0,calc(100% - .3em) 100%,0 100%);transition:background .1s,color .1s}
+/* when the modes do not fit, they scroll, and Play and the maps stay on screen */
+:where(:root:not(.tiny)) #home{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}:where(:root:not(.tiny)) .modes{overflow-y:auto;scrollbar-width:none;padding-bottom:0}:where(:root:not(.tiny)) .modes>*{flex:none}:where(:root:not(.tiny)) .modes .start{position:sticky;bottom:0;z-index:1;border-bottom:1.6rem solid var(--sun);clip-path:none;box-shadow:5rem 0 0 var(--sun)}:where(:root:not(.tiny)) .modes .start:not(:hover){background:linear-gradient(105deg,var(--ink) calc(100% - 1.5rem),var(--sun) calc(100% - 1.45rem)) padding-box}
 :where(:root:not(.touch)) .start:hover{background:#fff;color:var(--ink)}
 .lobby{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:2rem 2.2rem 2.2rem 0}
 .who{text-align:right;filter:drop-shadow(0 .1rem .5rem #0009)}
 .who h2{font-size:4.6rem}.who p{font-size:1.15rem;font-weight:600;margin:.5rem 0 .9rem}.who .row{justify-content:flex-end}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.maps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem;width:min(66rem,100%)}
+.maps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem;width:min(72rem,100%)}
 .maps button{position:relative;height:8.6rem;overflow:hidden;background:var(--ink);clip-path:polygon(1.1rem 0,100% 0,calc(100% - 1.1rem) 100%,0 100%)}
 .maps img{width:100%;height:100%;object-fit:cover;transition:transform .3s}:where(:root:not(.touch)) .maps button:hover img{transform:scale(1.07)}
 .maps span{position:absolute;inset:auto 0 0 0;padding:.5rem 1.5rem .5rem 1.1rem;background:var(--ink);font:800 1.25rem/1 var(--disp);text-transform:uppercase}
@@ -3023,13 +3026,19 @@ function botLevel(x) {
   out.parts = Math.floor(out.parts);
   return out;
 }
-/* Sets how good both teams are for this match. x is a place in the list above. */
-function setBotLevel(x) {
+/* Sets how good both teams are for this match. x is the enemy team's place in the list above, and mates
+   is your team's. Without it, your team gets whatever goes well with that enemy. */
+function setBotLevel(x, mates) {
   const foes = botLevel(x);
-  G.skill = [botLevel(foes.mates), foes];
+  G.skill = [botLevel(mates ?? foes.mates), foes];
 }
-/* The level picked in the menu. */
-const chosenLevel = () => BOT_LEVELS.find((l) => l.key === SV.diff) || BOT_LEVELS[2];
+const levelAt = (key) => {
+  const i = BOT_LEVELS.findIndex((l) => l.key === key);
+  return i < 0 ? 2 : i;
+};
+/* The levels picked in the menu, for the enemy team and for yours. */
+const chosenLevel = () => BOT_LEVELS[levelAt(SV.diff)],
+  chosenMates = () => BOT_LEVELS[levelAt(SV.mates)];
 /* After a match, bots that match you move toward how well you did. Returns how far they moved. */
 function adaptBots(win, st) {
   if (G.diff !== ADAPTIVE) return 0;
@@ -7776,7 +7785,8 @@ function loadMap(id, forPicture) {
   kit.cornerBlocks();
   def.build(kit);
   addCover(kit, def.cover);
-  kit.skyline();
+  if (def.skyline) def.skyline(kit);
+  else kit.skyline();
   kit.finish();
   kit.sky();
   kit.lights();
@@ -9300,6 +9310,738 @@ function addCover({ g, bx, wall }, list = []) {
 }
 </script>
 <script>
+/* ==================== MAP: LITTLE CITY ==================== */
+/* A few small blocks of a big city: tall buildings, real streets, a parking garage you can climb,
+   a diner to run through, and a crossroads with a giant hot dog in the middle. */
+/* parked cars, dumpsters, and street furniture, long side along Z */
+const parkedCar = (paint, taxi) => ({
+  solid: [
+    [0, 0, 4.7, 9.6, 2.9],
+    [0, 0.5, 4.1, 5, 4.7, 2.9],
+  ],
+  draw(g) {
+    const BLACK = '#1b1d20',
+      GLASS = '#27424f';
+    g.box(paint, 0, 1.75, 0, 4.6, 1.5, 9.5);
+    g.box(paint, 0, 2.6, 0.2, 4.4, 0.4, 8.6);
+    g.box(BLACK, 0, 1, 0, 4.4, 0.5, 9.2);
+    g.box(GLASS, 0, 3.6, 0.5, 3.9, 1.5, 4.7);
+    g.box(paint, 0, 4.5, 0.5, 4, 0.3, 4.3);
+    for (const x of [-1.9, 1.9]) for (const z of [-1.7, 0.5, 2.7]) g.box(paint, x, 3.6, z, 0.24, 1.7, 0.3);
+    for (const x of [-2.15, 2.15])
+      for (const z of [-3, 3]) {
+        g.cyl(BLACK, x, 1, z, 1, 0.7, 0, 0, 90);
+        g.cyl('#b9bec4', x + Math.sign(x) * 0.3, 1, z, 0.5, 0.2, 0, 0, 90);
+      }
+    for (const x of [-1.6, 1.6]) {
+      g.box('#fff6d0', x, 1.95, -4.76, 0.9, 0.5, 0.1);
+      g.box('#c9302a', x, 1.95, 4.76, 0.9, 0.5, 0.1);
+      g.box(BLACK, x * 1.5, 2.9, -1.5, 0.4, 0.4, 0.5);
+    }
+    g.box('#c9ced4', 0, 1.2, -4.85, 4.4, 0.4, 0.3);
+    g.box('#c9ced4', 0, 1.2, 4.85, 4.4, 0.4, 0.3);
+    g.box(BLACK, 0, 1.8, -4.78, 1.8, 0.5, 0.1);
+    if (!taxi) return;
+    g.box('#fff6d0', 0, 5, 0.5, 1.9, 0.6, 0.8);
+    g.box(BLACK, 0, 4.7, 0.5, 2.1, 0.12, 1);
+    for (const x of [-2.32, 2.32]) for (let i = 0; i < 12; i++) g.box(i % 2 ? BLACK : '#ffffff', x, 2.05 + (i % 2) * 0.24, -2.8 + i * 0.5, 0.06, 0.24, 0.5);
+  },
+});
+Object.assign(COVER, {
+  taxi: parkedCar('#f7b81c', true),
+  redcar: parkedCar('#c8372f'),
+  bluecar: parkedCar('#2f6fb0'),
+  whitecar: parkedCar('#e6e8ea'),
+  dumpster: {
+    solid: [[0, 0, 7, 3.6, 4]],
+    draw(g) {
+      g.box('#2f6b4f', 0, 2, 0, 6.8, 3, 3.3);
+      for (let i = 0; i < 6; i++) for (const z of [-1.7, 1.7]) g.box('#27593f', -2.8 + i * 1.12, 2, z, 0.25, 2.8, 0.2);
+      for (const x of [-1.7, 1.7]) g.box('#23262a', x, 3.75, -0.1, 3.3, 0.3, 3.6, -4);
+      for (const x of [-3, 3]) for (const z of [-1.2, 1.2]) g.cyl('#1b1d20', x, 0.3, z, 0.3, 0.3, 0, 0, 90);
+      g.sph('#3a3d42', 1.6, 4.2, 0.2, 1, 0.7, 0.9);
+    },
+  },
+  /* a hot dog cart */
+  hotdogs: {
+    solid: [[0, 0, 5.4, 3.2, 3.7]],
+    draw(g) {
+      g.box('#c9ced4', 0, 2.2, 0, 5.2, 2.2, 2.8);
+      g.box('#c8372f', 0, 1.5, 0, 5.3, 0.7, 2.9);
+      g.box('#f7b81c', 0, 2.9, 0, 5.3, 0.3, 2.9);
+      for (const x of [-1.7, 1.7]) g.cyl('#1b1d20', x, 0.7, 1.5, 0.7, 0.2, 90);
+      g.cyl('#8a929b', 0, 6, 0, 0.1, 5.4);
+      g.add('cyl:0.02:8', '#c8372f', 0, 8.4, 0, 3.4, 1.3, 3.4);
+      g.add('cyl:0.02:8', '#fff6e2', 0, 8.75, 0, 2.1, 0.9, 2.1);
+      for (let i = 0; i < 4; i++) {
+        g.sph('#d9974f', -1.6 + i * 1.05, 3.7, 0.3, 0.4, 0.3, 0.95);
+        g.sph('#b5432c', -1.6 + i * 1.05, 3.9, 0.3, 0.22, 0.24, 1.1);
+      }
+    },
+  },
+  /* a row of newspaper boxes */
+  papers: {
+    solid: [[0, 0, 6, 2, 3.8]],
+    draw(g) {
+      ['#2f6fb0', '#c8372f', '#f7b81c'].forEach((c, i) => {
+        const x = -2 + i * 2;
+        g.box(c, x, 2.3, 0, 1.7, 2.8, 1.7);
+        g.box('#27424f', x, 2.7, -0.87, 1.3, 1.2, 0.06);
+        g.box('#27424f', x, 2.7, 0.87, 1.3, 1.2, 0.06);
+        g.box('#33383d', x, 0.5, 0, 0.5, 1, 0.5);
+      });
+    },
+  },
+  /* concrete road blocks with orange stripes */
+  roadblock: {
+    solid: [[0, 0, 8, 1.8, 3.6]],
+    draw(g) {
+      for (const x of [-2, 2]) {
+        g.box('#c9c6bf', x, 0.5, 0, 3.8, 1, 1.8);
+        g.box('#d6d3cc', x, 2.1, 0, 3.8, 2.6, 0.9);
+        for (let i = 0; i < 3; i++) for (const z of [-0.47, 0.47]) g.box('#ef7a24', x - 1.2 + i * 1.2, 2.3, z, 0.5, 1.6, 0.06, 0, 0, 24);
+      }
+    },
+  },
+});
+/* Dark road with fine grit, a few cracks, and patches. */
+function asphaltTexture() {
+  const S = 512,
+    cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const c = cv.getContext('2d'),
+    im = c.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) {
+    const v = 92 + (hash3(i % S, (i / S) | 0, 1) - 0.5) * 26 + (hash3(i % S, (i / S) | 0, 2) > 0.985 ? 34 : 0);
+    im.data.set([v, v * 1.01, v * 1.05, 255], i * 4);
+  }
+  c.putImageData(im, 0, 0);
+  c.fillStyle = 'rgba(30,32,38,.16)';
+  c.fillRect(300, 60, 130, 90);
+  c.fillRect(60, 330, 90, 120);
+  c.strokeStyle = 'rgba(25,27,32,.5)';
+  c.lineWidth = 2;
+  for (let k = 0; k < 4; k++) {
+    let x = hash3(k, 1, 9) * S,
+      y = hash3(k, 2, 9) * S;
+    c.beginPath();
+    c.moveTo(x, y);
+    for (let i = 0; i < 9; i++) c.lineTo((x += (hash3(k, i, 3) - 0.4) * 34), (y += (hash3(k, i, 4) - 0.4) * 34));
+    c.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+MAPS.city = {
+  name: 'Little City',
+  about: 'Tall buildings, tight streets, and a rooftop garage',
+  half: 62,
+  gate: 90,
+  pointY: 0,
+  killY: -40,
+  stage: [31, 43],
+  water: 0,
+  photo: [
+    [9, 25, -98],
+    [-2, 9, 0],
+  ],
+  packs: [
+    [-20, 0.3, -64, 1],
+    [40, 0.3, -52, 0],
+    [-56, 0, -22, 0],
+  ],
+  vantage: [
+    [17, 12, -48],
+    [27, 12, -10],
+    [27, 12, -24],
+    [44, 12, -50],
+    [-20, 0.3, -52],
+    [-56, 0, -34],
+  ],
+  cover: [
+    ['taxi', -5.5, -30],
+    ['redcar', 7, -46.5],
+    ['whitecar', 57, -66],
+    ['bluecar', -56.5, -52],
+    ['taxi', -40, -37, 1],
+    ['taxi', 41, -36.5, 1],
+    ['dumpster', -34, -70, 1],
+    ['dumpster', -29.5, -53, 1],
+    ['hotdogs', -19, -14],
+    ['papers', 18, -34],
+    ['roadblock', 0, -24],
+    ['roadblock', -21, -38, 1],
+    ['roadblock', 55, -14],
+    ['bluecar', 21, -73],
+    ['redcar', 37, -64, 1],
+    ['whitecar', 26, -56, 0, 12],
+    ['taxi', 38, -52, 1, 12],
+  ],
+  look: {
+    spawn: '#d8cfc0',
+    roof: '#4a5058',
+    corners: ['#b5654a', '#8c98a5'],
+    trees: ['#4f8a45', '#5f9d50'],
+    hills: ['#7f9db0', '#8fabbb', '#a0b9c6'],
+    town: ['#8e9aa8', '#b08a72', '#a3adb8', '#c0a58c'],
+    tower: '#7d8a98',
+    field: '#7f8a86',
+    sky: ['#2a6cb8', '#7fbbe6', '#e3f0f2', '#ffe9cc'],
+    sunGlow: '#fff0cf',
+    fog: '#d9e6ec',
+    ambient: ['#f3f7ff', '#a89f98', 1],
+    sun: ['#ffeccc', 0.62],
+  },
+  build(kit) {
+    kit.look.cobbles = [asphaltTexture(), null];
+    kit.groundSlab(-130, -190, 130, 190);
+    this.streets(kit);
+    this.blocks(kit);
+    this.garage(kit);
+    this.diner(kit);
+    this.crossroads(kit);
+    this.outside(kit);
+    this.furniture(kit);
+  },
+  /* ---------- helpers ---------- */
+  /* Rows of windows on one wall. The wall is w wide, and the windows go from v0 up to v1. */
+  windows(g, w, v0, v1, style, seed) {
+    const lit = (i, j) => {
+      const r = hash3(i, j, seed);
+      return r < 0.13 ? '#ffe3a0' : r < 0.5 ? '#5f8fa3' : '#27424f';
+    };
+    if (style === 'glass') {
+      const n = Math.max(2, Math.round(w / 3.4)),
+        rows = Math.max(1, Math.round((v1 - v0) / 4.4)),
+        a = w / n,
+        b = (v1 - v0) / rows;
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < n; i++) g.box(lit(i, j), -w / 2 + (i + 0.5) * a, v0 + (j + 0.5) * b, 0.08, a - 0.3, b - 0.6, 0.16);
+      }
+      for (let i = 0; i <= n; i++) g.box('#c5ced6', -w / 2 + i * a, (v0 + v1) / 2, 0.16, 0.24, v1 - v0, 0.36);
+      return;
+    }
+    const pitch = style === 'deco' ? 3.6 : 4.4,
+      n = Math.max(1, Math.floor((w - 1.4) / pitch)),
+      rows = Math.max(1, Math.floor((v1 - v0) / 5.6));
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) * pitch;
+      for (let j = 0; j < rows; j++) {
+        const v = v0 + 2.9 + j * 5.6;
+        g.box(lit(i, j), u, v, 0.08, 2.1, 3.6, 0.2);
+        g.box(style === 'deco' ? '#d9c9a8' : '#e6ddcc', u, v - 2, 0.24, 2.7, 0.3, 0.5);
+        if (style !== 'deco') {
+          g.box('#e6ddcc', u, v + 1.95, 0.14, 2.6, 0.35, 0.3);
+          g.box('#e6ddcc', u, v, 0.2, 2.1, 0.14, 0.1);
+          /* somebody's air conditioner */
+          if (hash3(i, j, seed + 5) < 0.1) g.box('#cfd4d8', u, v - 1.3, 0.7, 1.7, 1.1, 1.2);
+        }
+      }
+      if (style === 'deco' && i < n - 1) g.box('#d9c9a8', u + pitch / 2, (v0 + v1) / 2, 0.24, 0.6, v1 - v0, 0.5);
+    }
+  },
+  /* A whole building you cannot go into. from is where the solid part starts, so a shop can fit under it. */
+  tower(kit, [x0, z0, x1, z1], h, color, style, { from = 0, shop = true, seed = 1, skip = '' } = {}) {
+    const { g, bx, wall } = kit,
+      w = x1 - x0,
+      d = z1 - z0,
+      cx = (x0 + x1) / 2,
+      cz = (z0 + z1) / 2,
+      TRIM = style === 'glass' ? '#c5ced6' : '#e6ddcc';
+    bx(x0, from, z0, x1, h, z1, color);
+    [
+      ['s', cx, z1, 0, w],
+      ['n', cx, z0, 180, w],
+      ['e', x1, cz, 90, d],
+      ['w', x0, cz, -90, d],
+    ].forEach(([side, x, z, ry, wide], k) =>
+      wall(x, 0, z, ry, () => {
+        this.windows(g, wide, 11.4, h - 2.2, style, seed * 10 + k);
+        g.box(TRIM, 0, 10.6, 0.3, wide + 0.6, 0.8, 0.7);
+        g.box(TRIM, 0, h - 0.6, 0.35, wide + 0.9, 1.2, 0.9);
+        if (!shop || skip.includes(side)) return;
+        /* shop windows with a door in the middle */
+        const n = Math.max(1, Math.round(wide / 9)),
+          a = wide / n;
+        for (let i = 0; i < n; i++) {
+          const u = -wide / 2 + (i + 0.5) * a;
+          if (i === (n >> 1)) {
+            g.box('#33383d', u, 4, 0.12, 4.6, 8, 0.26);
+            g.box('#27424f', u, 3.8, 0.22, 3.8, 7, 0.2);
+            g.box('#c9ced4', u + 1.2, 3.8, 0.4, 0.14, 1.6, 0.16);
+          } else {
+            g.box('#33383d', u, 5, 0.1, a - 1.6, 6.6, 0.24);
+            g.box('#5f8fa3', u, 5, 0.2, a - 2.2, 6, 0.2);
+            g.box(TRIM, u, 1.2, 0.24, a - 1.4, 0.8, 0.5);
+          }
+        }
+      }),
+    );
+  },
+  /* What stands on top of a roof. */
+  roofStuff({ g, both }, x, z, y, kind) {
+    both(() => {
+      if (kind === 'tank') {
+        for (const a of [-1.6, 1.6]) for (const b of [-1.6, 1.6]) g.box('#5a4a3c', x + a, y + 2, z + b, 0.4, 4, 0.4);
+        g.cyl('#8f5c30', x, y + 6.4, z, 2.8, 5);
+        for (const v of [4.6, 6.4, 8.2]) g.cyl('#33383d', x, y + v, z, 2.88, 0.2);
+        g.cone('#4a5058', x, y + 10, z, 3.2, 2.4);
+      } else if (kind === 'mast') {
+        g.box('#8a929b', x, y + 1.6, z, 5, 3.2, 5);
+        g.cyl('#c9ced4', x, y + 9, z, 0.3, 13);
+        g.cyl('#c8372f', x, y + 13, z, 0.32, 2.4);
+        g.sph('#ff4b3e', x, y + 15.8, z, 0.5);
+      } else {
+        for (const [a, b] of [
+          [-3, -2],
+          [2.6, 1.6],
+        ]) {
+          g.box('#b9bec4', x + a, y + 1.3, z + b, 4, 2.6, 3.4);
+          g.cyl('#33383d', x + a, y + 2.7, z + b, 1.2, 0.2);
+        }
+      }
+    });
+  },
+  /* A flat sign with words on it, and its twin on the other side of the map. */
+  words({ stretch, both, g }, x, y, z, ry, w, h, text, back, ink = '#fff6e2') {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = Math.max(64, Math.round((512 * h) / w));
+    const c = cv.getContext('2d');
+    c.fillStyle = back;
+    c.fillRect(0, 0, 512, cv.height);
+    c.strokeStyle = ink;
+    c.lineWidth = 8;
+    c.strokeRect(10, 10, 492, cv.height - 20);
+    c.fillStyle = ink;
+    c.font = `italic 900 ${Math.round(cv.height * 0.72)}px "Sofia Sans Extra Condensed", Impact, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, 256, cv.height * 0.54, 460);
+    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide });
+    for (const s of [1, -1]) {
+      const m = stretch(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
+      m.position.set(x * s * MAP_SIZE, y, z * s * MAP_SIZE);
+      m.rotation.y = rad(ry) + (s < 0 ? Math.PI : 0);
+    }
+  },
+
+  /* ---------- roads and sidewalks ---------- */
+  streets({ g, bx, both }) {
+    const WALK = '#c4bfb5',
+      EDGE = '#a9a49a',
+      walk = (x0, z0, x1, z1) => {
+        bx(x0, 0, z0, x1, 0.3, z1, WALK);
+        both(() => {
+          for (const x of [x0, x1]) g.box(EDGE, x, 0.16, (z0 + z1) / 2, 0.4, 0.34, z1 - z0 + 0.4);
+          for (const z of [z0, z1]) g.box(EDGE, (x0 + x1) / 2, 0.16, z, x1 - x0 + 0.4, 0.34, 0.4);
+          for (let z = z0 + 4; z < z1 - 1; z += 4) g.box('#b3aea4', (x0 + x1) / 2, 0.302, z, x1 - x0 - 0.4, 0.012, 0.12);
+          for (let x = x0 + 4; x < x1 - 1; x += 4) g.box('#b3aea4', x, 0.302, (z0 + z1) / 2, 0.12, 0.012, z1 - z0 - 0.4);
+        });
+      };
+    walk(-50.5, -82, -10, -42);
+    walk(10, -82, 50.5, -42);
+    walk(-52.5, -32, -28, -4);
+    walk(20.5, -32, 52.5, -4);
+    walk(-62, -90, -59.5, 90);
+    /* paint on the road */
+    both(() => {
+      const YELLOW = '#e8b52a',
+        WHITE = '#e9e7df';
+      for (const x of [-0.45, 0.45]) g.box(YELLOW, x, 0.02, -62, 0.3, 0.04, 34);
+      for (let i = 0; i < 9; i++) {
+        g.box(WHITE, -56, 0.02, -80 + i * 9, 0.35, 0.04, 4.5);
+        if (i < 4) g.box(WHITE, 17 + i * 11, 0.02, -37, 4.5, 0.04, 0.35);
+        if (i < 4) g.box(WHITE, -17 - i * 11, 0.02, -37, 4.5, 0.04, 0.35);
+      }
+      for (let i = 0; i < 4; i++) g.box(WHITE, 26 + i * 8, 0.02, 0, 4, 0.04, 0.35);
+      /* crosswalks */
+      for (let i = 0; i < 8; i++) {
+        g.box(WHITE, -8.2 + i * 2.34, 0.02, -44, 1.2, 0.04, 4);
+        g.box(WHITE, -8.2 + i * 2.34, 0.02, -28, 1.2, 0.04, 4);
+      }
+      for (let i = 0; i < 4; i++) {
+        g.box(WHITE, -57.9 + i * 1.7, 0.02, -37 + (i % 2) * 0, 0.9, 0.04, 9);
+        g.box(WHITE, 23, 0.02, -2.6 + i * 1.75, 4, 0.04, 0.95);
+      }
+      for (const [x, z] of [
+        [4, -52],
+        [-6, -78],
+        [30, -40],
+        [-55, -70],
+      ]) {
+        g.cyl('#4a4e54', x, 0.03, z, 1.3, 0.06);
+        g.cyl('#5d6269', x, 0.05, z, 1, 0.06);
+      }
+    });
+  },
+
+  /* ---------- the buildings ---------- */
+  blocks(kit) {
+    const { g, both, wall, awning } = kit;
+    /* brick apartments with an alley behind them */
+    this.tower(kit, [-48, -80, -37, -44], 40, '#a4553d', 'brick', { seed: 2, skip: 'e' });
+    this.roofStuff(kit, -42.5, -54, 40, 'tank');
+    this.roofStuff(kit, -42.5, -70, 40, 'vents');
+    /* the tallest one, all glass, with a smaller top */
+    this.tower(kit, [-50, -30, -30, -6], 48, '#7f93a6', 'glass', { seed: 3 });
+    kit.bx(-46, 48, -26, -34, 58, -10, '#8ea2b4');
+    for (const [x, z, ry, w] of [
+      [-40, -10, 0, 12],
+      [-40, -26, 180, 12],
+      [-34, -18, 90, 16],
+      [-46, -18, -90, 16],
+    ])
+      wall(x, 0, z, ry, () => {
+        this.windows(g, w, 49, 57, 'glass', 77);
+        g.box('#c5ced6', 0, 57.7, 0.2, w + 0.6, 0.8, 0.7);
+      });
+    this.roofStuff(kit, -40, -18, 58, 'mast');
+    /* an old stone hotel that looks down on the crossroads */
+    this.tower(kit, [30, -30, 50, -6], 38, '#cdb48c', 'deco', { seed: 4, skip: 'w' });
+    kit.bx(34, 38, -26, 46, 44, -10, '#c2a77e');
+    both(() => {
+      g.box('#e6ddcc', 40, 44.3, -18, 13, 0.8, 17);
+      for (const x of [35, 45]) for (const z of [-25, -11]) g.cone('#d9a93a', x, 46, z, 0.9, 3);
+    });
+    this.roofStuff(kit, 40, -18, 44.6, 'tank');
+    this.words(kit, 40, 27, -5.1, 0, 7, 3.4, 'HOTEL', '#8f2f2a', '#ffd65a');
+    /* its terrace: a balcony over the crossroads, joined to the garage by a bridge */
+    const DECK = '#b9b2a4';
+    kit.bx(23, 10.8, -44, 30, 12, -6, DECK);
+    kit.bx(23, 12, -6.8, 30, 14.4, -6, '#cdb48c');
+    kit.bx(23, 12, -14, 23.7, 14.4, -6.8, '#cdb48c');
+    kit.bx(23, 12, -30, 23.7, 14.4, -20, '#cdb48c');
+    kit.bx(29.3, 12, -43.5, 30, 14.4, -30, '#8a929b');
+    for (const z of [-28.8, -18, -7.2]) kit.bx(23.1, 0, z - 0.8, 24.7, 10.8, z + 0.8, '#e6ddcc');
+    both(() => {
+      g.box('#c8372f', 26.5, 10.5, -5.8, 7, 1.4, 0.3);
+      for (let i = 0; i < 9; i++) g.sph('#fff2b8', 23.3 + i * 0.8, 10.5, -5.6, 0.2);
+      for (const z of [-43, -31]) g.box('#33383d', 26.5, 10.6, z, 7.4, 0.5, 0.7);
+    });
+    /* shop awnings */
+    wall(-40, 0, -6, 0, () => awning(-5.5, 9.4, 8, '#2f6fb0'));
+    wall(-48, 0, -62, -90, () => {
+      awning(-9, 9.4, 9, '#2f7d6b');
+      awning(9, 9.4, 9, '#c8372f');
+    });
+    this.words(kit, -29.55, 9, -18, 90, 9, 2.2, 'BANANA BANK', '#1f4f7a', '#ffd65a');
+    /* fire escapes in the alley */
+    wall(-37, 0, -62, 90, () => {
+      for (let k = 0; k < 4; k++) {
+        const v = 12 + k * 6.6;
+        g.box('#33383d', 0, v, 1.3, 9, 0.2, 2.4);
+        g.box('#33383d', 0, v + 2.2, 2.45, 9, 0.12, 0.12);
+        for (let i = 0; i < 8; i++) g.box('#33383d', -4.4 + i * 1.257, v + 1.1, 2.45, 0.1, 2.2, 0.1);
+        if (k < 3) g.box('#33383d', k % 2 ? 1 : -1, v + 3.3, 1.5, 0.9, 0.16, 8, 0, 0, 0);
+      }
+    });
+  },
+
+  /* ---------- the parking garage: open below, cars on the roof ---------- */
+  garage(kit) {
+    const { g, bx, both, stairs, wall } = kit,
+      GRAY = '#b4b2ac',
+      RAIL = '#c9c6bf';
+    bx(13, 10.8, -80, 48, 12, -44, GRAY);
+    for (const x of [14.4, 30.5, 46.6]) for (const z of [-78.6, -62, -45.4]) bx(x - 1.3, 0, z - 1.3, x + 1.3, 10.8, z + 1.3, '#a19f99');
+    /* half walls below */
+    bx(46.8, 0, -76, 48, 3.6, -66, RAIL);
+    bx(46.8, 0, -58, 48, 3.6, -48, RAIL);
+    bx(17, 0, -80, 28, 3.6, -78.8, RAIL);
+    /* walls around the roof, with gaps to jump down from */
+    bx(13, 12, -80, 48, 14.4, -79, RAIL);
+    bx(13, 12, -79, 14, 14.4, -70, RAIL);
+    bx(13, 12, -58, 14, 14.4, -44, RAIL);
+    bx(14, 12, -45, 23, 14.4, -44, RAIL);
+    bx(30, 12, -45, 48, 14.4, -44, RAIL);
+    bx(47, 12, -79, 48, 14.4, -60, RAIL);
+    bx(47, 12, -52, 48, 14.4, -45, RAIL);
+    /* the stair house, and a billboard */
+    bx(38, 12, -78, 46, 20, -69, '#a4553d');
+    bx(37.6, 20, -78.4, 46.4, 20.8, -68.6, '#4a5058');
+    bx(16, 17, -78.6, 34, 27, -77.8, '#33383d');
+    both(() => {
+      for (const x of [18, 25, 32]) g.box('#33383d', x, 14.5, -78.2, 0.6, 5.4, 0.6);
+      g.box('#7a4a26', 42, 15.6, -68.9, 3.6, 7, 0.2);
+    });
+    this.words(kit, 25, 22, -77.6, 0, 17.2, 9.2, 'EAT AT BIG DOG', '#c8372f', '#ffe14f');
+    /* steps up from the side street */
+    stairs(48, 54, -80, 12, 1.65, 1, ['#aaa8a2', '#bcbab4']);
+    bx(48, 0, -60.2, 54, 12, -52, '#aaa8a2');
+    bx(53.3, 12, -60.2, 54, 14.4, -52, RAIL);
+    bx(48, 12, -52.7, 53.3, 14.4, -52, RAIL);
+    both(() => {
+      /* parking lines, upstairs and down */
+      for (let i = 0; i < 5; i++) {
+        g.box('#e9e7df', 18 + i * 6, 12.03, -50, 0.25, 0.05, 9);
+        g.box('#e9e7df', 17.5 + i * 6.4, 0.33, -73, 0.25, 0.05, 9);
+      }
+      for (const z of [-71, -54]) for (const x of [22.5, 38.5]) {
+        g.box('#33383d', x, 10.6, z, 5, 0.3, 0.9);
+        g.box('#fffbe0', x, 10.4, z, 4.6, 0.12, 0.6);
+      }
+      for (const x of [14.4, 30.5, 46.6]) for (const z of [-78.6, -62, -45.4]) for (let i = 0; i < 2; i++) g.box(i ? '#23262a' : '#f7b81c', x, 1.6 + i * 0.8, z, 2.66, 0.8, 2.66);
+    });
+    wall(30.5, 0, -44, 0, () => {
+      g.box('#f7b81c', 0, 11.4, 0.1, 35, 0.5, 0.2);
+    });
+    this.words(kit, 12.85, 8.8, -54, -90, 7, 3, 'PARK', '#2f6fb0');
+    /* a delivery truck by the wall. From its roof you can jump up to the cars */
+    bx(7.4, 0, -72, 12.6, 6.8, -62, null);
+    bx(7.8, 0, -62, 12.2, 5, -58, null);
+    both(() => {
+      g.box('#e6e8ea', 10, 4, -67, 5.2, 5.6, 10);
+      g.box('#c8372f', 10, 3.2, -67, 5.26, 0.9, 10.04);
+      g.box('#2f7d6b', 10, 2.9, -60, 4.4, 3, 4);
+      g.box('#27424f', 10, 4.2, -59.8, 4.46, 1.4, 2.6);
+      g.box('#1b1d20', 10, 1.1, -65, 4.6, 0.6, 13.6);
+      for (const x of [7.7, 12.3]) for (const z of [-70, -60.4]) g.cyl('#1b1d20', x, 1.1, z, 1.1, 0.8, 0, 0, 90);
+      for (const x of [8.6, 11.4]) g.box('#fff6d0', x, 2.2, -57.95, 0.8, 0.5, 0.1);
+    });
+    this.words(kit, 7.36, 4.9, -67, -90, 8, 2, 'FRESH FISH', '#2f7d6b');
+  },
+
+  /* ---------- the diner, with apartments on top ---------- */
+  diner(kit) {
+    const { g, bx, both, wall, awning } = kit,
+      IN = '#d8553f';
+    /* a door on every side: the avenue, the alley, and both cross streets */
+    bx(-14.4, 0, -80, -13, 10, -66, IN);
+    bx(-14.4, 0, -57.5, -13, 10, -44, IN);
+    bx(-28, 0, -80, -26.6, 10, -73, IN);
+    bx(-28, 0, -64.5, -26.6, 10, -44, IN);
+    bx(-26.6, 0, -45.4, -24.7, 10, -44, IN);
+    bx(-16.3, 0, -45.4, -14.4, 10, -44, IN);
+    bx(-26.6, 0, -80, -24.7, 10, -78.6, IN);
+    bx(-16.3, 0, -80, -14.4, 10, -78.6, IN);
+    for (const z of [-45.4, -80]) bx(-24.7, 8, z, -16.3, 10, z + 1.4, IN);
+    bx(-14.4, 8, -66, -13, 10, -57.5, IN);
+    bx(-28, 8, -73, -26.6, 10, -64.5, IN);
+    this.tower(kit, [-28, -80, -13, -44], 34, '#8a5a48', 'brick', { from: 10, shop: false, seed: 5 });
+    this.roofStuff(kit, -20.5, -56, 34, 'vents');
+    this.roofStuff(kit, -20.5, -70, 34, 'tank');
+    /* counter with stools */
+    bx(-24.2, 0, -56, -22, 3.5, -48.5, null);
+    both(() => {
+      g.box('#c9ced4', -23.1, 1.8, -52.25, 2, 3.2, 7.4);
+      g.box('#2f7d6b', -23.1, 3.45, -52.25, 2.5, 0.3, 7.8);
+      for (let i = 0; i < 4; i++) {
+        g.cyl('#c9ced4', -20.6, 1.3, -55 + i * 1.9, 0.14, 2.2);
+        g.cyl('#c8372f', -20.6, 2.5, -55 + i * 1.9, 0.7, 0.4);
+        g.cyl('#fff6e2', -23.1, 3.75, -55 + i * 1.9, 0.5, 0.12);
+        g.sph('#d9974f', -23.1, 3.95, -55 + i * 1.9, 0.42, 0.26, 0.42);
+      }
+      /* black and white floor */
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 16; j++) if ((i + j) % 2) g.box('#2b2e33', -25.6 + i * 2.05, 0.31, -77.6 + j * 2.1, 2.05, 0.03, 2.1);
+      for (const z of [-73, -62, -51]) {
+        g.box('#33383d', -20.5, 9.8, z, 3.4, 0.3, 1);
+        g.box('#fffbe0', -20.5, 9.6, z, 3, 0.12, 0.7);
+      }
+      /* red seats against the far wall */
+      g.box('#fff6e2', -15.2, 2.2, -73, 1.2, 0.3, 4);
+    });
+    bx(-16.6, 0, -76.5, -14.4, 3.6, -74.8, '#c8372f');
+    bx(-16.6, 0, -71, -14.4, 3.6, -69.3, '#c8372f');
+    wall(-13, 0, -62, 90, () => {
+      for (const u of [-12.5, 12.5]) {
+        g.box('#33383d', u, 5, 0.08, 7.4, 5.4, 0.2);
+        g.box('#ffe3a0', u, 5, 0.18, 6.8, 4.8, 0.2);
+        for (const s of [-1.7, 1.7]) g.box('#33383d', u + s, 5, 0.3, 0.2, 4.8, 0.1);
+      }
+      awning(0, 9.6, 13, '#c8372f');
+    });
+    this.words(kit, -11.3, 13.4, -62, 90, 14, 3.4, 'BIG DOG DINER', '#c8372f', '#ffe14f');
+  },
+
+  /* ---------- the middle: a traffic circle and a very proud hot dog ---------- */
+  crossroads({ g, both }) {
+    solid(-6.4, 0, -4.4, 6.4, 1.3, 4.4);
+    solid(-4.4, 0, -6.4, 4.4, 1.3, 6.4);
+    solid(-2.4, 0, -2.4, 2.4, 5.4, 2.4);
+    solid(-5.6, 5.4, -1.7, 5.6, 9.4, 1.7);
+    g.ao = 0;
+    g.cyl('#c4bfb5', 0, 0.6, 0, 6.6, 1.2);
+    g.cyl('#5f9d50', 0, 1.24, 0, 6, 0.14);
+    g.box('#e6ddcc', 0, 3, 0, 4.6, 4.6, 4.6);
+    g.box('#cdb48c', 0, 5.2, 0, 5.4, 0.5, 5.4);
+    g.box('#cdb48c', 0, 1.5, 0, 5.4, 0.6, 5.4);
+    /* the bun, the sausage, and a wave of mustard */
+    for (const z of [-1, 1]) g.sph('#d9974f', 0, 7, z, 5.2, 1.5, 1.15);
+    g.sph('#e8b06a', 0, 6.4, 0, 5.1, 1.2, 1.9);
+    g.sph('#b5432c', 0, 7.9, 0, 6.1, 0.95, 0.95);
+    for (let i = 0; i < 23; i++) g.sph('#ffd21f', -4.6 + i * 0.418, 8.72, Math.sin(i * 0.9) * 0.45, 0.34, 0.26, 0.34);
+    both(() => {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.349;
+        g.add('low', ['#c8372f', '#ffd65a', '#ff9fc0'][i % 3], Math.cos(a) * 5, 1.7, Math.sin(a) * 5, 0.55, 0.5, 0.55, i * 40);
+      }
+      for (const u of [-1.2, 1.2]) g.box('#8a6a3a', u, 3.2, 2.34, 1.6, 1.8, 0.1);
+      /* arrows around the circle */
+      for (let i = 0; i < 5; i++) {
+        const a = 0.35 + i * 0.63;
+        g.box('#e9e7df', Math.cos(a) * 11.5, 0.02, Math.sin(a) * 11.5, 0.4, 0.04, 3, 0, 90 - (a * 180) / Math.PI + 90);
+      }
+    });
+    g.ao = 0.3;
+  },
+
+  /* ---------- the buildings along the edges ---------- */
+  outside(kit) {
+    const { g, both, wall } = kit,
+      kinds = [
+        ['#8c98a5', 42, 'glass'],
+        ['#b5654a', 30, 'brick'],
+        ['#cdb48c', 46, 'deco'],
+        ['#7f93a6', 36, 'glass'],
+        ['#a4553d', 34, 'brick'],
+        ['#9aa5b0', 50, 'glass'],
+      ];
+    kinds.forEach(([c, h, style], i) => {
+      const z = -90 + i * 30 + 15;
+      both(() => {
+        g.box(c, -69, h / 2, z, 14, h, 30);
+        g.box('#4a5058', -69, h + 0.3, z, 14.4, 0.6, 30.2);
+      });
+      wall(-62, 0, z, 90, () => {
+        this.windows(g, 28, 11.4, h - 2, style, 40 + i);
+        g.box('#e6ddcc', 0, 10.6, 0.3, 30, 0.7, 0.6);
+        g.box('#e6ddcc', 0, h - 0.5, 0.3, 30, 1, 0.8);
+        for (const u of [-9.5, 0, 9.5]) {
+          g.box('#33383d', u, 4.6, 0.1, 7.6, 7.4, 0.2);
+          g.box(u ? '#5f8fa3' : '#27424f', u, 4.6, 0.2, 7, 6.8, 0.2);
+        }
+        if (i % 2) kit.awning(0, 9.4, 26, ['#2f6fb0', '#c8372f', '#2f7d6b'][i % 3]);
+      });
+      if (i % 2 === 0) this.roofStuff(kit, -68, z, h + 0.6, i % 4 ? 'mast' : 'tank');
+    });
+    /* the two big corner buildings next to each spawn */
+    for (const [x, h, style] of [
+      [-47, 26, 'brick'],
+      [47, 24, 'glass'],
+    ])
+      wall(x, 0, -90, 0, () => {
+        this.windows(g, 28, 11.4, h - 1.6, style, 60 + x);
+        g.box('#e6ddcc', 0, 10.6, 0.3, 30, 0.8, 0.6);
+        g.box('#e6ddcc', 0, h - 0.6, 0.3, 30, 1.2, 0.8);
+        for (const u of [-9.5, 0, 9.5]) {
+          g.box('#33383d', u, 4.6, 0.1, 7.6, 7.4, 0.2);
+          g.box('#5f8fa3', u, 4.6, 0.2, 7, 6.8, 0.2);
+        }
+      });
+    this.words(kit, -47, 9.6, -89.4, 0, 14, 2.4, 'PIGEON POST', '#23262a', '#ffd65a');
+    this.words(kit, 47, 9.6, -89.4, 0, 14, 2.4, 'LAUNDRY', '#2f6fb0');
+  },
+
+  /* ---------- lights, trees, and a parked bus ---------- */
+  furniture({ g, bx, both, stretch }) {
+    /* the bus blocks the long view down the avenue */
+    bx(-9.6, 0, -70, -3.6, 9, -50, null);
+    both(() => {
+      const x = -6.6;
+      g.box('#2f6fb0', x, 3, -60, 5.9, 4, 19.8);
+      g.box('#e6e8ea', x, 7.4, -60, 5.9, 2.8, 19.8);
+      g.box('#c9ced4', x, 8.95, -60, 5.2, 0.4, 19);
+      g.box('#1b1d20', x, 0.9, -60, 5.4, 0.6, 19);
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 6; i++) g.box('#27424f', x + s * 2.97, 6.3, -67.6 + i * 3, 0.06, 2.4, 2.5);
+        g.box('#f7b81c', x + s * 2.97, 4.4, -60, 0.06, 0.5, 19.6);
+        for (const z of [-66.4, -54]) {
+          g.cyl('#1b1d20', x + s * 2.6, 1.25, z, 1.25, 0.8, 0, 0, 90);
+          g.cyl('#b9bec4', x + s * 3, 1.25, z, 0.6, 0.12, 0, 0, 90);
+        }
+      }
+      for (const z of [-69.95, -50.05]) {
+        g.box('#27424f', x, 6, z, 5, 3, 0.1);
+        g.box('#23262a', x, 8.2, z, 4, 0.9, 0.12);
+        for (const s of [-1.9, 1.9]) g.box('#fff6d0', x + s, 2.2, z, 0.9, 0.6, 0.12);
+      }
+    });
+    both(() => {
+      /* street lights that lean over the road */
+      for (const [x, z, way] of [
+        [-11.4, -48, 1],
+        [11.4, -80, -1],
+        [-29, -31, -1],
+        [51.5, -31, 1],
+        [-51.6, -78, -1],
+        [-51.6, -46, -1],
+      ]) {
+        g.cyl('#33383d', x, 6.5, z, 0.2, 13);
+        g.cyl('#33383d', x, 0.6, z, 0.5, 1.2);
+        g.box('#33383d', x + way * 1.8, 12.9, z, 3.8, 0.24, 0.24);
+        g.box('#33383d', x + way * 3.4, 12.8, z, 1.8, 0.3, 0.7);
+        g.box('#fffbe0', x + way * 3.4, 12.6, z, 1.5, 0.12, 0.5);
+      }
+      /* traffic lights */
+      for (const [x, z] of [
+        [-10.8, -27.4],
+        [10.8, -45.4],
+        [21.4, -4.8],
+      ]) {
+        g.cyl('#33383d', x, 5, z, 0.18, 10);
+        g.box('#f7b81c', x, 9, z, 1.1, 3, 1.1);
+        ['#ff4b3e', '#ffc21f', '#4fd66a'].forEach((c, i) => {
+          g.sph(c, x, 9.9 - i * 0.9, z - 0.55, 0.32);
+          g.sph(c, x, 9.9 - i * 0.9, z + 0.55, 0.32);
+        });
+      }
+      /* fire hydrants */
+      for (const [x, z] of [
+        [-11.6, -76],
+        [51.3, -24],
+        [-51.5, -28],
+      ]) {
+        g.cyl('#c8372f', x, 1.1, z, 0.42, 1.7);
+        g.sph('#c8372f', x, 2, z, 0.46);
+        g.cyl('#c8372f', x, 1.3, z, 0.2, 1.3, 90);
+        g.cyl('#ffd65a', x, 0.45, z, 0.6, 0.3);
+      }
+    });
+    /* street trees in square planters */
+    for (const [x, z] of [
+      [-21, -29],
+      [-58, -8],
+      [57, -48],
+      [-55, -86],
+    ]) {
+      bx(x - 1.8, 0, z - 1.8, x + 1.8, 2.6, z + 1.8, '#9a948a');
+      both(() => {
+        g.cyl('#6b4a30', x, 5, z, 0.4, 6);
+        for (let i = 0; i < 6; i++) g.add('low', ['#4f8a45', '#5f9d50', '#6fae5c'][i % 3], x + Math.sin(i * 1.1) * 1.5, 8.8 + (i % 3) * 1.1, z + Math.cos(i * 1.1) * 1.5, 2, 1.8, 2, i * 45);
+      });
+    }
+  },
+  /* bigger buildings far away */
+  skyline({ g }) {
+    g.ao = 0;
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * 6.283,
+        rr = 1 + (i % 4) * 0.2,
+        x = Math.sin(a) * 112 * rr,
+        z = Math.cos(a) * 168 * rr;
+      if (Math.abs(x) < 84 && Math.abs(z) < 134) continue;
+      const h = 34 + ((i * 7) % 6) * 13,
+        w = 18 + ((i * 5) % 4) * 4,
+        c = ['#8e9aa8', '#a98a78', '#a3adb8', '#b7a48e', '#8397a9'][i % 5];
+      g.box(c, x, h / 2, z, w, h, w);
+      g.box('#5b636d', x, h + 0.6, z, w * 0.96, 1.2, w * 0.96);
+      if (i % 3 === 0) {
+        g.box(c, x, h + 6, z, w * 0.6, 12, w * 0.6);
+        g.cyl('#c9ced4', x, h + 18, z, 0.5, 14);
+      }
+      /* bands of windows on all four sides */
+      for (let v = 7; v < h - 3; v += 5) {
+        g.box((v + i) % 3 ? '#4d6b7d' : '#6d8b9d', x, v, z, w + 0.3, 2.4, w * 0.86);
+        g.box((v + i) % 3 ? '#4d6b7d' : '#6d8b9d', x, v, z, w * 0.86, 2.4, w + 0.3);
+      }
+    }
+  },
+};
+</script>
+<script>
 /* ==================== BOT PATH FINDING ==================== */
 /* ============ NAVIGATION GRID ============ */
 const NAV = { S: 4, nodes: [], cell: new Map(), fields: new Map() };
@@ -9342,7 +10084,7 @@ function buildNav() {
         if (b.door === undefined && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 < 15 && b.y1 > -1) ys.add(b.y1);
       const list = [];
       for (const y of ys)
-        if (!blocked(x, y, z)) {
+        if (!blocked(x, y, z) && ![...ys].some((t) => t > y && t - y < 0.6)) {
           if (y > 0.5 && y < 5 && Math.abs(x) < 8 && Math.abs(z) < 8) continue;
           const n = { id: NAV.nodes.length, x, y, z, e: [], w: 0 };
           NAV.nodes.push(n);
@@ -20289,7 +21031,8 @@ const freshSave = () => ({
   bestWave: 0,
   horde: 'normal' /* how hard the zombies are */,
   escapes: {},
-  diff: 'normal',
+  diff: 'normal' /* the enemy team */,
+  mates: 'normal' /* your own team */,
   skill: 2 /* where the bots that match you are right now, from 0 to 5 */,
   map: 'piazza',
   mode: 'quick',
@@ -20567,16 +21310,20 @@ function drawMe() {
 /* ---------- home ---------- */
 const MODES = {
   quick: ['Quick match', 'Five on five, best of three. The bots keep up with how well you play.'],
-  bots: ['Versus bots', 'Five on five, best of three. You choose how tough they are.'],
+  bots: ['Versus bots', 'Five on five, best of three. You choose how good each team is.'],
   waves: ['Zombie waves', 'Build a fort, survive the waves, then fight through the horde to the helicopter.'],
   friends: ['With friends', 'Get your friend in here with you. Same team or against each other.'],
   practice: ['Practice', 'No timer. Shoot the targets, or take apart the one that asks for it.'],
 };
-/* Six steps, each taller than the last. */
+/* Six steps, each taller than the last, once for your team and once for the other one. */
 function ladder() {
-  const now = chosenLevel(),
-    at = BOT_LEVELS.indexOf(now);
-  return `<div class="ladder">${BOT_LEVELS.map((l, i) => `<button data-diff="${l.key}" style="--n:${i + 1}" class="${i <= at ? 'lit' : ''}" aria-label="${l.name}" title="${l.name}"></button>`).join('')}</div><h3>${now.name}</h3><p>${now.d}${now.pay === 1 ? '' : ` Pays ${now.pay}x.`}</p>`;
+  const foes = chosenLevel(),
+    steps = (what, now) => {
+      const at = BOT_LEVELS.indexOf(now);
+      return `<div class="ladder">${BOT_LEVELS.map((l, i) => `<button data-${what}="${l.key}" style="--n:${i + 1}" class="${i <= at ? 'lit' : ''}" aria-label="${l.name}" title="${l.name}"></button>`).join('')}</div>`;
+    },
+    mates = chosenMates();
+  return `<div class="sides"><div><h4>Your team</h4>${steps('mates', mates)}<h3>${mates.name}</h3></div><div><h4>Enemy team</h4>${steps('diff', foes)}<h3>${foes.name}</h3></div></div><p>${foes.pay === 1 ? 'Harder enemies pay more.' : `These enemies pay ${foes.pay}x.`}</p>`;
 }
 const hordePicks = (key, off = '') =>
   `<div class="picks">${HORDE_LEVELS.map((l) => `<button data-horde="${l.key}" class="${l.key === key ? 'on' : ''}" ${off}>${l.name}</button>`).join('')}</div><p>${hordeLevel(key).d}</p>`;
@@ -20734,6 +21481,9 @@ $('#menu').addEventListener('click', (e) => {
   } else if (d.diff) {
     SV.diff = d.diff;
     say();
+  } else if (d.mates) {
+    SV.mates = d.mates;
+    say();
   } else if (d.hero) {
     menuHero = d.hero;
     setMenuHero();
@@ -20876,7 +21626,8 @@ function loadoutClick(e, hero, redraw) {
 const SEL = { open: false };
 function startSelect(kind) {
   G.diff = kind === 'quick' ? ADAPTIVE : chosenLevel();
-  setBotLevel(G.diff === ADAPTIVE ? SV.skill : BOT_LEVELS.indexOf(G.diff));
+  if (G.diff === ADAPTIVE) setBotLevel(SV.skill);
+  else setBotLevel(levelAt(SV.diff), levelAt(SV.mates));
   if (kind === 'waves') {
     /* zombies have their own difficulty, so the bots who help you are always the same */
     G.diff = BOT_LEVELS[2];
@@ -21540,7 +22291,7 @@ function resize() {
   if (Thumbs.on && ['nick', 'code'].includes(document.activeElement?.id)) return;
   Thumbs.lay();
   [W, H] = Thumbs.turned ? [innerHeight, innerWidth] : [innerWidth, innerHeight];
-  if (!R) return;
+  if (!R || !cam || !GunView.cam) return; /* still loading */
   Speed.go(Speed.at);
   const d = Math.min(devicePixelRatio || 1, 1.5);
   ov.width = W * d;
@@ -28016,7 +28767,7 @@ $('#clip').addEventListener('mousedown', (e) => Clip.skip('Mouse' + e.button));
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 3,
+const PARTY_VERSION = 4,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [
@@ -28030,7 +28781,7 @@ const Party = {
   host: null /* whose party you are in. Your own id when it is yours */,
   open: false,
   card: { team: 0 },
-  set: { mode: 'match', map: 'piazza', diff: 'normal', horde: 'normal' },
+  set: { mode: 'match', map: 'piazza', levels: ['normal', 'normal'] /* bots on each team */, horde: 'normal' },
   match: null,
   sent: 0,
 
@@ -28236,8 +28987,10 @@ const Party = {
     this.hide();
     showPage(null);
     Waves.level = hordeLevel(game.horde);
-    G.diff = (game.mode !== 'waves' && BOT_LEVELS.find((l) => l.key === game.diff)) || BOT_LEVELS[2];
-    setBotLevel(BOT_LEVELS.indexOf(G.diff));
+    const side = game.units[mine][0] ? 1 : 0,
+      level = (team) => (game.mode === 'waves' ? 2 : levelAt(game.levels?.[team]));
+    G.diff = BOT_LEVELS[level(1 - side)];
+    setBotLevel(level(1 - side), level(side));
     loadMap(game.map);
     clearUnits();
     Object.assign(Net, {
@@ -28368,7 +29121,7 @@ const Party = {
       coop = g.mode === 'waves',
       together = coop || (crew.length > 1 && crew.every((p) => p.card.team === crew[0].card.team));
     return `<div class="lobbyrow">${side(0)}${side(1)}<section class="yours"><h2>Your animal</h2><div class="faces">${HERO_IDS.map((i) => `<button data-ph="${i}" class="${hero === i ? 'on' : ''}" aria-label="${HEROES[i].short}"><img src="${PORTRAIT[i]}" alt=""></button>`).join('')}</div><p>${HEROES[hero].name}. ${HEROES[hero].role}</p><div class="guns">${HEROES[hero].guns.map((id) => `<button data-pg="${id}" class="${loadoutOf(hero).p === id ? 'on' : ''}"><img src="${GunPhoto.shape(id)}" alt=""><span>${GUNS[id].name}</span></button>`).join('')}</div>
-<h2>The match</h2><div class="opts"><span>Mode</span><div class="pick">${PARTY_MODES.map(([id, name]) => `<button data-pk="${id}" class="${g.mode === id ? 'on' : ''}" ${mine ? '' : 'disabled'}>${name}</button>`).join('')}</div><span>Map</span><div class="pick">${[...Object.keys(MAPS), 'random'].map((id) => `<button data-pm="${id}" class="${g.map === id ? 'on' : ''}" ${mine ? '' : 'disabled'}>${MAPS[id]?.name || 'Any'}</button>`).join('')}</div><span>${coop ? 'Zombies' : 'Bots'}</span><div>${coop ? hordePicks(g.horde, mine ? '' : 'disabled') : `<div class="pick">${BOT_LEVELS.map((l) => `<button data-pd="${l.key}" class="${g.diff === l.key ? 'on' : ''}" ${mine ? '' : 'disabled'}>${l.name}</button>`).join('')}</div>`}</div></div></section></div>
+<h2>The match</h2><div class="opts"><span>Mode</span><div class="pick">${PARTY_MODES.map(([id, name]) => `<button data-pk="${id}" class="${g.mode === id ? 'on' : ''}" ${mine ? '' : 'disabled'}>${name}</button>`).join('')}</div><span>Map</span><div class="pick">${[...Object.keys(MAPS), 'random'].map((id) => `<button data-pm="${id}" class="${g.map === id ? 'on' : ''}" ${mine ? '' : 'disabled'}>${MAPS[id]?.name || 'Any'}</button>`).join('')}</div>${coop ? `<span>Zombies</span><div>${hordePicks(g.horde, mine ? '' : 'disabled')}</div>` : [this.card.team, 1 - this.card.team].map((team, k) => `<span>${k ? 'Enemy bots' : 'Your bots'}</span><div class="pick">${BOT_LEVELS.map((l) => `<button data-pd="${l.key}" data-side="${team}" class="${(g.levels?.[team] || 'normal') === l.key ? 'on' : ''}" ${mine ? '' : 'disabled'}>${l.name}</button>`).join('')}</div>`).join('')}</div></section></div>
 <footer><button class="btn" data-pa="leave">Leave</button><div class="invite">Code <strong>${this.room.code}</strong><button class="btn" data-pa="copy">${location.protocol === 'file:' ? 'Copy code' : 'Copy invite link'}</button></div><p>${
       crew.length < 2
         ? 'Waiting for friends. You can also start now with bots.'
@@ -28420,7 +29173,7 @@ const Party = {
       this.tellCard();
     } else if (d.pk) this.setGame({ mode: d.pk });
     else if (d.pm) this.setGame({ map: d.pm });
-    else if (d.pd) this.setGame({ diff: d.pd });
+    else if (d.pd) this.setGame({ levels: [0, 1].map((t) => (t === +d.side ? d.pd : this.set.levels[t])) });
     else if (d.horde) this.setGame({ horde: d.horde });
     else if (d.pa === 'copy') return this.copy(b);
     else if (d.pa === 'make') return this.go(partyCode(), true);

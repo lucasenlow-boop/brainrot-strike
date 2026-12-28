@@ -145,22 +145,23 @@ input[type=range]::-moz-range-thumb{width:.8rem;height:1.6rem;border:0;border-ra
 .gun b{font:800 1.45rem/1 var(--disp);text-transform:uppercase}.gun span{order:1;text-align:right;font:800 1.2rem/1 var(--disp);color:var(--sun)}.gun img{width:100%;opacity:.75}
 :where(:root:not(.touch)) .gun:hover{background:var(--ink3)}.gun.on{background:#fff;color:var(--ink)}.gun.on span{color:inherit}.gun.on img{filter:invert(1);opacity:1}
 .table{display:flex;flex-direction:column;padding:1.5rem 2rem;min-height:0;overflow-y:auto}
-.gunhead{display:grid;grid-template-columns:minmax(0,1fr) 14rem;gap:0 2rem;align-items:end}
-.gunhead h2{font-size:4.6rem}.perks{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin:.7rem 0 0}.perks div{border-left:.22rem solid #fff;padding-left:.7rem}.perks div+div{border-color:var(--sun)}.perks dt{font:800 1.35rem/1 var(--disp);text-transform:uppercase}.perks dd{margin:.2rem 0 .15rem;color:var(--dim);line-height:1.25}.perks small{color:var(--sun)}.perks div:first-child small{color:#fff}.gunhead .lvl b{font:800 1.6rem/1 var(--disp);text-transform:uppercase}.gunhead .lvl small{display:block;color:var(--dim);font-size:.95rem;margin-top:.3rem}.gunhead .bar{margin-top:.35rem}
+.gunhead{display:flex;justify-content:space-between;align-items:center;gap:2rem}
+.gunhead h2{font-size:3.6rem}.gunhead .lvl{width:11rem}.gunhead .lvl b{font:800 1.3rem/1 var(--disp);text-transform:uppercase}.gunhead .lvl small{display:block;color:var(--dim);font-size:.9rem;margin-top:.3rem}.gunhead .bar{margin-top:.35rem}
+.perks{margin-top:1rem;color:var(--dim)}.perks summary{cursor:pointer}.perks p{margin:.45rem 0 0;line-height:1.3}.perks b{color:#fff}
 .table canvas{width:100%;height:auto;margin:auto 0;background:linear-gradient(100deg,#0000 24%,#ffffff0a 24% 71%,#0000 71%)}
 .slots{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;margin:.6rem 0 1.2rem}
-.slots button{padding:.6rem .7rem .55rem;background:var(--ink2);border-top:.22rem solid #0000}.slots b{display:block;font:800 1.3rem/1 var(--disp);text-transform:uppercase}.slots span{display:block;margin-top:.25rem;color:var(--dim);font-size:.92rem;line-height:1.15}
+.slots button{min-width:0;padding:.6rem .5rem .55rem;background:var(--ink2);border-top:.22rem solid #0000}.slots b{display:block;font:800 1rem/1 var(--disp);text-transform:uppercase}.slots span{display:block;margin-top:.25rem;color:var(--dim);font-size:.92rem;line-height:1.15}
 :where(:root:not(.touch)) .slots button:hover{background:var(--ink3)}.slots .on{background:#fff;color:var(--ink)}.slots .on span{color:#4a4e52}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem 1.8rem}
-.stats div{font-size:.98rem;color:#c8cbce}.stats span{float:right;color:#fff;font:800 1.15rem/1.15 var(--disp);font-variant-numeric:tabular-nums}.stats .bar{clear:both;display:flex;height:.32rem;margin-top:.25rem}.stats .bar i{background:#fff}.stats .bar .more{background:var(--good)}.stats .bar .less{background:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem 2.4rem}
+.stats div{display:grid;grid-template-columns:6.2rem minmax(0,1fr);align-items:center;color:#c8cbce}.stats .bar{display:flex;height:.4rem}.stats .bar i{background:#fff}.stats .bar .more{background:var(--good)}.stats .bar .less{background:var(--bad)}.stats p{grid-column:1/-1;margin:0;color:var(--dim);font-size:.95rem}
 .parts{background:var(--ink2);overflow-y:auto;padding:1.5rem 2.2rem 1.5rem 1.6rem}
 .parts>h2{display:flex;justify-content:space-between;align-items:baseline;font-size:2.5rem;margin-bottom:.8rem}.parts>h2 .coins{font:800 1.45rem/1 var(--disp)}
-.part{padding:.85rem 0;border-top:1px solid var(--line)}
-.part .name{display:flex;justify-content:space-between;align-items:center;gap:.8rem}.part h3{font-size:1.65rem;font-style:normal;font-weight:800;line-height:1}
+.part{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .8rem;align-items:center;padding:.8rem .8rem;margin-bottom:.4rem;background:var(--ink);border-left:.25rem solid #0000}
+.part.on{border-left-color:var(--sun)}.part .name{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem}.part h3{font-size:1.3rem;font-style:normal;font-weight:800;line-height:1}
 .part.new h3{color:#c8cbce}.part.on h3{color:var(--sun)}
-.part ul{margin:.3rem 0 .55rem;font-size:1rem;line-height:1.38}.part li{color:var(--dim)}.part .good{color:var(--good)}.part .bad{color:var(--bad)}
-.part .next{font-size:.95rem;color:var(--dim);margin:-.2rem 0 .6rem}.part .next b{color:#fff}
-.part .btn{font-size:1.1rem;padding:.5em 1.2em .42em}.part .btn small{font:600 .95rem/1 var(--text);text-transform:none;margin-left:.45em}
+.part p{grid-column:1;margin:0;font-size:.95rem;line-height:1.35}.part p span{display:block}.part .good{color:var(--good)}.part .bad{color:var(--bad)}
+.part .row{grid-column:2;grid-row:1/3;flex-direction:column;align-items:flex-end;gap:.45rem;max-width:7.2rem;text-align:right}
+.part .btn{font-size:1.05rem;padding:.45em 1em .38em}.part .btn small{display:block;font:600 .9rem/1.2 var(--text);text-transform:none}
 .lock{color:var(--dim);font-size:.98rem}.worn{font:800 1.1rem/1 var(--disp);text-transform:uppercase;color:var(--sun)}
 .dots{display:flex;gap:.22rem;flex:none}.dots i{width:.95rem;height:.42rem;background:#ffffff2b;transform:skewX(-18deg)}.dots .l1{background:#d08a55}.dots .l2{background:#fff}.dots .l3{background:var(--sun)}
 
@@ -283,13 +284,14 @@ td{height:2.75rem;padding:0 .9rem;text-align:right;background:#121314e6;font:800
 :where(.narrow) #top{padding-left:1rem}:where(.narrow) .logo{padding-right:1rem;font-size:1.5rem}:where(.narrow) #nav button{padding-inline:.65rem;font-size:1.2rem}:where(.narrow) #nav button.on{padding-inline:1.1rem}:where(.narrow) #me{padding-right:1rem;gap:.8rem}:where(.narrow) #me .lv{grid-template-columns:auto}:where(.narrow) #me .lv span,:where(.narrow) #me .lv .bar{display:none}
 :where(.narrow) #home{grid-template-columns:minmax(17rem,calc(var(--vw)*46)) minmax(0,1fr)}:where(.narrow) .modes{padding:1.6rem 4.4rem 1.4rem 1rem}:where(.narrow) .modes>button:not(.start){font-size:2.5rem}:where(.narrow) .start{font-size:4rem}:where(.narrow) .lobby{padding:1.4rem 1rem 1.4rem 0}:where(.narrow) .who h2{font-size:3rem}:where(.narrow) .maps{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.narrow) .maps button{height:6.2rem}:where(.narrow) .maps span{font-size:1.05rem}
 :where(.narrow) #page.clear{overflow-y:auto}:where(.narrow) .trio{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;min-height:100%}:where(.narrow) .trio .stage,:where(.narrow) .trio .gap{display:none}:where(.narrow) .roster,:where(.narrow) .dossier{padding-inline:1rem}:where(.narrow) .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-:where(.narrow) .shopfloor{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);height:auto}:where(.narrow) #sel>.shopfloor{overflow-y:auto}:where(.narrow) .rack{padding-left:1rem}:where(.narrow) .table{padding:1.5rem 1rem;order:-1;grid-column:1/-1}:where(.narrow) .parts{padding-inline:1rem}:where(.narrow) .gunhead h2{font-size:3.2rem}
-:where(.narrow) .slots{grid-template-columns:repeat(4,minmax(0,1fr))}:where(.narrow) .sheet2{padding-inline:1rem}:where(.narrow) .paints{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.narrow) .career,:where(.narrow) .setup{grid-template-columns:minmax(0,1fr)}
+:where(.narrow) .shopfloor{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);height:auto}:where(.narrow) #sel>.shopfloor{overflow-y:auto}:where(.narrow) .rack{padding-left:1rem}:where(.narrow) .table{padding:1.5rem 1rem;order:-1;grid-column:1/-1}:where(.narrow) .parts{padding-inline:1rem}:where(.narrow) .gunhead h2{font-size:3rem}
+:where(.narrow) .slots{display:flex;overflow-x:auto}:where(.narrow) .slots button{flex:0 0 7.6rem}:where(.narrow) .sheet2{padding-inline:1rem}:where(.narrow) .paints{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.narrow) .career,:where(.narrow) .setup{grid-template-columns:minmax(0,1fr)}
 :where(.narrow) .squad{padding-inline:1rem}:where(.narrow) .mate{flex-basis:3.7rem;padding-right:0}:where(.narrow) .mate span{display:none}:where(.narrow) #sel header{padding-inline:1rem}
 :where(.narrow) #obj{grid-template-columns:12em 4.4em 12em}:where(.narrow) #mates{top:8.5em}:where(.narrow) #feed{top:8.5em}
 :where(.narrow) #end{grid-template-columns:minmax(0,1fr)}:where(.narrow) .poster{clip-path:none;min-height:21rem}:where(.narrow) .haul{padding:1.5rem 1rem}:where(.narrow) .haul .record{grid-template-columns:repeat(3,minmax(0,1fr))}
 :where(.tiny) #top{flex-wrap:wrap;height:auto;padding-block:.4rem}:where(.tiny) #menu{grid-template-rows:auto minmax(0,1fr)}:where(.tiny) #nav{order:3;flex-basis:100%;overflow-x:auto}:where(.tiny) #nav button{min-height:2.6rem}:where(.tiny) #me{margin-left:auto}:where(.tiny) #home{grid-template-columns:minmax(0,1fr);overflow-y:auto}:where(.tiny) .modes{clip-path:none;padding:1.4rem 1rem}:where(.tiny) .start{margin-top:1rem}:where(.tiny) .who{display:none}:where(.tiny) .maps{padding:1rem 0}:where(.tiny) .lobby{padding:0 1rem}:where(.tiny) .trio,:where(.tiny) .shopfloor,:where(.tiny) .titles,:where(.tiny) .armory{grid-template-columns:minmax(0,1fr)}:where(.tiny) .opt{grid-template-columns:minmax(0,1fr);padding:.6rem 0;gap:.2rem}:where(.tiny) .opt>div{justify-content:flex-start}:where(.tiny) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* the best clip: black bars like a movie, a name card, and what just happened in red */
+.mouselook,.mouselook *{cursor:none!important}
 #clip{position:fixed;inset:0;overflow:hidden;cursor:none;color:#fff;font-size:clamp(11px,min(calc(var(--vw)*1.08),calc(var(--vh)*1.9)),22px);line-height:1.15}
 #clip>i{position:absolute;left:0;right:0;height:calc(var(--vh)*11.5);background:#000;animation:barin .5s cubic-bezier(.2,.8,.2,1)}#clip>i:first-of-type{top:0;--from:-100%}#clip>i:last-of-type{bottom:0;--from:100%}@keyframes barin{from{transform:translateY(var(--from))}}
 #clip>u{position:absolute;inset:0;background:#fff;opacity:0}
@@ -20355,46 +20357,39 @@ const gunButtons = (ids, hand, held) =>
         `<button class="gun ${held === id ? 'on' : ''}" data-gun="${id}" data-hand="${hand}"><b>${GUNS[id].name}</b><span>${gunLevel(id).l}</span><img src="${GunPhoto.shape(id)}" alt=""></button>`,
     )
     .join('');
-/* One part, with what it does now and what the next level would do. */
+/* One part on one line: its name, what is good and bad about it, and one button. */
 function partRow(id, slot, key, part) {
   const have = partLevel(id, slot, key),
     on = fitOf(id)[slot][0] === key,
     next = nextLevel(id, slot, key),
     { good, bad } = partText(part, Math.max(1, have)),
-    word = next && (have ? `Upgrade to ${LEVEL_NAME[next.n]}` : 'Buy');
-  return `<div class="part ${on ? 'on' : ''} ${have ? '' : 'new'}"><div class="name"><h3>${part.name}</h3>${canImprove(part) ? dots(have) : ''}</div><ul>${good.map((x) => `<li class="good">${x}</li>`).join('')}${bad.map((x) => `<li class="bad">${x}</li>`).join('')}</ul>${
-    have && next ? `<p class="next"><b>${LEVEL_NAME[next.n]}:</b> ${partText(part, next.n).good.join(', ')}</p>` : ''
-  }<div class="row">${on ? '<span class="worn">Fitted</span>' : have ? `<button class="btn" data-fit="${key}">Fit</button>` : ''}${
-    !next
-      ? ''
-      : next.locked
-        ? `<span class="lock">${word} at gun level ${next.lvl}</span>`
-        : `<button class="btn ${next.poor ? '' : 'sun'}" data-part="${key}" ${next.poor ? 'disabled' : ''}>${word}<small class="coins">${fmt(next.price)}</small></button>`
-  }</div></div>`;
+    buy = (word) =>
+      next.locked
+        ? `<span class="lock">${have ? word : 'Unlocks'} at level ${next.lvl}</span>`
+        : `<button class="btn ${next.poor ? '' : 'sun'}" data-part="${key}" ${next.poor ? 'disabled' : ''}>${word}<small class="coins">${fmt(next.price)}</small></button>`;
+  return `<div class="part ${on ? 'on' : ''} ${have ? '' : 'new'}"><div class="name"><h3>${part.name}</h3>${canImprove(part) && have ? dots(have) : ''}</div><p>${good
+    .map((x) => `<span class="good">${x}</span>`)
+    .concat(bad.map((x) => `<span class="bad">${x}</span>`))
+    .join('')}</p><div class="row">${on ? '<span class="worn">Equipped</span>' : have ? `<button class="btn" data-fit="${key}">Equip</button>` : next ? buy('Buy') : ''}${have && next ? buy('Upgrade') : ''}</div></div>`;
 }
 /* Bars for the gun as it is now. The colored end shows what your parts added or took away. */
 function statBars(id) {
   const g = gunStats(id, fitOf(id)),
-    bare = gunStats(id),
-    deg = (v) => v.toFixed(2) + '°',
-    dmg = Math.round(g.dmg * 10) / 10;
+    bare = gunStats(id);
   return `<div class="stats">${[
-    ['Damage', (s) => (s.dmg * s.pel) / 120, g.pel > 1 ? g.pel + ' x ' + dmg : dmg],
-    ['Fire rate', (s) => s.rpm / 900, Math.round(g.rpm) + ' rpm'],
-    ['Range', (s) => s.fe / 420, Math.round(g.fs) + ' studs'],
-    ['Magazine', (s) => s.mag / 110, g.mag],
-    ['Aim accuracy', (s) => 1 - s.ads / 4, g.ads ? deg(g.ads) : 'Perfect'],
-    ['Hip accuracy', (s) => 1 - s.hip / 7, deg(g.hip)],
-    ['Recoil control', (s) => 1 - s.ru / 5, deg(g.ru)],
-    ['Aim speed', (s) => 1 - s.at / 0.55, g.at.toFixed(2) + 's'],
-    ['Reload', (s) => 1 - (s.rel - 1) / 4, g.rel.toFixed(1) + 's'],
+    ['Damage', (s) => (s.dmg * s.pel) / 120],
+    ['Fire rate', (s) => s.rpm / 900],
+    ['Range', (s) => s.fe / 420],
+    ['Accuracy', (s) => 1 - s.ads / 4],
+    ['Control', (s) => 1 - s.ru / 5],
+    ['Aim speed', (s) => 1 - s.at / 0.55],
   ]
-    .map(([name, of, text]) => {
+    .map(([name, of]) => {
       const now = clamp(of(g), 0.03, 1) * 100,
         was = clamp(of(bare), 0.03, 1) * 100;
-      return `<div>${name}<span>${text}</span><div class="bar"><i style="width:${Math.min(now, was)}%"></i><i class="${now < was ? 'less' : 'more'}" style="width:${Math.abs(now - was)}%"></i></div></div>`;
+      return `<div><span>${name}</span><div class="bar"><i style="width:${Math.min(now, was)}%"></i><i class="${now < was ? 'less' : 'more'}" style="width:${Math.abs(now - was)}%"></i></div></div>`;
     })
-    .join('')}</div>`;
+    .join('')}<p>${g.mag} rounds, ${g.rel.toFixed(1)}s reload</p></div>`;
 }
 /* faces: also show the row of animals, so you can switch between them. */
 function loadoutUI(hero, faces) {
@@ -20410,14 +20405,14 @@ function loadoutUI(hero, faces) {
       ? `<h3>${HEROES[hero].short}</h3><div class="faces">${HERO_IDS.map((i) => `<button data-hero="${i}" class="${hero === i ? 'on' : ''}" aria-label="${HEROES[i].short}"><img src="${PORTRAIT[i]}" alt=""></button>`).join('')}</div>`
       : ''
   }<h3>Main gun</h3>${gunButtons(HEROES[hero].guns, 'p', L.p)}<h3>Sidearm</h3>${gunButtons(HEROES[hero].sides, 's', L.s)}</div>
-<div class="table"><div class="gunhead"><div><h2>${GUNS[id].name}</h2><dl class="perks">${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].map((p, i) => `<div><dt>${esc(p.name)}</dt><dd>${esc(p.d)}</dd><small>${i ? `Every ${GUNS[id].cls === 'SMG' || GUNS[id].cls === 'LMG' ? GUNS[id].cls : GUNS[id].cls.toLowerCase()} has this` : 'Only this gun'}</small></div>`).join('')}</dl></div><div class="lvl"><b>Level ${l}</b><div class="bar"><i style="width:${top ? 100 : (xp / need) * 100}%"></i></div><small>${top ? 'As good as it gets' : `${fmt(need - xp)} XP to go`}</small></div></div>
+<div class="table"><div class="gunhead"><h2>${GUNS[id].name}</h2><div class="lvl"><b>Level ${l}</b><div class="bar"><i style="width:${top ? 100 : (xp / need) * 100}%"></i></div><small>${top ? 'Maxed out' : `${fmt(need - xp)} XP to go`}</small></div></div>
 <canvas width="900" height="330" data-gunpic="${id}"></canvas>
 <div class="slots" style="--n:${slots.length}">${slots
     .map(
       (slot) =>
         `<button data-slot="${slot}" class="${Bench.slot === slot ? 'on' : ''}"><b>${slot}</b><span>${PARTS[slot][fit[slot][0]].name}${fit[slot][1] > 1 ? ' ' + LEVEL_NAME[fit[slot][1]] : ''}</span></button>`,
     )
-    .join('')}</div>${statBars(id)}</div>
+    .join('')}</div>${statBars(id)}<details class="perks"><summary>Gun perks: ${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].map((p) => esc(p.name)).join(' and ')}</summary>${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].map((p) => `<p><b>${esc(p.name)}.</b> ${esc(p.d)}</p>`).join('')}</details></div>
 <div class="parts" data-keep><h2>${Bench.slot}<span class="coins">${fmt(SV.coins)}</span></h2>${partsFor(id, Bench.slot)
     .map(([key, part]) => partRow(id, Bench.slot, key, part))
     .join('')}</div></div>`;
@@ -20683,13 +20678,17 @@ function wantLock(click) {
   }, 900);
 }
 function lockFail() {
-  if (IN.locked || !playing()) return;
+  if (IN.locked || IN.soft || !playing()) return;
   /* some pages never give the mouse back, so after a few tries play without catching it */
-  if (++IN.fails >= (IN.ever ? 3 : 2)) {
-    IN.soft = true;
+  if (window.top !== window.self && !IN.ever && ++IN.fails >= 2) {
     IN.paused = false;
-    $('#pause').hidden = true;
-    UI.toast('Move the mouse to look. Push it to the edge to keep turning.');
+    pause('Mouse blocked');
+    $('#pause h1').insertAdjacentHTML(
+      'afterend',
+      '<p style="font-size:1.35rem;line-height:1.3;margin:0 0 1.4rem">This preview will not let the game hold your mouse. Download the game file and open it from your Downloads folder to aim normally.</p>',
+    );
+    $('#pause [data-p="go"]').textContent = 'Try again';
+    $('#pause [data-p="go"]').insertAdjacentHTML('afterend', '<button data-p="loose">Play anyway</button>');
   } else pause('Click to play');
 }
 function pause(title) {
@@ -20707,6 +20706,11 @@ $('#pause').addEventListener('click', (e) => {
   SND.start();
   SND.play('ui');
   if (p === 'go') wantLock(true);
+  if (p === 'loose') {
+    IN.soft = true;
+    IN.paused = false;
+    $('#pause').hidden = true;
+  }
   if (p === 'full') {
     fullscreen();
   }
@@ -20749,6 +20753,7 @@ document.addEventListener('pointerlockchange', () => {
   IN.locked = !!document.pointerLockElement;
   if (IN.locked) {
     IN.ever = true;
+    IN.soft = false;
     IN.fails = 0;
     IN.paused = false;
     $('#pause').hidden = true;
@@ -20837,13 +20842,21 @@ addEventListener('mousedown', (e) => {
       wantLock(true);
       return;
     }
+    /* playing without the mouse caught: every click tries to catch it again */
+    if (IN.soft && !IN.locked) {
+      try {
+        c3.requestPointerLock()?.catch(() => {});
+      } catch (err) {}
+    }
     e.preventDefault();
     press('Mouse' + e.button, true);
   }
 });
 addEventListener('mouseup', (e) => Thumbs.on || press('Mouse' + e.button, false));
 addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('mouseleave', () => (IN.away = true));
 addEventListener('mousemove', (e) => {
+  IN.away = false;
   IN.cx = e.clientX / innerWidth;
   IN.cy = e.clientY / innerHeight;
   if (playing() && !Thumbs.on && (IN.locked || IN.soft)) {
@@ -20889,9 +20902,8 @@ function readInput(dt) {
     my = IN.my;
   IN.mx = IN.my = 0;
   if (IN.soft && !Thumbs.on) {
-    const e = (v) => (Math.abs(v - 0.5) > 0.36 ? (Math.sign(v - 0.5) * (Math.abs(v - 0.5) - 0.36)) / 0.14 : 0);
-    mx += e(IN.cx) * 1100 * dt;
-    my += e(IN.cy) * 420 * dt;
+    const e = (v) => (IN.away || Math.abs(v - 0.5) < 0.47 ? 0 : Math.sign(v - 0.5));
+    mx += e(IN.cx) * 900 * dt;
   }
   if (!me.dead) {
     me.yaw -= mx * k;
@@ -20938,28 +20950,28 @@ const Speed = {
   limit: 1 / 60 /* the screen or a battery saver may not go any faster than this */,
   failed: {} /* when each step was last too slow */,
   /* From best to fastest. px is how many pixels are drawn per screen point, lite leaves out the extras, and
-     simple draws walls and floors without their finest grain. Edges stay sharp that way, unlike with fewer pixels. */
+     simple draws walls and floors without their finest grain. Sharpness matters most for seeing far away,
+     so the extras go first and pixels go last, and never far below the screen. High draws extra pixels. */
   ladder() {
     const all = Math.min(devicePixelRatio || 1, 2),
       q = SV.set.quality;
-    if (q === 'High') return [{ px: all }];
-    if (q === 'Medium') return [{ px: Math.min(all, 1.25), lite: true }];
+    if (q === 'High') return [{ px: Math.max(all, 1.5) }];
+    if (q === 'Medium') return [{ px: all, lite: true }];
     if (q === 'Low') return [{ px: 1, lite: true, simple: true }];
+    const fewer = [1.5, 1.25, 1].filter((px) => px < all);
     return [
-      ...[all, 1.5, 1.25].filter((px, i, L) => px > 1.1 && px <= all && L.indexOf(px) === i).map((px) => ({ px })),
-      { px: 1 },
-      { px: 1, lite: true },
-      { px: 1, lite: true, simple: true },
+      { px: all },
+      { px: all, lite: true },
+      { px: all, lite: true, simple: true },
+      ...fewer.map((px) => ({ px, lite: true, simple: true })),
       { px: 0.85, lite: true, simple: true },
-      { px: 0.72, lite: true, simple: true },
-      { px: 0.6, lite: true, simple: true },
     ];
   },
   get now() {
     const L = this.ladder();
     return L[Math.min(this.at, L.length - 1)];
   },
-  /* Starts at one pixel per point without extras, which most computers can do, and climbs from there. */
+  /* Starts sharp but without extras, and climbs or drops from there. */
   reset() {
     this.failed = {};
     this.before = null;
@@ -20967,7 +20979,7 @@ const Speed = {
     this.go(
       Math.max(
         0,
-        this.ladder().findIndex((s) => s.px <= 1 && (s.lite || SV.set.quality !== 'Auto')),
+        this.ladder().findIndex((s) => s.px <= 1.5 && s.lite && SV.set.quality === 'Auto'),
       ),
     );
   },
@@ -20990,8 +21002,8 @@ const Speed = {
     this.wait = 0.9;
     const L = this.ladder(),
       { px } = this.now;
-    /* the last steps start to look soft, so those need a better reason */
-    if (this.frame > this.limit * (px > 0.8 ? 1.11 : 1.33)) {
+    /* giving up pixels makes far things hard to see, so that needs a better reason */
+    if (this.frame > this.limit * (L[this.at + 1]?.px < px ? 1.33 : 1.11)) {
       const half = (f) => Math.abs(f - 1 / 30) < 0.0012;
       if (this.before && half(this.frame) && half(this.before.frame)) {
         /* fewer pixels changed nothing at all, so something is holding it at exactly 30 */
@@ -28294,6 +28306,8 @@ function frame(now) {
   }
 }
 function tick(dt) {
+  /* the arrow never shows while you are aiming, even on pages that cannot hold the mouse */
+  document.documentElement.classList.toggle('mouselook', playing() && !Thumbs.on);
   if (SEL.open) tickSel(dt);
   if (inMatch() && (!IN.paused || Net.on)) {
     if (!SEL.open && !IN.paused) readInput(dt);

@@ -617,7 +617,7 @@ const GUNS = {
     trait: { k: 'mobile', name: 'Light step', d: 'You move 10% faster while holding it, and aiming does not slow you down.' },
     cls: 'SMG',
     mode: 'auto',
-    dmg: 15,
+    dmg: 16,
     pel: 1,
     rpm: 800,
     mag: 30,
@@ -653,7 +653,7 @@ const GUNS = {
     trait: { k: 'slowing', name: 'Heavy slugs', d: 'Every hit slows the target by 30% for a moment.' },
     cls: 'SMG',
     mode: 'auto',
-    dmg: 18,
+    dmg: 19,
     pel: 1,
     rpm: 600,
     mag: 25,
@@ -689,7 +689,7 @@ const GUNS = {
     trait: { k: 'ramp', name: 'Bullet hose', d: 'Shoots faster the longer you hold the trigger, up to 40%.' },
     cls: 'SMG',
     mode: 'auto',
-    dmg: 11.5,
+    dmg: 12.5,
     pel: 1,
     rpm: 900,
     mag: 50,
@@ -725,7 +725,7 @@ const GUNS = {
     trait: { k: 'digin', name: 'Dig in', d: 'Gets more accurate the longer you hold the trigger.' },
     cls: 'LMG',
     mode: 'auto',
-    dmg: 12,
+    dmg: 14.5,
     pel: 1,
     rpm: 750,
     mag: 100,
@@ -761,7 +761,7 @@ const GUNS = {
     trait: { k: 'last', name: 'Last belt', d: 'Hits harder as the magazine gets emptier, up to 35% more.' },
     cls: 'LMG',
     mode: 'auto',
-    dmg: 14.5,
+    dmg: 17,
     pel: 1,
     rpm: 600,
     mag: 75,
@@ -828,9 +828,9 @@ const GUNS = {
     trait: { k: 'slug', name: 'Slug', d: 'Aim to fire one heavy slug instead of pellets. It knocks people down.' },
     cls: 'Shotgun',
     mode: 'semi',
-    dmg: 19,
+    dmg: 21.5,
     pel: 8,
-    rpm: 65,
+    rpm: 76,
     mag: 6,
     rel: 3.2,
     hs: 1,
@@ -923,7 +923,7 @@ const GUNS = {
     trait: { k: 'hungry', name: 'Hungry', d: 'Every kill refills the magazine on the spot.' },
     cls: 'SMG',
     mode: 'auto',
-    dmg: 11,
+    dmg: 12,
     pel: 1,
     rpm: 1100,
     mag: 26,
@@ -962,11 +962,11 @@ const GUNS = {
     cls: 'Shotgun',
     mode: 'semi',
     bare: ['Barrel', 'Magazine', 'Stock'],
-    dmg: 14,
+    dmg: 16.5,
     pel: 10,
     rpm: 210,
     mag: 2,
-    rel: 1.45,
+    rel: 1.15,
     hs: 1,
     fs: 14,
     fe: 36,
@@ -996,7 +996,7 @@ const GUNS = {
     cls: 'LMG',
     mode: 'auto',
     bare: ['Muzzle', 'Barrel', 'Stock'],
-    dmg: 9.5,
+    dmg: 11.5,
     pel: 1,
     rpm: 1300,
     mag: 200,
@@ -1035,7 +1035,7 @@ const GUNS = {
     cls: 'Bow',
     mode: 'draw',
     bare: ['Sight', 'Muzzle', 'Barrel', 'Magazine', 'Grip', 'Stock'],
-    arrow: { time: 0.45, v: [90, 240], g: 26, weak: 0.3 },
+    arrow: { time: 0.4, v: [100, 300], g: 26, weak: 0.3 },
     dmg: 96,
     pel: 1,
     rpm: 70,
@@ -1096,9 +1096,9 @@ const GUNS = {
     trait: { k: 'noon', name: 'High noon', d: 'A headshot puts the bullet back in the gun and loads the next one right away.' },
     cls: 'Marksman rifle',
     mode: 'semi',
-    dmg: 64,
+    dmg: 72,
     pel: 1,
-    rpm: 115,
+    rpm: 140,
     mag: 8,
     rel: 3,
     hs: 1.7,
@@ -1152,16 +1152,16 @@ const GUNS = {
   },
   M79: {
     name: 'M79',
-    trait: { k: 'lob', name: 'Thumper', d: 'Lobs a grenade that blows up on contact. Hitting someone directly does 30 more.' },
+    trait: { k: 'lob', name: 'Thumper', d: 'Lobs a grenade that blows up on contact. Hitting someone directly does 50 more.' },
     cls: 'Grenade launcher',
     mode: 'semi',
     bare: ['Muzzle', 'Barrel', 'Magazine', 'Ammo'],
-    blast: { r: 9.5, dmg: 90, direct: 30, v: 105, up: 9, g: 58 },
-    dmg: 90,
+    blast: { r: 11, dmg: 105, direct: 50, v: 140, up: 9, g: 58 },
+    dmg: 105,
     pel: 1,
     rpm: 90,
     mag: 1,
-    rel: 1.3,
+    rel: 1.1,
     hs: 1,
     fs: 120,
     fe: 240,
@@ -1219,9 +1219,9 @@ const GUNS = {
     cls: 'Pistol',
     side: 1,
     mode: 'semi',
-    dmg: 50,
+    dmg: 56,
     pel: 1,
-    rpm: 160,
+    rpm: 185,
     mag: 7,
     rel: 1.8,
     hs: 1.5,
@@ -1277,36 +1277,36 @@ const GUNS = {
       [1, -0.4],
     ],
   },
-  FlareGun: {
-    name: 'Flare Gun',
-    trait: { k: 'flare', name: 'Lit up', d: 'Sets them on fire, and your whole team can see them through walls for 5 seconds.' },
+  M1911: {
+    name: 'M1911',
+    trait: { k: 'plain' } /* nothing special, it just works */,
     cls: 'Pistol',
-    mode: 'semi',
     side: 1,
-    bare: ['Muzzle', 'Barrel', 'Magazine', 'Ammo'],
-    burn: 14,
-    dmg: 48,
+    mode: 'semi',
+    dmg: 29,
     pel: 1,
-    rpm: 90,
-    mag: 1,
+    rpm: 330,
+    mag: 9,
     rel: 1.4,
-    hs: 1.3,
-    fs: 60,
-    fe: 140,
-    fm: 0.7,
-    range: 220,
-    hip: 1.2,
-    ads: 0.1,
-    sps: 0,
-    max: 3,
-    ru: 3.2,
-    rs: 0.7,
-    at: 0.16,
-    am: 0.92,
+    hs: 1.5,
+    fs: 45,
+    fe: 100,
+    fm: 0.55,
+    range: 350,
+    hip: 1.3,
+    ads: 0.2,
+    sps: 0.4,
+    max: 3.4,
+    ru: 1.2,
+    rs: 0.3,
+    at: 0.14,
+    am: 0.95,
     pat: [
-      [1, 0.2],
-      [1, -0.3],
+      [1, 0],
       [1, 0.3],
+      [1, -0.3],
+      [1, 0.4],
+      [1, -0.4],
     ],
   },
   Luger: {
@@ -1399,7 +1399,7 @@ const CLASS_PERKS = {
     d: 'A kill scares every enemy near the body. They are 40% slower for 2.5 seconds.',
   },
 };
-const SIDEARMS = ['Glock17', 'DesertEagle', 'Magnum44', 'FlareGun', 'Luger'];
+const SIDEARMS = ['Glock17', 'DesertEagle', 'Magnum44', 'M1911', 'Luger'];
 
 /* Heroes. k = which ability code runs. cd = cooldown, n = charges, cost = ultimate charge. */
 const HEROES = {
@@ -1414,7 +1414,7 @@ const HEROES = {
     c1: '#8b8580',
     c2: '#b58d84',
     guns: ['M249', 'SPAS12', 'AK47', 'Minigun'],
-    sides: ['DesertEagle', 'FlareGun'],
+    sides: ['DesertEagle', 'M1911'],
     P: {
       k: 'grudge',
       name: 'Never Forgets',
@@ -1581,7 +1581,7 @@ const HEROES = {
     c1: '#4a3222',
     c2: '#efb021',
     guns: ['AK47', 'M249', 'SVD', 'M79'],
-    sides: ['DesertEagle', 'FlareGun'],
+    sides: ['DesertEagle', 'M1911'],
     P: {
       k: 'glide',
       name: 'Soar',
@@ -1700,7 +1700,7 @@ const HEROES = {
     c1: '#2b2527',
     c2: '#a8c94a',
     guns: ['AWP', 'MP5', 'SVD', 'Vector'],
-    sides: ['Glock17', 'FlareGun'],
+    sides: ['Glock17', 'M1911'],
     P: {
       k: 'backstab',
       name: 'Sneak Attack',
@@ -1749,7 +1749,7 @@ const HEROES = {
     c1: '#2e2420',
     c2: '#f2c53a',
     guns: ['M16', 'M870', 'SawedOff', 'M79'],
-    sides: ['Magnum44', 'FlareGun'],
+    sides: ['Magnum44', 'M1911'],
     P: {
       k: 'climb',
       name: 'Climber',
@@ -2071,7 +2071,7 @@ const HEROES = {
     c1: '#7f7a76',
     c2: '#ffcf4a',
     guns: ['M16', 'SawedOff', 'AWP', 'RPK'],
-    sides: ['Glock17', 'FlareGun'],
+    sides: ['Glock17', 'M1911'],
     P: {
       k: 'scraps',
       name: 'Leftovers',
@@ -2167,8 +2167,11 @@ const HEROES = {
       dmg: 11,
       reach: 50,
       ring: 6,
+      hunt: 110 /* how far they will go looking for a fight */,
+      close: 9 /* and how close they get */,
+      speed: 18,
       miss: 3.6,
-      d: 'Calls in 6 mouse soldiers that look just like him with 150 health each. They guard the spot where he let them out for 20 seconds and shoot at every enemy they see. Their aim is decent, not perfect.',
+      d: 'Calls in 6 mouse soldiers that look just like him with 150 health each. For 20 seconds they charge at the closest enemies and shoot at everyone they see. Their aim is decent, not perfect.',
     },
   },
 };
@@ -2587,20 +2590,20 @@ const GUN_FEEL = {
     pose: [0, 0, -0.02, 0.02],
     spring: [150, 11],
   },
-  FlareGun: {
-    kick: 2,
-    rise: 3,
-    shake: 0.4,
-    punch: 1.8,
-    smoke: 1.6,
+  M1911: {
+    kick: 1.3,
+    rise: 2.1,
+    shake: 0.26,
+    punch: 1.2,
+    smoke: 0.4,
     weight: 0.6,
-    action: 'none',
-    load: 'break',
-    flash: 1.8,
-    flashColor: '#ff5a3a',
-    flashShape: 'round',
+    action: 'slide',
+    load: 'grip',
+    flash: 1,
+    flashColor: '#ffdc98',
+    flashShape: 'small',
     pose: [-0.02, 0.02, -0.1, 0.06],
-    spring: [240, 13],
+    spring: [380, 19],
   },
   Luger: {
     kick: 1.2,
@@ -6236,20 +6239,25 @@ const GUN_MODEL = {
     mag.cyl('#d9382c', 0, Y, Z + 0.66, 0.07, 0.12, 90);
     return { m: [0, Y + 0.13, Z - 1.66], s: Y + 0.27, r: Y + 0.24, f: -0.5, rear: Z + 0.3, pistol: 1, e: [-0.25, Y, Z + 0.3] };
   },
-  /* folds open like the other single shot guns */
-  FlareGun(g, c, act, mag) {
-    g.box(c, 0, 0.05, -0.06, 0.2, 0.28, 0.5);
-    g.box('#e86a1c', 0, -0.33, 0.14, 0.17, 0.52, 0.27, -14);
-    for (let i = 0; i < 4; i++) g.box('#b34c0e', 0, -0.22 - i * 0.09, 0.11 + i * 0.022, 0.18, 0.03, 0.22, -14);
-    g.box(STEEL, 0, 0.22, 0.13, 0.05, 0.13, 0.06, 24);
-    triggerGuard(g, -0.12, -0.12);
-    act.cyl('#e86a1c', 0, 0.09, -0.74, 0.14, 0.84, 90);
-    for (const z of [-0.36, -1.13]) act.cyl(DARK, 0, 0.09, z, 0.155, 0.08, 90);
-    act.cyl('#050506', 0, 0.09, -1.175, 0.11, 0.02, 90);
-    act.box('#b34c0e', 0, -0.06, -0.62, 0.08, 0.08, 0.5);
-    mag.cyl('#c8342a', 0, 0.09, -0.18, 0.09, 0.28, 90);
-    mag.cyl('#d8a24a', 0, 0.09, -0.05, 0.095, 0.04, 90);
-    return { m: [0, 0.09, -1.2], s: 0.3, r: 0.22, f: -0.5, rear: 0.08, pistol: 1, e: [0.05, 0.2, -0.2] };
+  M1911(g, c, act, mag) {
+    /* frame, with the dust cover under the slide */
+    g.box(STEEL, 0, -0.03, -0.26, 0.145, 0.1, 0.82);
+    g.box(STEEL, 0, -0.34, 0.08, 0.13, 0.58, 0.27, -12);
+    for (const s of [-1, 1]) g.box(WOOD, s * 0.068, -0.35, 0.08, 0.035, 0.46, 0.22, -12);
+    /* beavertail and hammer */
+    g.box(STEEL, 0, 0, 0.23, 0.09, 0.05, 0.16, 16);
+    g.box(DARK, 0, 0.13, 0.27, 0.05, 0.13, 0.05, 30);
+    g.sph(DARK, 0, 0.2, 0.31, 0.035);
+    triggerGuard(g, -0.2, -0.1);
+    g.cyl(STEEL, 0, 0.11, -0.62, 0.052, 0.52, 90);
+    /* the slide is rounded along the top */
+    act.box(c, 0, 0.08, -0.31, 0.155, 0.15, 1.08);
+    act.cyl(c, 0, 0.145, -0.31, 0.0775, 1.08, 90);
+    for (let i = 0; i < 6; i++) act.box('#14171a', 0, 0.1, 0.03 + i * 0.034, 0.16, 0.15, 0.011);
+    act.box(STEEL, 0.062, 0.15, -0.26, 0.04, 0.08, 0.24);
+    mag.box(DARK, 0, -0.64, 0.145, 0.14, 0.05, 0.29, -12);
+    mag.box(MET, 0, -0.4, 0.095, 0.09, 0.46, 0.2, -12);
+    return { m: [0, 0.11, -0.88], s: 0.26, r: 0.23, f: -0.42, pistol: 1, e: [0.1, 0.17, -0.25] };
   },
   /* An old army pistol: a thin bare barrel, a steep wooden grip, and a jointed arm on top (act) that snaps
      up like a knee with every shot. */
@@ -6878,9 +6886,17 @@ const GUN_EXTRA = {
     gripLines(g, 0.092, Y - 0.34, Z + 0.47, 5, 0.18);
     writing(g, 0.057, Y, Z - 1.3, 10);
   },
-  FlareGun(g) {
-    for (const s of [-1, 1]) screw(g, s * 0.103, -0.03, -0.24, 0.036);
-    writing(g, -0.103, 0.09, -0.05, 6);
+  M1911(g, c, act) {
+    act.cyl('#b9c0c7', 0, 0.11, -0.856, 0.06, 0.02, 90); /* barrel bushing */
+    act.cyl('#050506', 0, 0.11, -0.885, 0.04, 0.02, 90);
+    writing(act, -0.079, 0.09, -0.5, 8);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) g.box('#6f3d1b', s * 0.0865, -0.22 - i * 0.07, 0.052 + i * 0.015, 0.003, 0.014, 0.18, -12);
+      screw(g, s * 0.087, -0.17, 0.045, 0.018);
+      screw(g, s * 0.087, -0.54, 0.12, 0.018);
+    }
+    g.box(DARK, -0.078, 0.02, 0.14, 0.015, 0.04, 0.12, 12); /* safety */
+    g.box(DARK, -0.078, 0, -0.14, 0.015, 0.035, 0.18);
   },
   Luger(g, c, act) {
     /* checkered wood, a number stamped on the side, and worn edges where a hand has been for a hundred years */
@@ -10727,16 +10743,19 @@ const GUN_VOICE = {
     ],
   },
   /* pop, then a long fizz */
-  FlareGun: {
-    v: 0.75,
-    push: 1.4,
-    layers: [
-      { n: 1, hp: 1500, d: 0.02, g: 0.9, drive: 3 },
-      { w: 'sin', f: [300, 110], fc: 0.05, d: 0.2, g: 1.2, drive: 2 },
-      { n: 1, bp: [800, 340], q: 0.7, d: 0.14, g: 1.6, drive: 3 },
-      { n: 1, bp: [2600, 4600], q: 1.4, d: 0.8, a: 0.05, g: 0.5, at: 0.05 },
-    ],
-  },
+  M1911: shot(
+    0.82,
+    2.3,
+    [2, 1.5],
+    [84, 0.1, 1.2],
+    0.7,
+    [0.8, 1.3, 1.4, 1, 0.5],
+    0.09,
+    0.6,
+    [1.1, 0.28],
+    clank([1900, 3100], 0.06, 0.35, 0.04),
+    snick(2200, 0.05),
+  ),
 };
 
 /* Turns those numbers into a shot, left and right ear apart. far is what somebody hears from across the map:
@@ -14719,7 +14738,7 @@ function shotStats(u) {
   const g = u.gun,
     aimed = u.aimK > 0.6;
   if (g.trait.k === 'slug' && aimed)
-    return { ...g, pel: 1, dmg: (88 * g.dmg) / GUNS[g.id].dmg, hs: 1.4, ads: 0.35, fs: 60, fe: 130, slug: true };
+    return { ...g, pel: 1, dmg: (105 * g.dmg) / GUNS[g.id].dmg, hs: 1.4, ads: 0.35, fs: 60, fe: 130, slug: true };
   if (g.trait.k === 'last') return { ...g, dmg: g.dmg * (1 + 0.35 * (1 - u.ammo[u.slot] / g.mag)) };
   if (g.trait.k === 'finale' && u.ammo[u.slot] === 1) return { ...g, dmg: g.dmg * g.trait.power };
   if (g.trait.k === 'double' && aimed && u.ammo[u.slot] > 1) return { ...g, pel: g.pel * 2, shells: 2 };
@@ -14786,13 +14805,6 @@ function onGunHit(u, g, t, sum) {
     t.vx += sum.dir[0] * f;
     t.vz += sum.dir[2] * f;
     t.kb = Math.max(t.kb, G.t + 0.12);
-  }
-  if (g.burn) ignite(u, g, t, g.burn);
-  if (k === 'flare') {
-    t.mark = G.t + 5;
-    t.markBy = u;
-    t.markTeam = u.team;
-    if (u.me) ev('toast', 'Your team can see ' + t.h.short);
   }
   if (k === 'crisp' && u.streak && u.streak % g.trait.every === 0) {
     damage(t, g.trait.extra, u, { kind: 'bullet', gun: g.name, dir: sum.dir });
@@ -18931,7 +18943,7 @@ function hopOff(u) {
 }
 
 /* ---------- the mouse soldiers ----------
-   Copies of him with helmets. They stay around the place they came out of. */
+   Copies of him with helmets. They run at whoever is closest. */
 const soldierHat = once(() => {
   const g = new Geo();
   g.add('dome', '#5f7038', 0, 4.36, -0.18, 0.92, 0.86, 0.95);
@@ -19010,36 +19022,68 @@ function stepSoldier(c, dt) {
     c.seen = me && dist3(c, me) < 50 && (c.team === me.team || los(me.x, me.eyeY, me.z, c.x, c.y + 1.2, c.z));
   }
   const foe = c.foe?.dead ? (c.foe = null) : c.foe;
-  /* sidesteps around its own post, leaning toward whoever it is shooting at */
+  /* runs at the closest enemy, around corners if it has to, and circles them once it is there */
+  if (t > (c.plan || 0)) {
+    c.plan = t + rnd(0.2, 0.3);
+    const prey =
+      foe ||
+      enemies(c.u)
+        .filter((e) => !e.safe && !hidden(e, c) && dist3(c, e) < a.hunt)
+        .sort((p, q) => dist3(c, p) - dist3(c, q))[0];
+    c.prey = prey || null;
+    c.way = null;
+    if (prey && !foe) {
+      const n = nodeAt(c.x, c.y, c.z),
+        f = n && field(coarse(prey), 0, true),
+        next = f ? f.next[n.id] : -1;
+      c.way = next >= 0 ? NAV.nodes[f.next[next] >= 0 ? f.next[next] : next] : prey;
+    }
+  }
   let gx = c.home[0] + Math.cos(t * 0.6 + c.slot * 2) * 1.4,
     gz = c.home[1] + Math.sin(t * 0.7 + c.slot * 2) * 1.4;
-  if (foe) {
-    const dx = foe.x - c.home[0],
-      dz = foe.z - c.home[1],
-      l = Math.hypot(dx, dz) || 1,
-      side = Math.sin(t * 1.7 + c.slot * 1.9) * 3,
-      up = l > 14 ? 4 : 0;
-    gx = c.home[0] + (dx / l) * up - (dz / l) * side;
-    gz = c.home[1] + (dz / l) * up + (dx / l) * side;
+  const prey = c.prey?.dead ? null : c.prey;
+  if (prey && foe) {
+    /* everyone picks their own side, so they surround them instead of standing in a pile */
+    const at = Math.atan2(c.z - prey.z, c.x - prey.x),
+      turn = at + (c.slot % 2 ? 0.55 : -0.55) * (0.6 + 0.4 * Math.sin(t * 1.3 + c.slot)),
+      far = a.close + (c.slot % 3) * 1.8 + prey.r;
+    gx = prey.x + Math.cos(turn) * far;
+    gz = prey.z + Math.sin(turn) * far;
+  } else if (prey && c.way) {
+    gx = c.way.x;
+    gz = c.way.z;
   }
-  /* online, the host says where they really are */
-  if (c.sync) {
-    const k = 1 - Math.exp(-6 * dt);
-    c.x = lerp(c.x, c.sync[0], k);
-    c.z = lerp(c.z, c.sync[2], k);
+  if (prey) c.home = [c.x, c.z]; /* waits right here if there is nobody left to chase */
+  /* online, slide over to where the host says it is */
+  if (c.fix) {
+    const k = Math.min(1, dt * 5);
+    c.x += c.fix[0] * k;
+    c.z += c.fix[1] * k;
+    c.fix = c.fix.map((v) => v * (1 - k));
   }
   const mx = gx - c.x,
     mz = gz - c.z,
     l = Math.hypot(mx, mz);
   let going = 0;
   if (l > 0.35) {
-    const step = Math.min(l, 11 * dt),
+    const step = Math.min(l, a.speed * dt),
       x = c.x + (mx / l) * step,
       z = c.z + (mz / l) * step,
-      free = (px, pz) => !hitBox(px, c.y + 1.05, pz, 0.5, 1.2, c.team) && groundY(px, c.y + 1, pz) > c.y - 3;
+      free = (px, pz) => {
+        if (hitBox(px, c.y + 1.05, pz, 0.5, 1.2, c.team)) return false;
+        const f = groundY(px, c.y + 1, pz);
+        return f > -1 && f > c.y - 14;
+      },
+      was = [c.x, c.z];
     if (free(x, c.z)) c.x = x;
     if (free(c.x, z)) c.z = z;
     going = 1;
+    /* bumped into something, so hop over it */
+    c.stuck = Math.hypot(c.x - was[0], c.z - was[1]) < step * 0.3 ? (c.stuck || 0) + dt : 0;
+    if (c.stuck > 0.25 && c.vy === 0) {
+      c.stuck = 0;
+      c.vy = 30;
+    }
   }
   c.vy -= 60 * dt;
   c.y += c.vy * dt;
@@ -21551,7 +21595,10 @@ const FROM_HOST = {
       if (!c.soldier || c.u !== G.units[who] || c.gone) continue;
       const now = list.find((q) => q[0] === c.slot);
       c.hp = now ? now[1] : 0;
-      if (now) c.sync = Net.place(now.slice(2));
+      if (!now) continue;
+      const [x, y, z] = Net.place(now.slice(2));
+      c.fix = [x - c.x, z - c.z];
+      if (Math.abs(y - c.y) > 4) c.y = y;
     }
   },
   y(_, who, ax, ay, az, ...end) {
@@ -23101,6 +23148,11 @@ function mergeSave(o) {
     SV.guns.Luger = SV.guns.Luger || SV.guns.Taser;
     delete SV.guns.Taser;
   }
+  /* and the same for the Flare Gun */
+  if (SV.guns.FlareGun) {
+    SV.guns.M1911 = SV.guns.M1911 || SV.guns.FlareGun;
+    delete SV.guns.FlareGun;
+  }
   moveOldParts();
 }
 try {
@@ -23626,7 +23678,7 @@ function loadoutUI(hero, faces) {
       (slot) =>
         `<button data-slot="${slot}" class="${Bench.slot === slot ? 'on' : ''}"><b>${slot}</b><span>${PARTS[slot][fit[slot][0]].name}${fit[slot][1] > 1 ? ' ' + LEVEL_NAME[fit[slot][1]] : ''}</span></button>`,
     )
-    .join('')}</div>${statBars(id)}<details class="perks"><summary>Gun perks: ${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].map((p) => esc(p.name)).join(' and ')}</summary>${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].map((p) => `<p><b>${esc(p.name)}.</b> ${esc(p.d)}</p>`).join('')}</details></div>
+    .join('')}</div>${statBars(id)}<details class="perks"><summary>Gun perks: ${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].filter((p) => p.name).map((p) => esc(p.name)).join(' and ')}</summary>${[GUNS[id].trait, CLASS_PERKS[GUNS[id].cls]].filter((p) => p.name).map((p) => `<p><b>${esc(p.name)}.</b> ${esc(p.d)}</p>`).join('')}</details></div>
 <div class="parts" data-keep><h2>${Bench.slot}<span class="coins">${fmt(SV.coins)}</span></h2>${partsFor(id, Bench.slot)
     .map(([key, part]) => partRow(id, Bench.slot, key, part))
     .join('')}</div></div>`;
@@ -25991,9 +26043,9 @@ const GunFeel = {
           FX.tracer(
             a,
             z,
-            g.trait.k === 'flare' ? '#ff4b2b' : g.round || (friendly ? '#ffe9a8' : '#ff9d6e'),
+            g.round || (friendly ? '#ffe9a8' : '#ff9d6e'),
             g.scoped ? 1.9 : g.pel > 1 ? 0.8 : 1.15,
-            ['AWP', 'Barrett', 'FlareGun'].includes(g.id) ? 0.4 : 0,
+            ['AWP', 'Barrett'].includes(g.id) ? 0.4 : 0,
           );
       this.impact(u, g, b, i);
       if (!u.me) this.nearMiss(u, b);

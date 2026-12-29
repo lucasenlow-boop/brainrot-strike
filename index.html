@@ -30702,20 +30702,8 @@ const RedEyes = {
   },
   draw(me) {
     if (this.dark < 0.03) return;
-    this.blink();
     cam.getWorldDirection(_camWay);
     for (const u of hunters(me)) for (const eye of u.eyeAt || []) this.dotOn(eye, u, me, this.dark);
-  },
-  /* The first moment: everything goes black and he growls. If he is looking at you, his eyes are all that is left. */
-  blink() {
-    const age = performance.now() / 1000 - (this.scare || -9);
-    if (age > 1.25) return;
-    X.fillStyle = `rgba(0,0,0,${1 - part(age, 0.85, 1.25)})`;
-    X.fillRect(0, 0, W, H);
-    if (age > 0.4 && this.growled !== this.scare) {
-      this.growled = this.scare;
-      SND.play('growl', undefined, undefined, 1.8, { pitch: 0.4 });
-    }
   },
   /* who is eating you right now */
   holder: (me) => G.units.find((u) => u.cast?.drag === me && u.eater > G.t),
@@ -30742,7 +30730,7 @@ const RedEyes = {
   step(me, dt) {
     const on = blinded(me);
     if (on && !this.was && !Clip.on) {
-      this.scare = performance.now() / 1000;
+      SND.play('growl', undefined, undefined, 1.8, { pitch: 0.4 });
     }
     this.was = on;
     this.dark = clamp(this.dark + (on ? 5 : -1.8) * dt, 0, heatOf(me) ? 0.72 : 1);

@@ -2273,9 +2273,9 @@ const HEROES = {
       ring: 6,
       hunt: 110 /* how far they will go looking for a fight */,
       close: 9 /* and how close they get */,
-      speed: 18,
+      speed: 10.8,
       miss: 3.6,
-      d: 'Calls in 6 mouse soldiers that look just like him with 75 health each. For 20 seconds they charge at the closest enemies and shoot at everyone they see. Their aim is decent, not perfect.',
+      d: 'Calls in 6 mouse soldiers that look just like him with 75 health each. For 20 seconds they march to the capture point and hold it, shooting at everyone they see. Their aim is decent, not perfect.',
     },
   },
 };
@@ -20918,19 +20918,28 @@ function stepSoldier(c, dt) {
   /* runs at the closest enemy, around corners if it has to, and circles them once it is there */
   if (t > (c.plan || 0)) {
     c.plan = t + rnd(0.2, 0.3);
-    const prey =
-      foe ||
-      enemies(c.u)
-        .filter((e) => !e.safe && !hidden(e, c) && dist3(c, e) < a.hunt)
-        .sort((p, q) => dist3(c, p) - dist3(c, q))[0];
+    /* in a match with a capture point they never go past it: they only chase enemies standing on it */
+    const fair = (e) => !G.pt || Math.hypot(e.x, e.z) < CFG.point.r,
+      prey =
+        (foe && fair(foe) && foe) ||
+        enemies(c.u)
+          .filter((e) => !e.safe && !hidden(e, c) && fair(e) && dist3(c, e) < a.hunt)
+          .sort((p, q) => dist3(c, p) - dist3(c, q))[0];
     c.prey = prey || null;
     c.way = null;
-    if (prey && !foe) {
+    /* with nobody there, each one takes a place on the point and holds it */
+    let dest = prey && prey !== foe ? prey : null;
+    if (!prey && G.pt) {
+      const at = (c.slot / a.n) * 6.283;
+      c.home = [Math.cos(at) * a.ring, Math.sin(at) * a.ring];
+      if (Math.hypot(c.home[0] - c.x, c.home[1] - c.z) > 4) dest = { x: c.home[0], y: MAP.pointY, z: c.home[1] };
+    }
+    if (dest) {
       const n = nodeAt(c.x, c.y, c.z),
-        spot = coarse(prey) /* nothing, if they are far off the map */,
+        spot = coarse(dest) /* nothing, if they are far off the map */,
         f = n && spot && field(spot, 0, true),
         next = f ? f.next[n.id] : -1;
-      c.way = next >= 0 ? NAV.nodes[f.next[next] >= 0 ? f.next[next] : next] : prey;
+      c.way = next >= 0 ? NAV.nodes[f.next[next] >= 0 ? f.next[next] : next] : dest;
     }
   }
   let gx = c.home[0] + Math.cos(t * 0.6 + c.slot * 2) * 1.4,
@@ -20943,7 +20952,13 @@ function stepSoldier(c, dt) {
       far = a.close + (c.slot % 3) * 1.8 + prey.r;
     gx = prey.x + Math.cos(turn) * far;
     gz = prey.z + Math.sin(turn) * far;
-  } else if (prey && c.way) {
+    /* circle them without stepping off the point */
+    const out = G.pt ? Math.hypot(gx, gz) / (CFG.point.r - 2) : 0;
+    if (out > 1) {
+      gx /= out;
+      gz /= out;
+    }
+  } else if (c.way) {
     gx = c.way.x;
     gz = c.way.z;
   }
@@ -20980,10 +20995,12 @@ function stepSoldier(c, dt) {
     }
   }
   c.vy -= 60 * dt;
-  c.y += c.vy * dt;
-  const floor = groundY(c.x, c.y + 1, c.z);
-  if (c.y <= floor) {
-    c.y = floor;
+  /* lands and bumps his head the same way a player does, so he can walk out through his own spawn door */
+  const ny = c.y + c.vy * dt,
+    bump = hitBox(c.x, ny, c.z, 0.48, 1.8, c.team);
+  if (!bump) c.y = ny;
+  else {
+    if (c.vy <= 0 && bump.y1 - c.y < 1.6) c.y = bump.y1;
     c.vy = 0;
   }
   const from = [c.x, c.y + 1.6, c.z];
@@ -21004,7 +21021,7 @@ function stepSoldier(c, dt) {
   /* how it looks */
   const m = c.model,
     swing = going ? Math.sin(c.walk) * 0.8 : 0;
-  c.walk += dt * (going ? 17 : 0);
+  c.walk += dt * (going ? 10.2 : 0);
   c.kick *= Math.exp(-14 * dt);
   m.root.position.set(c.x, c.y, c.z);
   m.root.rotation.y = c.yaw;
@@ -36676,7 +36693,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 8,
+const PARTY_VERSION = 9,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

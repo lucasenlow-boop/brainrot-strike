@@ -22802,8 +22802,8 @@ const Tape = {
     G.units.forEach((u, i) => this.write(u, f.data, i * TAPE_WIDTH));
     f.things = [];
     for (const list of [G.projs, G.zones, G.walls, G.props, G.rollers])
-      for (const { m } of list)
-        if (m) f.things.push([m, ...m.position.toArray(), ...m.quaternion.toArray(), ...m.scale.toArray()]);
+      for (const { m, u } of list)
+        if (m) f.things.push([m, ...m.position.toArray(), ...m.quaternion.toArray(), ...m.scale.toArray(), list === G.zones || list === G.walls ? -1 : (u?.id ?? -1)]);
     if (this.events.length > 6000) {
       const old = G.t - 32;
       this.events = this.events.filter((e) => e.t > old);
@@ -22928,6 +22928,12 @@ const BestKill = {
       bullet: o.kind === 'bullet',
       at: o.at?.map((p) => [...p]) || [],
       far: dist3(src, t),
+      /* what kind of kill it was, so the camera knows where to stand */
+      how: o.kind,
+      arrow: o.kind === 'bullet' && !!src.gun?.arrow,
+      bat: !!o.flatten && src.bat > G.t && src.h.X.tool === 'bat',
+      moving: !!(src.dash || src.charge || src.dive || (o.kind !== 'bullet' && Math.hypot(src.vx, src.vy, src.vz) > 34)),
+      ...Object.fromEntries(['blast', 'half', 'neck', 'eaten', 'behead'].map((k) => [k, !!o[k]])),
     });
     /* each kill in a run is worth more than the one before it */
     run.score += (10 + (t.big ? 3 : 0) + cool.reduce((sum, c) => sum + c[1], 0)) * (1 + n * 0.5) + n * 14;
@@ -28825,7 +28831,7 @@ const Characters = {
     this.limbs(u, m);
     m.legL.rotation.x = 0.25 - fall * 0.5;
     m.legR.rotation.x = -0.15 + fall * 0.35;
-    m.tint(t < 0.07 && !a.headless ? '#ff5a40' : '#000000');
+    m.tint(t < 0.07 && !a.headless && !Clip.on ? '#ff5a40' : '#000000');
     if (a.headless) this.headless(u, m, a, age, fall);
     else if (a.neck) Throat.draw(u, m, age);
     else Necks.wear(m, u.hero, 'on');
@@ -29926,7 +29932,7 @@ const Halves = {
       shrink = 1 - part(t, last - 0.3, last);
     m.root.position.set(u.x, lerp(u.y, Math.min(u.y, floor), Math.min(1, fall * 1.4)), u.z);
     m.root.rotation.y = a.face;
-    m.tint(t < 0.05 ? '#ff5a40' : '#000000');
+    m.tint(t < 0.05 && !Clip.on ? '#ff5a40' : '#000000');
     for (const g of m.halves) {
       const s = g.side;
       g.rotation.z = -s * (apart * 0.3 + fall * 1.2 - bounce);
@@ -35977,7 +35983,8 @@ function drawScore() {
    Plays the best kill of the match like a scene from a movie. The tape puts everyone back where they were,
    and a list of shots decides where the camera is and how slowly time runs. */
 const _eye = new THREE.Vector3(),
-  _look = new THREE.Vector3();
+  _look = new THREE.Vector3(),
+  _turn = new THREE.Quaternion();
 /* Eases out, then crawls. The tape reaches the kill after "when" of the shot has passed. */
 const aroundHit = (from, hit, to, when) => (k) =>
   k < when ? lerp(from, hit, 1 - Math.pow(1 - k / when, 1.7)) : lerp(hit, to, Math.pow((k - when) / (1 - when), 1.9));
@@ -35989,7 +35996,7 @@ const Clip = {
     const r = BestKill.best;
     if (!r || this.on) return;
     clearField();
-    Object.assign(this, { on: true, after, r, now: r.frames[0].t, at: 0, next: 0, shotT: 0, age: 0, shake: 0, flash: 0, bed: 0 });
+    Object.assign(this, { on: true, after, r, now: r.frames[0].t, at: 0, next: 0, shot: null, shotT: 0, age: 0, shake: 0, flash: 0, bed: 0 });
     this.cast = r.cast.map((c) => this.actor(c));
     this.star = this.cast.find((a) => a.id === r.star);
     /* the camera is who the rest of the game thinks is watching */
@@ -36041,6 +36048,7 @@ const Clip = {
     this.on = false;
     for (const m of this.props) G.scene.remove(m);
     if (this.bullet) this.bullet.visible = false;
+    this.dimmed?.color.setScalar(1);
     for (const a of this.cast) {
       Wounds.clean(a);
       G.scene.remove(a.model.root);
@@ -36086,11 +36094,28 @@ const Clip = {
       if (c.slot !== c.holding) c.showGun((c.holding = c.slot));
     });
     for (const m of this.props) m.visible = false;
+    const later = new Map(b.things.map((q) => [q[0], q]));
     for (const [m, x, y, z, qx, qy, qz, qw, sx, sy, sz] of a.things) {
       m.visible = true;
       m.position.set(x, y, z);
       m.quaternion.set(qx, qy, qz, qw);
       m.scale.set(sx, sy, sz);
+      const q = later.get(m);
+      if (!q || Math.abs(q[1] - x) + Math.abs(q[2] - y) + Math.abs(q[3] - z) > 9) continue;
+      m.position.lerp(_eye.set(q[1], q[2], q[3]), k);
+      m.quaternion.slerp(_turn.set(q[4], q[5], q[6], q[7]), k);
+      m.scale.lerp(_eye.set(q[8], q[9], q[10]), k);
+    }
+    /* the kill counts the moment he starts to swing, so swing a little early and the bat lands right on it */
+    if (this.shot?.early) {
+      const row = this.cast.indexOf(this.star) * TAPE_WIDTH + SLIDES.indexOf('swing'),
+        to = this.now + this.shot.early,
+        n = F.findIndex((f) => f.t > to);
+      if (n > 0) {
+        const [p, q] = [F[n - 1], F[n]],
+          up = q.data[row] > p.data[row] + 0.02;
+        this.star.swing = up ? q.data[row] : lerp(p.data[row], q.data[row], clamp((to - p.t) / (q.t - p.t || 1), 0, 1));
+      }
     }
   },
   /* Moves time forward and lets everything on the way happen again. */
@@ -36105,7 +36130,11 @@ const Clip = {
       FX.step(step);
       Gore.step(step);
       for (const a of this.cast) {
+        animOf(a).flash = 0; /* in slow motion it would hide them for too long */
         Characters.draw(a, step);
+        /* whoever pulled someone apart walks away covered in it */
+        if (a === this.star && Gore.on() && this.beats.some((b) => b.seen && (b.half || b.neck || b.eaten || b.behead)))
+          a.model.bloody.value = Math.max(a.model.bloody.value, 0.62);
         if (a.model.out) a.model.out.opacity = 0; /* no team outlines in a movie */
       }
     } while (this.now < t - 1e-6);
@@ -36148,10 +36177,45 @@ const Clip = {
         busy = B.length > 2 && !last,
         till = Math.min(end, last ? b.t + 1.15 : Math.min(b.t + 0.9, B[i + 1].t - 0.15)),
         from = Math.max(done, b.t - (i ? 0.85 : 1.25)),
-        close = b.far < 13;
-      if (close) {
-        /* both of them in one long shot that slows down for the hit */
-        S.push({ secs: busy ? 1.9 : 3.4, time: aroundHit(from, b.t, till, 0.38), cam: this.duel(b), beat: b });
+        scene = this.sceneFor(b);
+      if (scene === 'bat') {
+        /* strapped to the bat for the whole swing. Every third one is from the front so you can see him do it */
+        const front = i % 3 === 2;
+        S.push({
+          secs: busy ? 2.2 : 3.4,
+          time: aroundHit(from, b.t, Math.min(till, b.t + 0.75), 0.62),
+          cam: front ? this.reveal(b) : this.strapped(b),
+          early: 0.08,
+          beat: b,
+        });
+        if (last) {
+          S.push({ secs: 2, time: (k) => lerp(Math.min(till, b.t + 0.75), end, k * 0.45), cam: this.portrait(0.6, 8.6, 42, -0.5) });
+          done = Math.max(till, lerp(Math.min(till, b.t + 0.75), end, 0.45));
+          return;
+        }
+      } else if (scene === 'grab') {
+        /* behind the victim. They fill the picture, and then they are gone and you see who did it */
+        S.push({ secs: busy ? 2.6 : 4.2, time: aroundHit(from, b.t, Math.min(end, b.t + 1), 0.4), cam: this.reveal(b), beat: b });
+      } else if (scene === 'trip') {
+        const go = Math.max(from - (i ? 0 : 1.2), done, b.trip.from, b.t - 2.4),
+          hit = b.t - 0.012;
+        if (go - from > 0.2) S.push({ secs: (go - from) * 1.2, time: (k) => lerp(from, go, k), cam: i % 2 ? this.portrait(0.5, 9, 48) : this.shoulder(b) });
+        if (hit - go > 0.08)
+          S.push({
+            secs: clamp((hit - go) * 2, 1.2, busy ? 1.9 : 3),
+            time: (k) => lerp(go, hit, k < 0.75 ? k * 1.12 : lerp(0.84, 1, (k - 0.75) * 4)),
+            cam: this.follow(b),
+            trip: 1,
+          });
+        S.push({ secs: busy ? 1.5 : last ? 2.8 : 2.1, time: aroundHit(hit, b.t, till, 0.05), cam: b.trip.mesh && i % 2 ? this.reveal(b) : this.victim(b), beat: b });
+      } else if (scene === 'close') {
+        /* one long shot that slows down for the hit. From behind the victim first, then from the side */
+        S.push({
+          secs: busy ? 1.9 : 3.4,
+          time: aroundHit(from, b.t, till, 0.38),
+          cam: b.how === 'melee' && !b.moving && i % 2 === 0 ? this.reveal(b) : this.duel(b),
+          beat: b,
+        });
       } else {
         if (b.t - from > 0.12)
           S.push({
@@ -36163,7 +36227,7 @@ const Clip = {
           b.flew = true;
           S.push({ secs: clamp(0.8 + b.far / 170, 0.9, 1.5), time: () => b.t - 0.001, cam: this.chase(b), chase: b });
         }
-        S.push({ secs: busy ? 1.4 : last ? 2.7 : 2, time: aroundHit(b.t, b.t, till, 0), cam: this.victim(b), beat: b });
+        S.push({ secs: busy ? 1.4 : last ? 2.7 : 2, time: aroundHit(b.t, b.t, till, 0), cam: i % 2 && b.far < 60 ? this.reveal(b) : this.victim(b), beat: b });
       }
       done = till;
     });
@@ -36183,8 +36247,9 @@ const Clip = {
     this.shotI = i;
     this.shotT = 0;
     this.runTo(Math.max(this.now, s.time(0)), true); /* skip ahead without a sound */
+    this.dimmed?.color.setScalar(1);
     this.cam = s.cam();
-    if (i) SND.play(s.chase ? 'cineDrop' : 'cineWhoosh', undefined, undefined, s.chase ? 1 : 0.6);
+    if (i) SND.play(s.chase || s.trip ? 'cineDrop' : 'cineWhoosh', undefined, undefined, s.chase || s.trip ? 1 : 0.6);
     if (s.chase) this.launch();
     if (this.bullet) this.bullet.visible = !!s.chase;
     this.lift = null;
@@ -36203,7 +36268,7 @@ const Clip = {
   /* Someone just died. */
   hit(b) {
     b.seen = true;
-    this.flash = 0.75;
+    this.flash = b.half || b.bat || b.neck || b.eaten ? 0.3 : 0.75; /* do not hide the good part */
     this.shake = 1;
     SND.play('cineHit', undefined, undefined, 1, { pitch: 1 + this.beats.indexOf(b) * 0.12 });
     SND.play('crunch', undefined, undefined, 1, { pitch: 0.7 });
@@ -36438,7 +36503,9 @@ const Clip = {
       this.bed = 3;
       SND.play('cineBed');
     }
-    this.aim(this.cam(k, dt), dt);
+    const view = this.cam(k, dt);
+    if (view.rigid) this.aimFixed(view, dt);
+    else this.aim(view, dt);
     this.flash = Math.max(0, this.flash - dt * 3.4);
     $('#clip>u').style.opacity = this.flash;
     World.step(dt);
@@ -36481,6 +36548,222 @@ const Clip = {
   },
 };
 $('#clip').addEventListener('mousedown', (e) => Clip.skip('Mouse' + e.button));
+</script>
+<script>
+/* ==================== MORE CAMERAS FOR THE BEST CLIP ====================
+   Riding along with whatever got thrown, strapped to the bat, and standing right behind whoever is about to get it. */
+const flat3 = (x, z) => {
+  const l = Math.hypot(x, z) || 1;
+  return [x / l, 0, z / l];
+};
+Object.assign(Clip, {
+  /* ---------- working out what happened ---------- */
+  /* Where somebody was in one frame of the tape. */
+  spotIn(f, who) {
+    const i = this.cast.indexOf(who) * TAPE_WIDTH;
+    return [f.data[i], f.data[i + 1], f.data[i + 2]];
+  },
+  /* The whole flight of whatever did it: a fish, an egg, a hay bale, a chick. Null when nothing flew. */
+  flight(b) {
+    if (b.how === 'melee' || (b.bullet && !b.arrow)) return null;
+    const F = this.r.frames,
+      v = b.dead[0],
+      last = F.findLastIndex((f) => f.t <= b.t + 1e-6);
+    let best = null,
+      near = b.blast ? 17 : 8,
+      end = 0;
+    for (let i = last; i > last - 16 && i >= 0; i--) {
+      const [x, y, z] = this.spotIn(F[i], v);
+      for (const q of F[i].things) {
+        if (q[11] !== this.star.id) continue;
+        const d = Math.hypot(q[1] - x, q[2] - y - 2, q[3] - z);
+        if (d < near) [near, best, end] = [d, q[0], i];
+      }
+      if (best) break;
+    }
+    if (!best) return null;
+    const path = [];
+    for (let i = end; i >= 0; i--) {
+      const q = F[i].things.find((g) => g[0] === best);
+      if (!q) break;
+      path.unshift([F[i].t, q[1], q[2], q[3]]);
+    }
+    return this.worthIt(path, b, best);
+  },
+  /* When the star threw himself at them, the camera rides along with him instead. */
+  leap(b) {
+    if (b.bullet || !b.moving) return null;
+    const F = this.r.frames,
+      row = this.cast.indexOf(this.star) * TAPE_WIDTH + SLIDES.length + FLIPS.length,
+      path = [];
+    let i = F.findLastIndex((f) => f.t <= b.t + 1e-6),
+      gap = 0;
+    for (; i >= 0 && gap < 6; i--) {
+      const d = F[i].data;
+      if (d[row] || d[row + 1] || d[row + 2]) gap = 0;
+      else gap++;
+      const [x, y, z] = this.spotIn(F[i], this.star);
+      path.unshift([F[i].t, x, y + this.star.tall * 0.55, z]);
+    }
+    return this.worthIt(path, b, null);
+  },
+  worthIt(path, b, mesh) {
+    if (path.length < 6) return null;
+    const a = path[0],
+      z = path[path.length - 1];
+    let long = 0;
+    for (let i = 1; i < path.length; i++) long += Math.hypot(path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2], path[i][3] - path[i - 1][3]);
+    return long < 7 || z[0] - a[0] < 0.1 ? null : { path, mesh, from: a[0], to: Math.min(z[0], b.t) };
+  },
+  along(path, t) {
+    let i = path.findIndex((p) => p[0] > t);
+    if (i < 0) i = path.length - 1;
+    const b = path[i],
+      a = path[Math.max(0, i - 1)],
+      k = b === a ? 0 : clamp((t - a[0]) / (b[0] - a[0] || 1), 0, 1);
+    return [1, 2, 3].map((n) => lerp(a[n], b[n], k));
+  },
+  /* Which kind of scene suits this kill. */
+  sceneFor(b) {
+    if (b.bat) return 'bat';
+    if (b.half || b.neck || b.eaten || b.behead) return 'grab';
+    b.trip = this.flight(b) || this.leap(b);
+    if (b.trip) return 'trip';
+    return b.far < 13 ? 'close' : 'far';
+  },
+
+  /* ---------- the cameras ---------- */
+  /* Rides with the thing itself. Starts beside it, falls in behind it, and looks at who it is about to hit. */
+  follow: (b) => () => {
+    const { path, mesh, to } = b.trip,
+      v = b.dead[0];
+    let size = 1;
+    if (mesh) {
+      const box = new THREE.Box3().setFromObject(mesh);
+      if (!box.isEmpty()) size = clamp(box.getSize(new THREE.Vector3()).length() * 0.5, 0.55, 3.4);
+    } else size = Clip.star.tall * 0.5;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    let dir = null;
+    return (k, dt) => {
+      const p = Clip.along(path, Clip.now),
+        a = Clip.along(path, Math.max(path[0][0], Clip.now - 0.05)),
+        q = Clip.along(path, Math.min(to, Clip.now + 0.05)),
+        l = Math.hypot(...q.map((n, i) => n - a[i])),
+        now = l > 0.05 ? q.map((n, i) => (n - a[i]) / l) : dir || [0, 0, -1];
+      dir = dir ? dir.map((n, i) => lerp(n, now[i], 1 - Math.exp(-9 * dt))) : now;
+      const [fx, , fz] = flat3(dir[0], dir[2]),
+        turn = side * lerp(1.25, 0.22, smooth(Math.min(1, k * 1.5))),
+        c = Math.cos(turn),
+        s = Math.sin(turn),
+        back = 1.5 + size * lerp(2.5, 1.9, k),
+        bx = fx * c - fz * s,
+        bz = fz * c + fx * s,
+        goal = Clip.middle(v),
+        see = smooth(clamp((k - 0.25) / 0.6, 0, 1)) * 0.75;
+      return {
+        from: p,
+        eye: [p[0] - bx * back, p[1] - dir[1] * back * 0.75 + 0.35 + size * 0.5, p[2] - bz * back],
+        at: p.map((n, i) => lerp(n + dir[i] * 3, goal[i], see)),
+        fov: 60 + k * 10,
+        focus: back,
+        roll: side * (0.16 - k * 0.24),
+        wobble: 0.45,
+      };
+    };
+  },
+  /* From right behind the victim, who is all you can see until they are out of the way. */
+  roomBehind(b, back) {
+    const s = this.star,
+      v = b.dead[0],
+      [dx, , dz] = flat3(v.x - s.x, v.z - s.z),
+      gap = Math.hypot(v.x - s.x, v.z - s.z);
+    return rayWorld(v.x, v.y + v.h1 * 0.7, v.z, dx, 0, dz, back + 1) > back && (gap < 5 || rayWorld(s.x, s.eyeY, s.z, dx, 0, dz, gap) >= gap - 1.5);
+  },
+  reveal: (b) => () => {
+    const s = Clip.star,
+      v = b.dead[0],
+      grab = b.half || b.neck || b.eaten || b.behead,
+      low = b.neck || b.eaten,
+      far = !grab && b.far > 13,
+      back = (low ? 5.2 : far ? 5 : 4.3) * (v.big ? 1.3 : Math.max(0.75, v.size || 1));
+    if (!Clip.roomBehind(b, back)) return Clip.duel(b)();
+    const side = (Math.random() < 0.5 ? 1 : -1) * (b.half ? 0.12 : low ? 0.55 : far ? 0.3 : 0.24),
+      tall = v.h1;
+    /* which way they were facing each other at the hit, so running past does not spin the camera around */
+    const F = Clip.r.frames,
+      f = F[Math.max(0, F.findLastIndex((q) => q.t <= b.t - 0.01))],
+      [ax, , az] = Clip.spotIn(f, s),
+      [bx, , bz] = Clip.spotIn(f, v),
+      line = flat3(bx - ax, bz - az);
+    let at = [v.x, v.y, v.z],
+      face = [s.x, s.eyeY, s.z];
+    return (k, dt) => {
+      if (!v.dead) {
+        at = [v.x, v.y, v.z].map((n, i) => lerp(at[i], n, 1 - Math.exp(-14 * dt)));
+      }
+      face = [s.x, s.eyeY, s.z].map((n, i) => lerp(face[i], n, 1 - Math.exp(-10 * dt)));
+      const after = clamp((Clip.now - b.t) / 0.5, 0, 1),
+        d = back - k * 0.5 - smooth(after) * back * (grab ? 0.3 : 0.15),
+        c = Math.cos(side),
+        n = Math.sin(side),
+        x = line[0] * c - line[2] * n,
+        z = line[2] * c + line[0] * n,
+        h = at[1] + tall * (low ? 0.4 : b.half ? 0.66 : 0.78);
+      return {
+        from: [at[0], Math.max(h, at[1] + 1.2), at[2]],
+        eye: [at[0] + x * d, h + (b.half ? -0.3 : 0.2), at[2] + z * d],
+        at: low ? face.map((q, i) => lerp(q, at[i] + (i === 1 ? 1 : 0), 0.35)) : [face[0], lerp(h, face[1], 0.55 + after * 0.45), face[2]],
+        fov: far ? 40 - k * 9 : 58 - after * 9,
+        focus: lerp(d, Math.hypot(at[0] + x * d - face[0], at[2] + z * d - face[2]), smooth(clamp(after * 2 + (far ? k : 0), 0, 1))),
+        roll: side * 0.25,
+      };
+    };
+  },
+  /* Bolted to the bat. The bat stays still in the picture and the whole world swings around it. */
+  strapped: (b) => () => {
+    const s = Clip.star,
+      v = b.dead[0],
+      m = s.model,
+      right = m.flip ? -1 : 1,
+      q = new THREE.Quaternion(),
+      p = new THREE.Vector3(),
+      big = new THREE.Vector3(),
+      put = (x, y, z) => p.set(x, y, z).applyQuaternion(q).add(m.gun.getWorldPosition(big)).toArray();
+    m.gunMat.color.setScalar(0.5); /* this close the bat is so bright it glows */
+    Clip.dimmed = m.gunMat;
+    let peek = 0.55; /* leans toward them a little, so you see them coming */
+    return (k, dt) => {
+      if (Clip.now > b.t) peek *= Math.exp(-5 * dt);
+      m.root.updateMatrixWorld(true);
+      m.gun.getWorldQuaternion(q);
+      const n = s.size || 1,
+        mid = [v.x, v.y + v.h1 * 0.7, v.z];
+      return {
+        rigid: true,
+        eye: put(right * 0.95 * n, 1.25 * n, -1.15 * n),
+        at: put(right * 0.1 * n, 0.7 * n, -5.2 * n).map((q, i) => lerp(q, mid[i], peek)),
+        up: p.set(0, 1, 0).applyQuaternion(q).toArray(),
+        fov: 74,
+        focus: 6.5,
+      };
+    };
+  },
+  aimFixed({ eye, at, up, fov, focus }, dt) {
+    this.shake = Math.max(0, this.shake - dt * 2.2);
+    const w = this.shake * this.shake * 0.22,
+      t = this.age * 60;
+    cam.position.set(eye[0] + Math.sin(t) * w, eye[1] + Math.sin(t * 1.3 + 2) * w, eye[2] + Math.cos(t * 1.1) * w);
+    cam.position.y = Math.max(cam.position.y, groundY(cam.position.x, cam.position.y + 1, cam.position.z) + 0.4);
+    cam.up.set(...up);
+    _look.set(...at);
+    cam.lookAt(_look);
+    cam.up.set(0, 1, 0);
+    cam.fov = fov / Math.max(1, 1.5 / cam.aspect);
+    cam.updateProjectionMatrix();
+    Picture.eyes.focus = focus;
+    Object.assign(this.eye, { x: cam.position.x, y: cam.position.y, z: cam.position.z, yaw: cam.rotation.y });
+  },
+});
 </script>
 <script>
 /* ==================== THE PARTY ====================

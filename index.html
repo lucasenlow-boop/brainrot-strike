@@ -1919,8 +1919,9 @@ const HEROES = {
       range: 14,
       now: 45,
       hps: 35,
+      self: 0.5 /* 75 in total on himself, 150 on a teammate */,
       dur: 3,
-      d: 'Tap a teammate to wrap them in bandages: heals 45 right away and 105 more over 3 seconds, and stops bleeding. With no hurt teammate in reach, he wraps himself. Holds 2 bandages.',
+      d: 'Tap a teammate to wrap them in bandages: heals 45 right away and 105 more over 3 seconds, and stops bleeding. With no hurt teammate in reach, he wraps himself for 75 in total. Holds 2 bandages.',
     },
     E: {
       k: 'sandbags',
@@ -1931,7 +1932,7 @@ const HEROES = {
       dur: 40,
       w: 9.5,
       h: 3.5,
-      d: 'Drops a wall of sandbags with 600 health that stops every bullet, from both teams. Enemies cannot walk through it, but your team can. Shoot over the top and crouch to hide. He carries 2, and both can be up at once.',
+      d: 'Drops a wall of sandbags with 600 health that stops every bullet, from both teams. Nobody can walk through it either, but you can jump on top or over it. Shoot over the top and crouch to hide. He carries 2, and both can be up at once.',
     },
     X: {
       k: 'oak',
@@ -18455,8 +18456,7 @@ const AB = {
     return true;
   },
   sandbags(u, a) {
-    Medic.sandbags(u, a);
-    return true;
+    return Medic.sandbags(u, a);
   },
   oak(u, a) {
     Medic.oak(u, a);
@@ -20905,6 +20905,7 @@ function stepSoldier(c, dt) {
       z = c.z + (mz / l) * step,
       free = (px, pz) => {
         if (hitBox(px, c.y + 1.05, pz, 0.5, 1.2, c.team)) return false;
+        if (Medic.inBags(px, c.y, pz) && !Medic.inBags(c.x, c.y, c.z)) return false; /* he hops over */
         const f = groundY(px, c.y + 1, pz);
         return f > -1 && f > c.y - 14;
       },
@@ -21442,6 +21443,7 @@ function moveUnit(u, dt) {
     }
   }
   if (ny !== null) u.y = ny;
+  if (!u.ground && u.vy <= 0) Medic.standOn(u, y0);
   if (was && !u.ground && u.vy <= 0 && !u.dash) {
     const f = floorAt(u.x, u.z, u.y);
     if (u.y - f < 1.35 && f > -5 && !hitBox(u.x, f + 0.02, u.z, u.r - 0.02, h - 0.04, team)) {
@@ -22642,6 +22644,7 @@ function endRound(team) {
 function stepWalls(dt) {
   for (const w of G.walls) {
     w.flash = Math.max(0, (w.flash || 0) - dt * 5);
+    if (w.bags) Medic.bagFall(w, dt);
     if (G.t > w.until || (w.u.dead && w.hp <= 0)) {
       IceWall.end(w);
       w.gone = 1;
@@ -29477,7 +29480,7 @@ const IceWall = {
   /* The other team cannot walk through it either. They have to go around or break it. */
   stop(u, x0, z0, dt) {
     for (const w of G.walls) {
-      if (w.team === u.team || w.gone || w.until <= G.t || u.y > w.y + w.h - 1 || u.y + u.h1 < w.y) continue;
+      if ((w.team === u.team && !w.bags) || w.gone || w.until <= G.t || u.y > w.y + w.h - (w.bags ? 0.3 : 1) || u.y + u.h1 < w.y) continue;
       const was = (x0 - w.x) * w.nx + (z0 - w.z) * w.nz,
         now = (u.x - w.x) * w.nx + (u.z - w.z) * w.nz,
         along = (u.x - w.x) * w.nz - (u.z - w.z) * w.nx,
@@ -31482,8 +31485,15 @@ const Medic = {
     FX.burst(e.x, e.cy, e.z, '#fbf7ec', 10, 7, 0.5, 12);
     if (e.me && e !== u) ev('toast', 'You are getting patched up');
     if (e.burn?.bleed) e.burn = null;
-    heal(e, a.now, u);
-    for (const z of G.zones) if (z.wraps === e) z.gone = 1; /* a fresh one replaces the old one */
+    const k = e === u ? a.self : 1;
+    let left = 0;
+    heal(e, a.now * k, u);
+    /* a fresh one goes over the old one, and what was left of that still counts */
+    for (const z of G.zones)
+      if (z.wraps === e && !z.gone) {
+        left = Math.max(0, z.until - G.t);
+        z.gone = 1;
+      }
     const m = new THREE.Group(),
       fat = (e.big ? 1.34 : 0.97) * e.size;
     for (const geo of bandageGeo()) m.add(new THREE.Mesh(geo, critterMat()));
@@ -31495,7 +31505,7 @@ const Medic = {
       y: e.y,
       z: e.z,
       r: 0,
-      dur: a.dur,
+      dur: a.dur + left,
       step(z, dt) {
         if (e.dead || !G.units.includes(e)) {
           z.gone = 1;
@@ -31512,21 +31522,91 @@ const Medic = {
           q.rotation.y = (1 - k) * 5;
           q.scale.set(1 + (1 - k) * 0.5, 1, 1 + (1 - k) * 0.5);
         });
-        heal(e, a.hps * dt, u);
+        heal(e, a.hps * k * dt, u);
         if (Math.random() < dt * 7) FX.burst(e.x + rnd(-1, 1), e.y + rnd(1, 4), e.z + rnd(-1, 1), '#7dff9a', 1, 2, 0.7, -5);
       },
       end: () => !e.dead && FX.burst(e.x, e.cy, e.z, '#fbf7ec', 8, 6, 0.5, 14),
     });
   },
   /* ---------- sandbags ---------- */
+  /* The lowest and highest ground under a wall of sandbags that would stand here. */
+  under(x, y, z, fx, fz, w) {
+    let lo = 1e9,
+      hi = -1e9;
+    for (const k of [-0.48, -0.24, 0, 0.24, 0.48])
+      for (const d of [-0.5, 0.5]) {
+        const f = groundY(x + fz * k * w + fx * d, y + 1, z - fx * k * w + fz * d);
+        lo = Math.min(lo, f);
+        hi = Math.max(hi, f);
+      }
+    return [lo, hi];
+  },
+  /* Flat ground in front of him. Next to a ledge or on stairs it slides over until the whole wall has something to stand on. */
+  spot(u, a, fx, fz, far) {
+    let best = null;
+    for (const out of [far, far - 1.2, far + 1.2, far - 2.4])
+      for (const side of [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 4.8, -4.8]) {
+        const x = u.x + fx * out + fz * side,
+          z = u.z + fz * out - fx * side;
+        if (out < 1 || (side && !los(u.x, u.y + 1.5, u.z, x, u.y + 1.5, z))) continue;
+        const [lo, hi] = this.under(x, u.y, z, fx, fz, a.w),
+          bad = hi - lo + Math.abs(side) * 0.12 + Math.abs(out - far) * 0.12;
+        if (lo > -1 && (!best || bad < best.bad)) best = { x, z, y: lo, gap: hi - lo, bad };
+      }
+    return best;
+  },
+  /* Whatever they stood on is gone, so they drop. */
+  bagFall(w, dt) {
+    if (!w.vy && G.t < (w.checkT || 0)) return;
+    w.checkT = G.t + 0.25;
+    const at = w.y + 0.3,
+      [lo] = this.under(w.x, at, w.z, w.nx, w.nz, w.w);
+    if (at - lo < 0.05) {
+      w.vy = 0;
+      return;
+    }
+    w.vy = (w.vy || 0) + 90 * dt;
+    const y = Math.max(lo, at - w.vy * dt);
+    if (y <= lo) {
+      w.vy = 0;
+      SND.play('slam', w.x, w.z, 0.4, { pitch: 1.3 });
+    }
+    w.y = y - 0.3;
+    w.m.position.y = y;
+    if (y < MAP.def.killY) w.until = 0;
+  },
+  inBags: (x, y, z, pad = 0.9) =>
+    G.walls.find((w) => {
+      if (!w.bags || w.gone || w.until <= G.t || y > w.y + w.h || y < w.y - 3) return false;
+      const dx = x - w.x,
+        dz = z - w.z;
+      return Math.abs(dx * w.nx + dz * w.nz) < pad && Math.abs(dx * w.nz - dz * w.nx) < w.w / 2;
+    }),
+  /* Coming down on top of them, you stand there. */
+  standOn(u, was) {
+    if (!G.walls.length) return;
+    const w = this.inBags(u.x, u.y, u.z, 0.8 + u.r * 0.6),
+      top = w && w.y + w.h + 0.1;
+    if (!w || was < top - 0.45) return;
+    u.y = top;
+    u.vy = 0;
+    u.ground = true;
+  },
   sandbags(u, a) {
     const fx = -Math.sin(u.yaw),
       fz = -Math.cos(u.yaw),
       far = clamp(rayWorld(u.x, u.y + 1.5, u.z, fx, 0, fz, 5) - 1, 1.2, 4),
-      x = u.x + fx * far,
-      z = u.z + fz * far,
-      floor = groundY(x, u.y + 1, z),
-      y = u.y - floor > 5 ? u.y : floor,
+      at = this.spot(u, a, fx, fz, far);
+    /* whoever placed them decides. Everyone else just puts them down */
+    if ((!at || at.gap > 1.6) && (u.me || (u.bot && !Net.guest))) {
+      if (u.me) {
+        ev('toast', 'Sandbags need flat ground');
+        SND.play('no');
+      }
+      return false;
+    }
+    if (!at) return false;
+    const { x, y, z } = at,
       m = new THREE.Group(),
       mat = oakMats().bags(),
       pile = new THREE.Mesh(sandbagGeo(a.w), mat);
@@ -31544,6 +31624,7 @@ const Medic = {
     G.walls.push({ u, bags: u.bagN, born: G.t, team: u.team, x, y: y - 0.3, z, nx: fx, nz: fz, w: a.w, h: a.h + 0.15, hp: a.hp, max: a.hp, until: G.t + a.dur, m });
     SND.play('slam', u.me ? undefined : x, z, 0.5, { pitch: 1.3 });
     for (let i = 0; i < 6; i++) FX.puff(x + fz * (i - 2.5) * 1.7, y + 0.5, z - fx * (i - 2.5) * 1.7, 3, 0.6, '#d8c08c', 0.5, 1);
+    return true;
   },
   bagLook(w) {
     const age = G.t - w.born,
@@ -37448,7 +37529,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 11,
+const PARTY_VERSION = 12,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

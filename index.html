@@ -1733,9 +1733,10 @@ const HEROES = {
       dmg: 70,
       both: 24,
       up: 42,
-      again: 'Dive away',
+      again: 'Dash away',
+      away: { v: 125, time: 1.7, rise: 60 } /* how fast, how long at most, and how far up it can take him */,
       window: 4 /* seconds he has to press it a second time */,
-      d: 'In the air, dives at the enemy he looks at and rips off an arm for 70 damage, then shoots 42 studs back up into the sky. Takes both arms if he dives from 24 studs up or they are below half health. Press again in the air to dive to wherever you look and land there.',
+      d: 'In the air, dives at the enemy he looks at and rips off an arm for 70 damage, then shoots 42 studs back up into the sky. Takes both arms if he dives from 24 studs up or they are below half health. Press again in the air to dash wherever you look, up, down or straight ahead.',
     },
     E: {
       k: 'sharpEye',
@@ -32234,10 +32235,12 @@ function poseGoggles(m, k) {
     z = Math.min(a.at[2], b.at[2]) - r * 0.95,
     /* wide enough that both eyes disappear behind them */
     wide = Math.max(Math.abs(a.at[0]) / 0.27, r / 0.23),
-    q = smooth(k);
-  g.position.set(0, lerp(5.05, y, q), lerp(-0.95, z, q) - Math.sin(q * Math.PI) * 0.35);
+    q = smooth(k),
+    /* his head is drawn bigger than the rest of him, so the resting spot on his forehead has to grow with it */
+    [big, from] = GROW.owl;
+  g.position.set(0, lerp(from + (5.12 - from) * big, y, q), lerp(-1.02 * big, z, q) - Math.sin(q * Math.PI) * 0.35);
   g.rotation.x = rad(lerp(-18, 0, q));
-  g.scale.set(lerp(1, wide, q), lerp(1, (r * 1.08) / 0.23, q), lerp(1, 1.35, q));
+  g.scale.set(lerp(big, wide, q), lerp(big, (r * 1.08) / 0.23, q), lerp(big, 1.35, q));
   /* the glass is dull while they are up, and bright when they are on */
   g.glass.color.setScalar(lerp(0.55, 1, q));
 }
@@ -32382,14 +32385,18 @@ function snatchArm(u, a, e, high) {
   feathers(u, u.x, u.y + 2, u.z, 6, { speed: 13, up: 14 });
   SND.play('updraft', u.x, u.z);
   if (u.me) ev('zoomOut', 30);
-  /* pressed again up there, he dives to wherever he looks and lands softly. It hurts nobody, it is only for getting away */
+  /* pressed again up there, he dashes wherever he looks: down to land softly, or further up to keep flying.
+     It hurts nobody, it is only for getting away */
   offer(
     u,
     a,
     a.window,
     () => {
-      const p = linePoint(u, { aim: 130 }),
-        to = [p.x - u.x, Math.min(p.y - u.y, -4), p.z - u.z],
+      const { v, time, rise } = a.away,
+        p = linePoint(u, { aim: v * time }),
+        up = u.dir()[1] > -0.03,
+        /* the floor under his feet when he looks down, and simply straight ahead when he does not */
+        to = up ? u.dir().map((q) => q * Math.max(1, Math.hypot(p.x - u.x, p.y - u.eyeY, p.z - u.z) - 3)) : [p.x - u.x, p.y - u.y, p.z - u.z],
         far = Math.hypot(...to) || 1;
       u.glideV = u.kb = 0;
       u.drop = false;
@@ -32400,9 +32407,18 @@ function snatchArm(u, a, e, high) {
       if (u.me) ev('zoomOut', 34);
       dive(
         u,
-        to.map((v) => v / far),
-        a.v,
+        to.map((q) => q / far),
+        v,
         () => {
+          if (!u.ground) {
+            /* still up there: he opens his wings and keeps some of the speed */
+            u.vx *= 0.35;
+            u.vz *= 0.35;
+            u.vy = clamp(u.vy, -20, 14);
+            SND.play('wingbeat', u.me ? undefined : u.x, u.z, 1.2, { pitch: 0.95 });
+            feathers(u, u.x, u.y + 1.5, u.z, 4, { speed: 8, up: 4 });
+            return;
+          }
           u.pitch = Math.max(u.pitch, -0.3);
           u.vx *= 0.2;
           u.vz *= 0.2;
@@ -32412,6 +32428,8 @@ function snatchArm(u, a, e, high) {
           feathers(u, u.x, u.y + 1.5, u.z, 6, { speed: 12, up: 8 });
         },
       );
+      const climb = to[1] / far;
+      u.dive.until = G.t + Math.min(time, up ? far / v : 9, climb > 0.01 ? rise / (climb * v) : 9);
     },
     {
       wait: 0.3,
@@ -37968,7 +37986,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 21,
+const PARTY_VERSION = 22,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

@@ -1673,6 +1673,15 @@ const HEROES = {
       d: 'He smells blood. Enemies below half health show up through walls within 60 studs, and he runs 15% faster toward them.',
     },
     Q: {
+      k: 'prowl',
+      name: 'All Fours',
+      cd: 9,
+      dur: 5,
+      fast: 1.75,
+      again: 'Stand up',
+      d: 'Drops his gun and runs on all fours for 5 seconds, 75% faster. He cannot shoot, but he can go straight into Drag. Press again to stand up.',
+    },
+    E: {
       k: 'drag',
       name: 'Drag',
       cd: 13,
@@ -1686,15 +1695,6 @@ const HEROES = {
       slow: 0.8,
       again: 'Let go',
       d: 'Lunges and bites someone by the neck, then drags them wherever he goes for 2 seconds while biting for 130 in total. He takes 25% less damage while he does it, but 120 damage makes him let go. If the bites kill them, he tears their throat out.',
-    },
-    E: {
-      k: 'prowl',
-      name: 'All Fours',
-      cd: 9,
-      dur: 5,
-      fast: 1.75,
-      again: 'Stand up',
-      d: 'Drops his gun and runs on all fours for 5 seconds, 75% faster. He cannot shoot, but he can go straight into Drag. Press again to stand up.',
     },
     X: {
       k: 'manEater',
@@ -15597,7 +15597,7 @@ function damage(t, amt, src, o = {}) {
   amt *= Passive.guard(t, src, amt, o);
   if (src && src !== t && dealsLimb(o, amt)) o.part = o.part || pick(LIMBS);
   if (t.frozen > now) amt *= 1.6;
-  if (t.cast?.drag && src !== t && t.eater <= now) amt *= 1 - t.h.Q.cut;
+  if (t.cast?.drag && src !== t && t.eater <= now) amt *= 1 - t.h.E.cut;
   if ((t.frenzy > now || t.eater > now) && src !== t) amt *= 1 - (t.h.X.tough || 0);
   /* big guns rip limbs off, but the rest of the body survives the first time */
   const tear = o.tear || 1,
@@ -18088,12 +18088,12 @@ function leapTo(u, e, time, land) {
 }
 
 function useAbility(u, k) {
-  if (u.off || (u.cast && !(u.cast.drag && k === 'Q')) || u.dance > G.t || !(live() || G.state === 'setup')) return false;
+  if (u.off || (u.cast && !(u.cast.drag && k === 'E')) || u.dance > G.t || !(live() || G.state === 'setup')) return false;
   if (repeat(u, k)) return true;
   if (u.cast) return false;
   if (k === 'X' && u.prowl > G.t) {
     u.prowl = G.t;
-    u.again.E = null;
+    u.again.Q = null;
   }
   const a = u.h[k];
   if (k === 'X' && u.frenzy > G.t) return false; /* already hunting */
@@ -21155,7 +21155,7 @@ function moveUnit(u, dt) {
   if (u.under > t) sp *= u.h.E.fast;
   if (u.hops) sp *= 1 + u.h.P.fast * u.hops;
   if (u.frenzy > t) sp *= u.h.X.fast || 1;
-  if (u.prowl > t) sp *= u.cast?.drag ? u.h.Q.slow * (u.cast.drag.big ? 0.8 : 1) : (u.eater > t ? u.h.X.fast : u.h.E.fast) || 1;
+  if (u.prowl > t) sp *= u.cast?.drag ? u.h.E.slow * (u.cast.drag.big ? 0.8 : 1) : (u.eater > t ? u.h.X.fast : u.h.Q.fast) || 1;
   if (u.banana > t) sp *= HEROES.monkey.Q.fast;
   if (u.copter > t) sp *= 1.25;
   if (u.bat > t) sp *= (u.h.X.k === 'slugger' && u.h.X.fast) || 1.25;
@@ -21559,7 +21559,7 @@ function stepUnit(u, dt) {
   if (u.draw && (u.gun.mode !== 'draw' || u.bat > t || !canFire(u))) u.draw = 0;
   if (u.zombie) i.fireP = false; /* claws only, see the zombies */
   else if (u.eater > t) {
-    if (i.fireP && !u.cast && (u.me || u.bot)) useAbility(u, 'Q');
+    if (i.fireP && !u.cast && (u.me || u.bot)) useAbility(u, 'E');
     i.fireP = i.aimP = false;
   } else if (u.frenzy > t) {
     if (i.fireP && (u.me || u.bot)) useAbility(u, 'X');
@@ -21872,7 +21872,7 @@ const BOT_RULES = {
   bomb: { want: (s) => (s.d > 9 && s.d < 95 ? 0.75 : 0), aim: (s) => lob(s, 88, 9, 55) },
   bombLine: { want: (s) => (s.d < 120 ? 0.6 : 0), aim: (s) => s.feet },
   drag: { leap: 15, close: 1, want: (s) => (s.d < 16 ? (s.u.eater > G.t || s.e.hp < s.e.max * 0.75 ? 0.95 : 0.5) : 0), aim: (s) => s.chest },
-  prowl: { want: (s) => (s.e ? (s.d > 16 && s.d < 50 && s.u.cds.Q.n && s.e.hp < s.e.max * 0.65 ? 0.7 : s.low && s.hurt ? 0.5 : 0) : s.left > 45 ? 0.4 : 0) },
+  prowl: { want: (s) => (s.e ? (s.d > 16 && s.d < 50 && s.u.cds.E.n && s.e.hp < s.e.max * 0.65 ? 0.7 : s.low && s.hurt ? 0.5 : 0) : s.left > 45 ? 0.4 : 0) },
   manEater: { close: 1, want: (s) => (s.d < 55 ? 0.8 : 0) },
   gasBoost: { leap: 26, want: (s) => (s.hurt && s.low ? 0.8 : s.d < 14 ? 0.3 : !s.e && s.left > 25 && s.left < 110 ? 0.2 : 0) },
   puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.4 : 0), aim: (s) => lob(s, 78, 8, 60) },
@@ -23420,7 +23420,7 @@ const FROM_HOST = {
     if (whom < 0) u.cast?.letGo?.();
     else if (e && !u.dead && !e.dead) {
       u.dash = null;
-      startDrag(u, u.h.Q, e);
+      startDrag(u, u.h.E, e);
     }
   },
   wh(_, who, hp) {
@@ -26264,6 +26264,7 @@ function warmUp() {
   for (let i = 0; i < ICE_PARTS; i++) show(iceWallGeo(i, HEROES.bear.Q.w, HEROES.bear.Q.h).ice, iceWallMat('#ffffff'));
   show(iceBitGeo(), iceBitMat());
   s.add(pawTrail());
+  for (const map of [...RedEyes.eyes(), RedEyes.art()]) s.add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
   s.add(snowLook(5, 5));
   for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo(), cheeseRocketGeo(), bazookaGeo(), cheeseBitGeo()]) show(g, critterMat());
   /* splats, so the first one of each does not have to be painted in the middle of a fight */
@@ -28173,12 +28174,18 @@ const Necks = {
         .map((k) => lerp(ay, DEAD_FACE[id][1], k))
         .reduce((a, b) => (Body.girth(body.near, b).r < Body.girth(body.near, a).r ? b : a)),
       { x, z, r } = Body.girth(body.near, y),
+      /* a jaw that hangs in front of the neck belongs to the head, not to the chest */
+      jaw = (a, b) => id === 'tiger' && b < z - r * 1.02 && a > y - r * 1.5,
       cut = (geo, above, extra = 0) => {
         const P = geo.attributes.position,
           I = geo.index.array,
           keep = [];
         for (let i = 0; i < I.length; i += 3)
-          if ((P.getY(I[i]) + P.getY(I[i + 1]) + P.getY(I[i + 2])) / 3 > y - (above ? extra : -extra) === above) keep.push(I[i], I[i + 1], I[i + 2]);
+          {
+            const h = (P.getY(I[i]) + P.getY(I[i + 1]) + P.getY(I[i + 2])) / 3,
+              front = jaw(h, (P.getZ(I[i]) + P.getZ(I[i + 1]) + P.getZ(I[i + 2])) / 3);
+            if (front ? above : h > y - (above ? extra : -extra) === above) keep.push(I[i], I[i + 1], I[i + 2]);
+          }
         const g = new THREE.BufferGeometry();
         for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
         g.setIndex(keep);
@@ -29974,7 +29981,7 @@ function startDrag(u, a, e) {
     if (u.cast?.drag !== e) return;
     u.cast = null;
     u.prowl = Math.max(u.eater, Math.min(u.prowl, G.t));
-    u.again.Q = null;
+    u.again.E = null;
     if (!e.dead && !Net.guest) e.down = Math.min(e.down, G.t + 0.35);
     if (Net.host) Net.tell('dg', Net.id(u), -1);
   };
@@ -30033,7 +30040,7 @@ function startDrag(u, a, e) {
         letGo();
         if (feast) {
           heal(u, x_.meal, u);
-          u.cds.Q.n = 1;
+          u.cds.E.n = 1;
           SND.play('munch', u.x, u.z, 1.6, { pitch: 0.7 });
         }
       }
@@ -30056,7 +30063,7 @@ Object.assign(AB, {
       l = Math.hypot(x, z) || 1,
       v = a.dist / a.time;
     u.prowl = Math.max(u.prowl, G.t + a.time + 0.15);
-    u.again.E = null;
+    u.again.Q = null;
     u.dash = {
       t: G.t + a.time,
       vx: (x / l) * v,
@@ -30079,9 +30086,9 @@ Object.assign(AB, {
   manEater(u, a) {
     growLimbs(u);
     Object.assign(u, { eater: G.t + a.dur, prowl: G.t + a.dur, reload: 0, aimK: 0 });
-    u.again.E = null;
-    u.cds.Q.n = 1;
-    u.cds.Q.t = 0;
+    u.again.Q = null;
+    u.cds.E.n = 1;
+    u.cds.E.t = 0;
     SND.play('cry_' + u.hero, u.x, u.z, 1.5, { pitch: 0.62 });
     SND.play('growl', undefined, undefined, u.me || (G.me && G.me.team !== u.team) ? 0.8 : 0, { pitch: 0.6 });
     FX.ring(u.x, u.y, u.z, 16, '#ff1c10', 0.6);
@@ -30101,7 +30108,7 @@ Object.assign(AB, {
     SND.play('growl', u.me ? undefined : u.x, u.z, 0.7, { pitch: 1.2 });
     dustRing(u.x, u.y, u.z, 2.4, '#e2d2b4', 8);
     if (u.me) ev('zoomOut', 16);
-    offer(u, a, a.dur, () => { u.prowl = G.t; }, { good: (e) => !!e && u.hp > u.max * 0.5 && (u.cds.Q.n < 1 || dist3(u, e) > 34) });
+    offer(u, a, a.dur, () => { u.prowl = G.t; }, { good: (e) => !!e && u.hp > u.max * 0.5 && (u.cds.E.n < 1 || dist3(u, e) > 34) });
     return true;
   },
 });
@@ -30279,19 +30286,101 @@ const Carcass = {
    The other team's world turns black and white, and their screen goes empty. */
 const hunters = (u) => (u ? G.units.filter((e) => e.eater > G.t && !e.dead && e.team !== u.team) : []);
 const blinded = (u) => !!u && G.units.some((e) => e.eater > G.t && !e.dead && e.team !== u.team);
+/* A predator's eye: slanted, blood red, with a black slit. way is 1 when the inner corner is on the right. */
+function paintRedEye(c, n, way) {
+  const S = n / 200;
+  c.translate(n / 2, n / 2);
+  c.scale(S * way, S);
+  const shape = (grow) => {
+    /* flat angry top lid, round lower lid, sharp corners */
+    c.beginPath();
+    c.moveTo(-82 - grow, -34 - grow);
+    c.bezierCurveTo(-40, -40 - grow, 24, -22 - grow * 1.3, 80 + grow, 34 + grow * 0.6);
+    c.bezierCurveTo(40, 50 + grow, -10, 46 + grow, -40, 26 + grow);
+    c.bezierCurveTo(-62, 10 + grow, -76, -12, -82 - grow, -34 - grow);
+    c.closePath();
+  };
+  /* light spilling out around the lids */
+  for (const [blur, a] of [
+    [46, 0.55],
+    [22, 0.8],
+    [8, 0.9],
+  ]) {
+    c.save();
+    c.shadowColor = `rgba(255,0,0,${a})`;
+    c.shadowBlur = blur * S;
+    c.fillStyle = '#8a0000';
+    shape(0);
+    c.fill();
+    c.restore();
+  }
+  c.save();
+  shape(0);
+  c.clip();
+  const g = c.createRadialGradient(-2, 4, 4, -2, 4, 84);
+  g.addColorStop(0, '#ffb46a');
+  g.addColorStop(0.16, '#ff4a1c');
+  g.addColorStop(0.42, '#f00a04');
+  g.addColorStop(0.74, '#a80000');
+  g.addColorStop(1, '#3a0000');
+  c.fillStyle = g;
+  c.fillRect(-100, -100, 200, 200);
+  /* fibers running out from the pupil */
+  for (let i = 0; i < 70; i++) {
+    const a = i * 2.4,
+      from = 12 + 8 * hash3(i, 1, 6),
+      to = 34 + 34 * hash3(i, 2, 6);
+    c.strokeStyle = i % 3 ? `rgba(90,0,0,${0.25 + 0.35 * hash3(i, 3, 6)})` : `rgba(255,170,90,${0.2 + 0.3 * hash3(i, 3, 6)})`;
+    c.lineWidth = 0.8 + 1.4 * hash3(i, 4, 6);
+    c.beginPath();
+    c.moveTo(-2 + Math.cos(a) * from, 4 + Math.sin(a) * from);
+    c.lineTo(-2 + Math.cos(a + 0.06) * to, 4 + Math.sin(a + 0.06) * to);
+    c.stroke();
+  }
+  /* the slit */
+  c.fillStyle = '#050000';
+  c.shadowColor = '#200000';
+  c.shadowBlur = 5 * S;
+  c.beginPath();
+  c.moveTo(0, -46);
+  c.quadraticCurveTo(11, 2, -3, 54);
+  c.quadraticCurveTo(-15, 4, 0, -46);
+  c.fill();
+  c.shadowBlur = 0;
+  /* the top lid throws a shadow over it */
+  const lid = c.createLinearGradient(0, -40, 14, 14);
+  lid.addColorStop(0, 'rgba(10,0,0,.95)');
+  lid.addColorStop(0.55, 'rgba(20,0,0,.35)');
+  lid.addColorStop(1, 'rgba(20,0,0,0)');
+  c.fillStyle = lid;
+  c.fillRect(-100, -100, 200, 200);
+  c.restore();
+  /* one small wet shine */
+  c.fillStyle = 'rgba(255,235,220,.9)';
+  c.beginPath();
+  c.ellipse(-17, -4, 4.5, 3, 0.4, 0, 7);
+  c.fill();
+}
 const RedEyes = {
   dark: 0,
   art: once(() =>
     paintTexture(64, (c, s) => {
       const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-      g.addColorStop(0, 'rgba(255,225,205,1)');
-      g.addColorStop(0.14, 'rgba(255,50,24,1)');
-      g.addColorStop(0.4, 'rgba(255,8,0,.5)');
+      g.addColorStop(0, 'rgba(255,40,16,.9)');
+      g.addColorStop(0.3, 'rgba(255,8,0,.4)');
       g.addColorStop(1, 'rgba(255,0,0,0)');
       c.fillStyle = g;
       c.fillRect(0, 0, s, s);
     }),
   ),
+  eyes: once(() => [1, -1].map((way) => paintTexture(384, (c, n) => paintRedEye(c, n, way)))),
+  /* How far open they are: they open slowly at first, blink now and then, and never at the same time for two tigers. */
+  open(u) {
+    const age = G.t - (u.eater - u.h.X.dur),
+      turn = (G.t + u.id * 1.7) % 3.7,
+      blink = turn < 0.17 ? Math.abs(turn / 0.085 - 1) : 1;
+    return clamp((age - 0.15) / 0.5, 0.03, 1) * Math.max(0.05, blink);
+  },
   /* on the animal itself, for everybody */
   wear(u, m) {
     const on = u.eater > G.t && !u.dead;
@@ -30301,10 +30390,12 @@ const RedEyes = {
     }
     if (!m.redEyes) {
       m.redEyes = new THREE.Group();
-      const ball = new THREE.MeshBasicMaterial({ color: '#ff1a0a', fog: false });
-      const P = animalGeo(u.hero).eyes.geo.attributes.position;
+      m.redEyes.looks = [];
+      m.redEyes.at = [];
+      /* the googly eyes sink into two black holes */
+      const hole = new THREE.MeshBasicMaterial({ color: '#080101', fog: false }),
+        P = animalGeo(u.hero).eyes.geo.attributes.position;
       for (const s of [1, -1]) {
-        /* sits right on the pupil, big enough to cover the white of the eye */
         const lo = [9, 9, 9],
           hi = [-9, -9, -9];
         for (let i = 0; i < P.count; i++) {
@@ -30312,69 +30403,152 @@ const RedEyes = {
           if (p[0] * s > 0) p.forEach((v, k) => ((lo[k] = Math.min(lo[k], v)), (hi[k] = Math.max(hi[k], v))));
         }
         const [x, y, z] = lo.map((v, k) => (v + hi[k]) / 2),
-          r = (hi[1] - lo[1]) / 2;
-        const e = new THREE.Mesh(prim('sph'), ball),
+          r = (hi[1] - lo[1]) / 2,
+          socket = new THREE.Mesh(prim('sph'), hole),
+          look = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.eyes()[s > 0 ? 0 : 1], transparent: true, depthWrite: false, fog: false })),
           glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.art(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-        e.position.set(x, y, z + r * 1.05);
-        e.scale.setScalar(r * 1.75);
-        glow.position.set(x * 1.06, y, z - r * 1.6);
-        glow.scale.setScalar(r * 11);
-        m.redEyes.add(e, glow);
+        socket.position.set(x, y, z + r * 1.05);
+        socket.scale.setScalar(r * 2.05);
+        look.position.set(x, y, z - r * 1.5);
+        look.size = r * 6.6;
+        glow.position.set(x, y, z - r * 1.9);
+        glow.scale.setScalar(r * 9);
+        m.redEyes.add(socket, look, glow);
+        m.redEyes.looks.push(look);
+        m.redEyes.at.push(look);
       }
       m.pupils.add(m.redEyes);
     }
     m.redEyes.visible = true;
-    for (let i = 1; i < m.redEyes.children.length; i += 2) m.redEyes.children[i].material.opacity = 0.75 + Math.sin(G.t * 11 + i) * 0.2;
+    const open = this.open(u);
+    for (const q of m.redEyes.looks) q.scale.set(q.size, q.size * Math.max(0.06, open), 1);
+    for (let i = 2; i < 6; i += 3) m.redEyes.children[i].material.opacity = (0.3 + Math.sin(G.t * 13 + i) * 0.08) * open;
     if (u.me || !m.root.visible) return;
     /* where they are now, and where they just were */
     m.root.updateMatrixWorld(true);
-    const at = [0, 2].map((i) => m.redEyes.children[i].getWorldPosition(new THREE.Vector3()));
-    u.eyeTrail = (u.eyeTrail || []).filter((q) => G.t - q.t < 0.35 && q.t <= G.t);
+    const at = m.redEyes.at.map((q) => q.getWorldPosition(new THREE.Vector3()));
+    u.eyeTrail = (u.eyeTrail || []).filter((q) => G.t - q.t < 0.45 && q.t <= G.t);
     u.eyeTrail.push({ t: G.t, at });
+  },
+  /* one pair on the flat screen. x, y is the middle between them */
+  pair(x, y, size, open, alpha, tilt = 0) {
+    if (alpha <= 0.01 || size < 1) return;
+    X.save();
+    X.translate(x, y);
+    X.rotate(tilt);
+    X.globalAlpha = alpha * 0.55 * open;
+    X.globalCompositeOperation = 'lighter';
+    X.drawImage(this.art().image, -size * 2.1, -size * 1.5, size * 4.2, size * 3);
+    X.globalCompositeOperation = 'source-over';
+    X.globalAlpha = alpha;
+    for (const s of [-1, 1]) {
+      const h = size * 2 * Math.max(0.05, open);
+      X.drawImage(this.eyes()[s < 0 ? 0 : 1].image, s * size * 0.86 - size, -h / 2, size * 2, h);
+    }
+    X.restore();
   },
   /* on top of the black and white picture, so they stay red */
   draw(me) {
     if (this.dark < 0.03) return;
-    X.save();
-    X.globalCompositeOperation = 'lighter';
-    X.lineCap = 'round';
+    const c = cam.position;
+    let near = 99;
     for (const u of hunters(me)) {
       const list = u.eyeTrail;
       if (!list?.length) continue;
-      const c = cam.position,
-        now = list[list.length - 1].at;
-      now.forEach((p, i) => {
-        const d = c.distanceTo(p);
-        if (rayWorld(c.x, c.y, c.z, (p.x - c.x) / d, (p.y - c.y) / d, (p.z - c.z) / d, d) < d - 0.4) return;
-        /* only from the front, like real eyes */
-        const front = -Math.sin(u.yaw) * (c.x - u.x) - Math.cos(u.yaw) * (c.z - u.z);
-        if (front < -d * 0.15) return;
+      const now = list[list.length - 1].at,
+        mid = now[0].clone().add(now[1]).multiplyScalar(0.5),
+        d = c.distanceTo(mid),
+        open = this.open(u);
+      near = Math.min(near, d);
+      if (rayWorld(c.x, c.y, c.z, (mid.x - c.x) / d, (mid.y - c.y) / d, (mid.z - c.z) / d, d) < d - 0.6) continue;
+      /* only from the front, like real eyes */
+      const front = (-Math.sin(u.yaw) * (c.x - u.x) - Math.cos(u.yaw) * (c.z - u.z)) / d;
+      if (front < -0.1) continue;
+      const spots = list.map((q) => [q.t, ...q.at.map((v) => proj(v.x, v.y, v.z))]),
+        [, a, b] = spots[spots.length - 1];
+      if (!a || !b) continue;
+      const wide = Math.hypot(a[0] - b[0], a[1] - b[1]),
+        /* far away they stay big enough to see, and always two of them */
+        size = Math.max(wide * 0.62, clamp((H * 0.62) / d, H * 0.019, H * 0.4)),
+        x = (a[0] + b[0]) / 2,
+        y = (a[1] + b[1]) / 2;
+      /* two streaks of light behind them */
+      X.save();
+      X.globalCompositeOperation = 'lighter';
+      X.lineCap = 'butt';
+      for (const s of [-1, 1]) {
         let last = null;
-        for (const q of list) {
-          const s = proj(q.at[i].x, q.at[i].y, q.at[i].z);
-          if (s && last) {
-            X.strokeStyle = `rgba(255,20,8,${0.55 * (1 - (G.t - q.t) / 0.35) * this.dark})`;
-            X.lineWidth = clamp((H * 0.22) / d, 1.5, 22);
-            X.beginPath();
-            X.moveTo(...last);
-            X.lineTo(...s);
-            X.stroke();
+        for (const [t, p, q] of spots) {
+          const at = p && q && [(p[0] + q[0]) / 2 + s * size * 0.86, (p[1] + q[1]) / 2];
+          if (at && last && Math.hypot(at[0] - last[0], at[1] - last[1]) > 0.7) {
+            const k = 1 - (G.t - t) / 0.45;
+            for (const [w, col] of [
+              [0.42, `rgba(150,0,0,${0.35 * k * this.dark})`],
+              [0.13, `rgba(255,40,12,${0.75 * k * this.dark})`],
+            ]) {
+              X.strokeStyle = col;
+              X.lineWidth = Math.max(1, size * w * k * k);
+              X.beginPath();
+              X.moveTo(...last);
+              X.lineTo(...at);
+              X.stroke();
+            }
           }
-          last = s;
+          last = at;
         }
-        if (!last) return;
-        const r = clamp((H * 1.15) / d, 11, H * 0.12) * (1 + Math.sin(G.t * 9 + i) * 0.06);
-        X.globalAlpha = this.dark;
-        X.drawImage(this.art().image, last[0] - r, last[1] - r, r * 2, r * 2);
+        /* red smoke curling up off each eye */
+        for (let i = 0; i < 5; i++) {
+          const k = (G.t * 0.9 + i / 5 + s * 0.13) % 1,
+            r = size * (0.3 + k * 0.75);
+          X.globalAlpha = 0.24 * (1 - k) * Math.min(1, k * 5) * this.dark;
+          X.drawImage(this.art().image, x + s * size * (1.15 + k * 0.7) + Math.sin(k * 7 + i * 2) * size * 0.25 - r, y - size * (0.2 + k * 2) - r, r * 2, r * 2);
+        }
         X.globalAlpha = 1;
-      });
+      }
+      X.restore();
+      const shake = clamp(9 / d, 0, 1) * size * 0.05;
+      this.pair(x + rnd(-shake, shake), y + rnd(-shake, shake), size * (1 + Math.sin(G.t * 5) * 0.02), open, this.dark, Math.atan2(a[1] - b[1], a[0] - b[0]) + (a[0] < b[0] ? Math.PI : 0) + Math.sin(G.t * 2.1) * 0.03);
     }
-    X.restore();
+    this.creep(me, near);
+  },
+  /* The first moment, when he has you, and things at the edge of your view that are not there. */
+  creep(me, near) {
+    const t = performance.now() / 1000;
+    if (this.scare && t - this.scare < 1.15) {
+      const q = (t - this.scare) / 1.15,
+        up = part(q, 0.08, 0.3) * (1 - part(q, 0.82, 0.93)),
+        size = H * (0.2 + q * 0.09);
+      X.fillStyle = `rgba(0,0,0,${0.93 * (1 - part(q, 0.75, 1))})`;
+      X.fillRect(0, 0, W, H);
+      const j = q > 0.3 ? size * 0.018 : 0;
+      this.pair(W / 2 + rnd(-j, j), H * 0.46 + rnd(-j, j), size, up, up > 0.01 ? 1 : 0);
+      return;
+    }
+    const holder = G.units.find((u) => u.cast?.drag === me && u.eater > G.t);
+    if (holder) {
+      /* right above you while he eats */
+      const j = H * 0.006;
+      this.pair(W / 2 + Math.sin(G.t * 3) * W * 0.03 + rnd(-j, j), H * 0.2 + rnd(-j, j), H * 0.17, this.open(holder), 0.92 * this.dark, Math.sin(G.t * 4) * 0.08);
+      return;
+    }
+    if (!(this.ghostT > t && this.ghostT < t + 6)) {
+      this.ghostT = t + rnd(1.8, 3.6);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this.ghost = { t: t + 0.05, x: W * (0.5 + side * rnd(0.3, 0.45)), y: H * rnd(0.3, 0.66), size: H * rnd(0.018, 0.035) };
+    }
+    const g = this.ghost,
+      age = (t - g.t) / 0.42;
+    if (near > 14 && age > 0 && age < 1) this.pair(g.x, g.y, g.size, Math.sin(age * Math.PI), 0.6 * this.dark * Math.sin(age * Math.PI));
   },
   /* fades the dark in and out, and hides everything on the screen */
   step(me, dt) {
     const on = blinded(me);
-    this.dark = clamp(this.dark + (on ? 2.6 : -1.8) * dt, 0, 1);
+    if (on && !this.was && !Clip.on) {
+      this.scare = performance.now() / 1000;
+      SND.play('growl', undefined, undefined, 1.6, { pitch: 0.5 });
+    }
+    this.was = on;
+    this.dark = clamp(this.dark + (on ? 5 : -1.8) * dt, 0, 1);
     const hide = this.dark > 0.35,
       k = hide ? (document.querySelector('.touch') ? '0.28' : '0') : '';
     if (this.k !== k) {
@@ -33636,7 +33810,7 @@ function drawAmmo(u, t) {
   if (img._s !== shape) img.src = img._s = shape;
   img.style.visibility = other > 0 ? 'hidden' : '';
   setText(big, other > 0 ? other.toFixed(1) : u.reload ? 'Reloading' : String(u.ammo[u.slot]));
-  setText(small, other > 0 ? (u.cast?.drag && !(u.eater > t) ? u.h.Q.name : u.eater > t ? u.h.X.name : u.prowl > t ? u.h.E.name : u.h.X.name) : u.reload ? '' : '/' + u.gun.mag);
+  setText(small, other > 0 ? (u.cast?.drag && !(u.eater > t) ? u.h.E.name : u.eater > t ? u.h.X.name : u.prowl > t ? u.h.Q.name : u.h.X.name) : u.reload ? '' : '/' + u.gun.mag);
 }
 function hud(dt) {
   const u = G.me,

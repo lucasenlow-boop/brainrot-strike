@@ -14467,6 +14467,16 @@ const SOUNDS = {
     ],
   },
   pack: { v: 0.42, vary: 0, layers: notes([587, 880, 1175], 0.24, 0.06, 'tri') },
+  /* a shell cracking between teeth, then a warm little run upward */
+  acorn: {
+    v: 0.75,
+    vary: 0.03,
+    layers: [
+      { n: 1, bp: [3200, 1500], q: 1.4, d: 0.05, g: 1.5, drive: 3 },
+      { n: 1, bp: [1700, 600], q: 1.8, d: 0.07, at: 0.07, g: 1.2, drive: 2 },
+      ...notes([523, 659, 784, 1047], 0.26, 0.07, 'tri'),
+    ],
+  },
 
   /* match and menu */
   ui: { v: 0.2, vary: 0.02, layers: [{ ring: [880, 1760], d: 0.06 }] },
@@ -32001,6 +32011,35 @@ const Medic = {
     nuts.push({ m, x, z, y: zone.y + top, vy: -10, floor, age: 0, spin: rnd(-9, 9) });
     if (Math.random() < 0.4) FX.burst(x, zone.y + top, z, pick(['#57a344', '#3f8a35', '#6db450']), 3, 4, 1.1, 9);
   },
+  /* Somebody ate one: a crack and a chime, green sparks winding up around them, and a green glow on your own screen. */
+  fed(u, e, got) {
+    SND.play('acorn', e.me ? undefined : e.x, e.z, e.me ? 1 : 0.8);
+    FX.ring(e.x, e.y + 0.2, e.z, 5, '#7dff9a', 0.45);
+    if (e.me) {
+      e.fedT = G.t;
+      ev('toast', '+' + got + ' health');
+    } else FX.num(e.x, e.y + e.tall + 0.8, e.z, '+' + got, '#7dff9a', true);
+    let next = 0;
+    addZone(u, {
+      shape: new THREE.Group(),
+      x: e.x,
+      y: e.y,
+      z: e.z,
+      dur: 0.7,
+      step(c) {
+        if (e.dead) return void (c.gone = 1);
+        const k = clamp((G.t - c.born) / 0.7, 0, 1);
+        if (k < next) return;
+        next = k + 0.055;
+        for (const side of [0, 3.1416]) {
+          const at = k * 11 + side,
+            far = e.r + 0.9;
+          FX.burst(e.x + Math.cos(at) * far, e.y + 0.3 + k * (e.tall + 0.5), e.z + Math.sin(at) * far, side ? '#7dff9a' : '#d8ffb0', 2, 1.6, 0.55, -5);
+        }
+        if (next > 1) FX.ring(e.x, e.y + e.tall * 0.7, e.z, 3.6, '#d8ffb0', 0.35);
+      },
+    });
+  },
   acorn(u, a, zone, q, dt) {
     q.age += dt;
     if (!q.down) {
@@ -32028,13 +32067,21 @@ const Medic = {
     /* lying there with a little bob, waiting for somebody hungry */
     q.m.position.y = q.y - zone.y + Math.abs(Math.sin(G.t * 3 + q.x)) * 0.16;
     q.m.rotation.y += dt * 1.4;
-    const e = allies(u).find((p) => p.max - p.hp > 1 && Math.hypot(p.x - q.x, p.z - q.z) < p.r + 1.6 && Math.abs(p.y - q.floor) < 4);
+    const on = allies(u).filter((p) => Math.hypot(p.x - q.x, p.z - q.z) < p.r + 1.6 && Math.abs(p.y - q.floor) < 4),
+      e = on.find((p) => p.max - p.hp > 1);
+    /* nobody eats one at full health, so say why nothing happened */
+    if (!e && G.me && on.includes(G.me) && !(this.fullT > G.t && this.fullT < G.t + 3)) {
+      this.fullT = G.t + 2.5;
+      SND.play('tick');
+      ev('toast', 'Full health, acorn saved');
+    }
     if (!e && q.age < a.stay) return;
     q.gone = 1;
     zone.m.remove(q.m);
     if (!e) return;
+    const got = Math.round(Math.min(a.heal, e.max - e.hp));
     heal(e, a.heal, u);
-    SND.play('munch', e.me ? undefined : e.x, e.z, 0.9, { pitch: 1.2 });
+    this.fed(u, e, got);
     FX.burst(q.x, q.y + 0.6, q.z, '#7dff9a', 9, 7, 0.6, -4);
     FX.burst(q.x, q.y + 0.4, q.z, '#c98a3c', 7, 7, 0.5, 30);
   },
@@ -36063,6 +36110,8 @@ const Smears = {
     this.hunt = lerp(this.hunt || 0, !u.dead && u.frenzy > t ? 1 : 0, ease);
     if (this.hunt > 0.01) this.tint('255,120,16', this.hunt * 0.05, this.hunt * 0.36);
     this.eat = lerp(this.eat || 0, !u.dead && u.eater > t ? 1 : 0, ease);
+    const fed = t >= (u.fedT ?? 1e9) ? clamp(1 - (t - u.fedT) / 0.8, 0, 1) : 0;
+    if (fed > 0.01 && !u.dead) this.tint('80,255,130', fed * 0.1, fed * 0.55);
     if (this.eat > 0.01) this.tint('190,0,0', this.eat * 0.07, this.eat * (0.42 + Math.sin(t * 8) * 0.08));
     if (!u.dead && (u.burn?.bleed || u.bleeding)) this.tint('150,0,0', 0, 0.3 + Math.sin(t * 9) * 0.1);
     if (!u.dead && ((u.dive && t >= u.dive.at) || u.dash?.cut || u.dash?.home || (u.prowl > t && Math.hypot(u.vx, u.vz) > 24) || u.glideV > 48)) this.speedLines();

@@ -1671,7 +1671,7 @@ const HEROES = {
       auto: 1 /* flaps by himself while jump is held */,
       heat: 110,
       quiet: 0.3,
-      fast: 0.2,
+      fast: 0.4,
       fall: 8,
       sink: 13 /* how fast he comes down with nothing pressed */,
       flap: 25,
@@ -1679,14 +1679,14 @@ const HEROES = {
       top: 52,
       flaps: 40,
       rest: 3,
-      airRest: 9,
+      airRest: Infinity /* he only gets it back on the ground */,
       bonus: 0,
-      d: 'Thermal vision: enemies within 110 studs glow hot, even through smoke, snow, and the dark. Hold jump to fly, his wings flap by themselves. Let go to soar 20% faster and slowly come down, or crouch to drop.',
+      d: 'Thermal vision: enemies within 110 studs glow hot, even through smoke, snow, and the dark. Hold jump to fly, his wings flap by themselves. Let go to soar and slowly come down, or crouch to drop. He moves 40% faster in the air, but his stamina only comes back on the ground.',
     },
     Q: {
       k: 'snatch',
       name: 'Snatch',
-      cd: 12,
+      cd: 10,
       range: 70,
       v: 95,
       dmg: 70,
@@ -1700,12 +1700,15 @@ const HEROES = {
       cd: 15,
       dur: 7,
       zoom: 1.5,
-      d: 'His eyes lock in for 7 seconds. No recoil at all, everything is zoomed in 1.5x, and every enemy he sees gets a box with how far away they are and how much health they have.',
+      wave: 80 /* how fast the scan travels */,
+      each: 1.7,
+      reach: 110,
+      d: 'Pulls down his night vision for 7 seconds: no recoil at all and 1.5x zoom. Every 1.7 seconds a scan sweeps out 110 studs and shows every enemy it passes, even behind walls. Your aim gets a light pull toward enemies near your crosshair.',
     },
     X: {
       k: 'owlnado',
       name: 'Owlnado',
-      cost: 2300,
+      cost: 1900,
       dur: 6,
       r: 8.5,
       tall: 15,
@@ -15499,6 +15502,7 @@ class Unit {
       swipeHit: 0,
       storm: 0,
       sharp: 0,
+      pingT: 0,
       nado: 0,
       nadoHit: 0,
       nadoGore: 0,
@@ -16949,7 +16953,7 @@ const wingGeo = once((tips) => {
 const wingMat = once(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
 const owlWingMat = once(() => {
   const m = wingMat().clone();
-  m.color.setRGB(1.85, 1.6, 1.32); /* the same feathers, a lot lighter */
+  m.color.setRGB(1.25, 1.12, 1);
   return m;
 });
 /* Two wings that can flap. pose(spread, lift, sweep): how open, how high, and how far back. */
@@ -19890,6 +19894,7 @@ const Passive = {
     return (
       (p.k === 'grudge' && me.grudge === e) ||
       (p.heat && dist3(me, e) < p.heat && canSee(me, e)) ||
+      (me.sharp > G.t && e.pingT > G.t) ||
       (p.k === 'freshMeat' && Passive.fresh(me, e)) ||
       (p.k === 'standHeal' && Math.hypot(me.vx, me.vz) < 1 && dist3(me, e) < p.see) ||
       (me.frenzy > G.t && dist3(me, e) < me.h.X.see) ||
@@ -21913,7 +21918,7 @@ function botThink(u) {
     ai.lowShot = Math.random() < 0.22;
   }
   ai.seen = !!best;
-  const off = D.err * aimTrouble(u, best);
+  const off = D.err * aimTrouble(u, best) * (u.sharp > t ? 0.42 : 1); /* the owl's goggles help bots too */
   ai.ex = lerp(ai.ex, rnd(-1, 1) * off, 0.45);
   ai.ey = lerp(ai.ey, rnd(-1, 1) * off * 0.7, 0.45);
   const last = remember(u, best);
@@ -21983,9 +21988,9 @@ const BOT_RULES = {
   bombLine: { want: (s) => (s.d < 120 ? 0.6 : 0), aim: (s) => s.feet },
   drag: { leap: 15, close: 1, want: (s) => (s.d < 16 ? (s.u.eater > G.t || s.e.hp < s.e.max * 0.75 ? 0.95 : 0.5) : 0), aim: (s) => s.chest },
   prowl: { want: (s) => (s.e ? (s.d > 16 && s.d < 50 && s.u.cds.E.n && s.e.hp < s.e.max * 0.65 ? 0.7 : s.low && s.hurt ? 0.5 : 0) : s.left > 45 ? 0.4 : 0) },
-  snatch: { want: (s) => (!s.u.ground && s.d < 62 && s.u.y > s.e?.y + 9 ? 0.95 : 0), aim: (s) => s.chest },
-  sharpEye: { want: (s) => (s.d > 22 && s.d < 150 ? 0.6 : 0) },
-  owlnado: { close: 1, want: (s) => (s.foes(22) >= 2 ? 0.9 : s.d < 14 ? 0.4 : 0) },
+  snatch: { want: (s) => (!s.u.ground && s.d < 66 && s.u.y > s.e?.y + (s.hurt ? 5 : 11) ? 1 : 0), aim: (s) => s.chest },
+  sharpEye: { want: (s) => (s.d > 14 && s.d < 150 ? 0.85 : 0) },
+  owlnado: { close: 1, want: (s) => (s.foes(26) >= 2 ? 1 : s.d < 24 ? 0.7 : 0) },
   manEater: { close: 1, want: (s) => (s.d < 55 ? 0.8 : 0) },
   gasBoost: { leap: 26, want: (s) => (s.hurt && s.low ? 0.8 : s.d < 14 ? 0.3 : !s.e && s.left > 25 && s.left < 110 ? 0.2 : 0) },
   puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.4 : 0), aim: (s) => lob(s, 78, 8, 60) },
@@ -22135,6 +22140,8 @@ function botAbilities(u, e) {
     return;
   }
 }
+/* Is there a ceiling right above? */
+const rayWorldUp = (u) => rayWorld(u.x, u.y + 4, u.z, 0, 1, 0, 14) < 13.5;
 function botStep(u, dt) {
   const ai = u.ai,
     i = u.input,
@@ -22295,10 +22302,19 @@ function botStep(u, dt) {
     }
   } else if (u.h.P.auto) {
     /* the owl climbs over his prey, then dives */
-    const above = e ? u.y - e.y : 0;
-    if (u.nado > t) i.jump = false;
-    else if (!u.ground) i.jump = !!e && above < 26 && u.stam > 0.25 && u.cds.Q.n > 0;
-    else if (e && u.cds.Q.n > 0 && u.stam > 0.8 && dist3(u, e) < 60 && Math.random() < dt * 0.9) i.jump = i.jumpP = true;
+    const above = e ? u.y - e.y : 0,
+      ready = u.cds.Q.n > 0;
+    if (u.nado > t || u.dash) i.jump = false;
+    else if (!u.ground) {
+      /* nothing in reach: keep a bit of height and come down on the point */
+      i.jump = e && ready ? above < 30 && u.stam > 0.04 : !!e && above < 9 && u.stam > 0.45;
+      if (ready && e && above > (u.lastHurt > t - 1.2 ? 5 : 11) && dist3(u, e) < 64 && t > (ai.swoopT || 0)) {
+        ai.swoopT = t + 0.25;
+        setAim(u, e.x, e.cy, e.z);
+        useAbility(u, 'Q');
+      }
+    } else if (e && ready && u.stam > 0.55 && dist3(u, e) < 72 && !rayWorldUp(u) && Math.random() < dt * 2.6) i.jump = i.jumpP = true;
+    if (u.ult >= u.h.X.cost && e && dist3(u, e) < 24 && !(u.nado > t) && Math.random() < dt * 2) useAbility(u, 'X');
   } else if (u.h.P.k === 'glide' && !u.ground) {
     i.jump = true;
     /* bots beat their wings a few times to shoot from above */
@@ -26155,7 +26171,7 @@ function readInput(dt) {
     if (me.dead || me.off || !me.h.E.hold || G.state === 'roundEnd') me.wind = 0;
     else if (!D('E')) letFly(me);
   }
-  const help = Thumbs.on ? Thumbs.read(i, me, dt) : 1;
+  const help = (Thumbs.on ? Thumbs.read(i, me, dt) : 1) * Owl.assist(me, dt);
   const z = lerp(1, 1 / me.gun.zoom, me.aimK) * (me.h.E.zoom ? lerp(1, 1 / me.h.E.zoom, Owl.zoom || 0) : 1),
     k =
       0.0023 *
@@ -26516,7 +26532,7 @@ const Picture = {
 float dist(vec2 u){float z=texture2D(depth,u).x*2.-1.;return 2.*near*far/(far+near-z*(far-near));}
 vec3 at(vec2 u){float d=dist(u);return vec3((u*2.-1.)*lens*d,-d);}
 void main(){
-  vec3 p=at(uv_);if(-p.z>80.){gl_FragColor=vec4(1.);return;}
+  vec3 p=at(uv_);float away=min(-p.z/160.,1.);if(-p.z>80.){gl_FragColor=vec4(1.,away,1.,1.);return;}
   vec3 r=at(uv_+vec2(px.x,0.))-p,l=p-at(uv_-vec2(px.x,0.)),t=at(uv_+vec2(0.,px.y))-p,b=p-at(uv_-vec2(0.,px.y));
   vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
   float spin=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))*6.283,sum=0.;
@@ -26527,7 +26543,7 @@ void main(){
     vec3 d=at(uv_+o)-p;float m=length(d);
     sum+=max(0.,dot(n,d/m)-.09)*smoothstep(2.6,.3,m);
   }
-  gl_FragColor=vec4(vec3(clamp(1.-sum/7.*2.1,0.,1.)),1.);
+  gl_FragColor=vec4(clamp(1.-sum/7.*2.1,0.,1.),away,0.,1.); /* the scan needs how far away it is */
 }`,
     );
     this.bright = pass(
@@ -26574,12 +26590,15 @@ void main(){
         dark: 0,
         heat: 0,
         sharp: 0,
+        flash: 0,
+        scan: -99,
+        ao: null,
         film: 0,
         focus: 10,
         depth: null,
         crisp: 0,
       },
-      `uniform sampler2D map,splat,depth;uniform vec2 px;uniform float time,hurt,low,dizzy,stink,wash,blood,film,focus,crisp,dark,heat,sharp;
+      `uniform sampler2D map,splat,depth,ao;uniform vec2 px;uniform float scan,flash,time,hurt,low,dizzy,stink,wash,blood,film,focus,crisp,dark,heat,sharp;
 /* how far out of focus this spot is, like a real lens. y is the distance */
 vec2 lens(vec2 u){float z=texture2D(depth,u).x*2.-1.,d=180./(900.1-z*899.9);return vec2(clamp(abs(d-focus)/max(d,.3)*1.15-.16,0.,1.),d);}
 /* Brings out fine detail, less where there already is a lot of contrast so edges never get a halo. */
@@ -26603,7 +26622,8 @@ vec3 smooth_(vec2 u){ /* smooths jagged edges, and sharpens everything else */
 void main(){
   vec2 u=uv_,m=u-.5;float edge=dot(m,m)*2.;
   u+=vec2(sin(u.y*9.+time*3.1),cos(u.x*8.+time*2.6))*(dizzy*.012+stink*.014);
-  float split=hurt*.011*edge*2.+dizzy*.004+low*.0022;
+  if(sharp>.001)u+=m*dot(m,m)*.2*sharp; /* the glass bends the picture */
+  float split=sharp*.0026*edge+hurt*.011*edge*2.+dizzy*.004+low*.0022;
   vec3 c=smooth_(u);
   if(split>.0004){c.r=texture2D(map,u+m*split*2.).r;c.b=texture2D(map,u-m*split*2.).b;}
   float blurry=dizzy*.9+hurt*edge*1.3+low*edge*.7;
@@ -26633,21 +26653,37 @@ void main(){
   c=mix(c,mix(vec3(.26,.0,.0),vec3(.55,.03,.02),sp.r)*(.55+l*.6),show*.9);
   c=mix(c,vec3(.40,.52,.10)*(.5+l),stink*(.34+edge*.5));
   float goo=smoothstep(1.45-wash*1.3,1.52-wash*1.3,sp.g*(.7+edge*.7));c=mix(c,vec3(.93,.92,.86)*(.82+sp.r*.2),goo*step(.01,wash)*.97);
-  /* the owl sees heat: a cold blue world, and everything warm glows */
+  /* the owl sees heat: a dark green world, and everything warm burns */
   if(heat>.001){
-    float q=dot(c,vec3(.299,.587,.114)),hot=smoothstep(.42,.7,c.r)*smoothstep(.2,.34,c.g/max(c.r,.01))*smoothstep(.5,.26,c.b/max(c.r,.01));
-    vec3 cold=mix(vec3(.015,.03,.1),vec3(.42,.62,.8),smoothstep(0.,.9,q)),warm=mix(vec3(1.,.3,.02),vec3(1.,.96,.62),smoothstep(.45,.95,q));
-    c=mix(c,mix(cold,warm,hot),heat*mix(1.,1.3,hot));
-  }
-  /* and when he really looks: hard bright edges, deep contrast, and a dark ring around it all */
-  if(sharp>.001){
-    vec2 w=px*1.4;
-    float gx=texture2D(map,u+vec2(w.x,0.)).a-texture2D(map,u-vec2(w.x,0.)).a,gy=texture2D(map,u+vec2(0.,w.y)).a-texture2D(map,u-vec2(0.,w.y)).a;
-    float line=smoothstep(.05,.34,length(vec2(gx,gy))),r2=length((uv_-.5)*vec2(px.y/px.x,1.));
-    c=mix(c,c*c*(3.-2.*c)*1.12,sharp*.75);
-    c+=vec3(.22,.75,.95)*line*sharp*.42*smoothstep(.5,.2,r2);
-    c+=vec3(.3,.85,1.)*sharp*.1*smoothstep(.02,0.,abs(fract(r2*3.-time*.35)-.5))*smoothstep(.45,.1,r2);
-    c*=1.-sharp*.82*smoothstep(.4,.6,r2);
+    float q=dot(c,vec3(.299,.587,.114)),hot=smoothstep(.45,.72,c.r)*smoothstep(.2,.34,c.g/max(c.r,.01))*smoothstep(.5,.24,c.b/max(c.r,.01));
+    vec3 cold=mix(vec3(.004,.03,.018),vec3(.4,.74,.47),smoothstep(0.,.95,q)*q*1.05);
+    vec3 warm=q<.55?mix(vec3(.85,.04,.0),vec3(1.,.42,.02),smoothstep(.2,.55,q)):mix(vec3(1.,.42,.02),vec3(1.,.97,.7),smoothstep(.55,.86,q));
+    c=mix(c,mix(cold,warm*1.08,hot),clamp(heat*mix(1.,1.6,hot),0.,1.));
+    /* night vision goggles on: bright green, hard edges, glass, and a scan that runs over the ground */
+    if(sharp>.001){
+      vec2 w=px*1.4;
+      float gx=texture2D(map,u+vec2(w.x,0.)).a-texture2D(map,u-vec2(w.x,0.)).a,gy=texture2D(map,u+vec2(0.,w.y)).a-texture2D(map,u-vec2(0.,w.y)).a;
+      float line=smoothstep(.04,.3,length(vec2(gx,gy))),n=fract(sin(dot(gl_FragCoord.xy+fract(time)*91.,vec2(12.9898,78.233)))*43758.5453);
+      vec3 nv=vec3(.07,.82,.27)*(pow(q,1.7)*1.45+.012)+vec3(.55,.85,.58)*smoothstep(.72,1.,q)*.4;
+      nv+=vec3(.25,1.,.45)*line*.42;
+      nv*=.93+.07*sin(gl_FragCoord.y*2.1);
+      nv+=vec3(.12,.7,.25)*.07*smoothstep(.06,0.,abs(fract(uv_.y+time*.16)-.5));
+      nv+=(n-.5)*vec3(.05,.13,.06);
+      vec3 lit=warm*1.12+vec3(1.,.8,.4)*line*.35;
+      c=mix(c,mix(nv,lit,hot),sharp);
+      float d=texture2D(ao,u).g*160.;
+      if(scan>0.&&texture2D(depth,u).x>.99999){
+        float front=smoothstep(2.6,0.,abs(d-scan)),wake=smoothstep(scan-22.,scan,d)*step(d,scan);
+        c+=vec3(.45,1.,.6)*(front*.8+wake*(.1+.32*line+.16*step(.86,fract(d*.42))))*sharp*(1.-smoothstep(80.,125.,scan));
+      }
+      /* two round lenses side by side */
+      vec2 e=(uv_-.5)*vec2(px.y/px.x,1.);
+      float open=sharp*(1.+.12*sin(sharp*3.1416)),r2=min(length(e-vec2(.27,0.)),length(e+vec2(.27,0.)))/max(open,.001);
+      c*=1.-.97*smoothstep(.47,.535,r2)*smoothstep(0.,.25,sharp);
+      c*=1.-.45*smoothstep(.28,.5,r2)*sharp;
+      c+=vec3(.3,1.,.5)*smoothstep(.012,0.,abs(r2-.522))*.5*sharp;
+    }
+    c+=vec3(.5,1.,.65)*flash*.8;
   }
   c*=1.-edge*.34;
   /* the tiger is out there: black and white, and barely any light */
@@ -26763,6 +26799,9 @@ void main(){
     this.pass(this.last, null, {
       map: t.done.texture,
       depth: t.world.depthTexture,
+      ao: t.ao.texture,
+      scan: high ? Owl.scan : -99,
+      flash: Owl.flash,
       px,
       time: (performance.now() / 1000) % 1000,
       crisp: this.eyes.film ? 0 : Speed.now.px > 1.3 ? 0.6 : Speed.now.px >= 1 ? 0.85 : 1,
@@ -29127,7 +29166,7 @@ const Characters = {
             ? u.h.c2
             : heat
               ? sense
-                ? pick(['#ff6212', '#ff6212', '#ff6a18'])
+                ? pick(['#ff7a1c', '#ff7a1c', '#ff8426'])
                 : '#ff5a14'
               : u.burn
                 ? u.burn.bleed
@@ -30987,8 +31026,9 @@ const PawSwipe = {
    Sees heat, climbs on silent wings, snatches arms out of the air, and turns into a tornado. */
 Object.assign(ANIMAL, {
   owl() {
-    const F = '#7f664f',
-      L = '#dcc49c',
+    const F = '#54402f' /* a dark body */,
+      T = '#cfb68e' /* and a light head */,
+      L = '#a88c66',
       K = '#3b2a1c',
       Y = '#c9a04a',
       c = new Clay(),
@@ -30997,23 +31037,23 @@ Object.assign(ANIMAL, {
     torso(c, { col: F, belly: L, hip: 1.85, top: 3.3, w: 1.14, deep: 1.04 });
     c.ball(L, 0, 2.5, -0.36, 0.86, 0.98, 0.8, { k: 0.1 });
     c.pair((s) => {
-      c.ball('#6b4e35', s * 0.86, 2.7, 0.42, 0.28, 1.2, 0.68, { turn: [12, s * 10, s * 5], k: 0.12 });
-      c.limb('#5a402b', [s * 0.74, 1.95, 0.85], 0.24, [s * 0.44, 1.0, 1.25], 0.1, 0.1);
+      c.ball('#443223', s * 0.86, 2.7, 0.42, 0.28, 1.2, 0.68, { turn: [12, s * 10, s * 5], k: 0.12 });
+      c.limb('#38291d', [s * 0.74, 1.95, 0.85], 0.24, [s * 0.44, 1.0, 1.25], 0.1, 0.1);
     });
-    for (let i = -1; i < 2; i++) c.limb('#74563a', [i * 0.18, 1.8, 0.8], 0.22, [i * 0.32, 0.98, 1.2], 0.14, 0.08);
+    for (let i = -1; i < 2; i++) c.limb('#4b3828', [i * 0.18, 1.8, 0.8], 0.22, [i * 0.32, 0.98, 1.2], 0.14, 0.08);
     /* a head as wide as the body, with no neck at all */
-    h.limb(F, [0, 3.35, 0], 0.82, [0, 4.1, -0.12], 0.84, 0.35);
-    h.ball(F, 0, 4.4, -0.2, 0.92, 0.7, 0.8);
+    h.limb(T, [0, 3.5, -0.05], 0.6, [0, 4.15, -0.14], 0.86, 0.2);
+    h.ball(T, 0, 4.42, -0.2, 0.98, 0.72, 0.82);
     h.ball('#f3ead6', 0, 3.7, -0.8, 0.46, 0.2, 0.24, { k: 0.1 });
     h.pair((s) => {
       /* two big round face plates with a dark rim */
-      h.ball(K, s * 0.4, 4.36, -0.84, 0.52, 0.6, 0.19, { turn: [0, s * -16, 0], k: 0.04 });
-      h.ball('#e6d2ae', s * 0.37, 4.36, -0.93, 0.44, 0.52, 0.17, { turn: [0, s * -16, 0], k: 0.03 });
+      h.ball(K, s * 0.45, 4.36, -0.88, 0.58, 0.68, 0.18, { turn: [0, s * -16, 0], k: 0.04 });
+      h.ball('#fbf2de', s * 0.42, 4.35, -0.96, 0.49, 0.58, 0.17, { turn: [0, s * -16, 0], k: 0.03 });
       h.limb('#f3ead6', [s * 0.07, 4.5, -1.08], 0.1, [s * 0.44, 4.98, -0.84], 0.09, 0.05);
       /* the feather horns */
-      h.limb(F, [s * 0.5, 4.86, -0.3], 0.23, [s * 0.86, 5.55, -0.16], 0.05, 0.14);
-      h.limb(K, [s * 0.52, 4.95, -0.44], 0.1, [s * 0.82, 5.42, -0.28], 0.04, 0.05);
-      d.eye('#ffae1a', s * 0.35, 4.42, -1.02, 0.13, s * 0.3, 0.02, -0.95);
+      h.limb(T, [s * 0.52, 4.86, -0.3], 0.25, [s * 0.92, 5.66, -0.16], 0.05, 0.14);
+      h.limb(K, [s * 0.55, 4.98, -0.46], 0.13, [s * 0.88, 5.52, -0.28], 0.05, 0.05);
+      d.eye('#ffae1a', s * 0.37, 4.42, -1.05, 0.13, s * 0.3, 0.02, -0.95);
     });
     h.limb('#2f2822', [0, 4.3, -1.08], 0.14, [0, 4.12, -1.3], 0.11, 0.05);
     h.limb('#2f2822', [0, 4.12, -1.3], 0.11, [0, 3.86, -1.24], 0.03, 0.03);
@@ -31034,8 +31074,9 @@ Object.assign(ANIMAL, {
           row = y * 4.2 + Math.abs(Math.sin(a * 8)) * 0.5,
           edge = row - Math.floor(row),
           spot = hash3(Math.floor(row), Math.floor(a * 5.1), 4);
-        if (col[0] > 0.5) mixTo(col, rgb('#6e4f34'), edge < 0.2 && spot > 0.25 ? 0.6 : 0.04);
-        else mixTo(col, rgb(edge < 0.2 ? '#c9a377' : spot > 0.72 ? '#d8bb92' : '#4b3423'), edge < 0.2 ? 0.42 : spot > 0.72 ? 0.35 : (1 - edge) * 0.42);
+        if (y > 3.5 && col[0] > 0.5) mixTo(col, rgb('#8b6b47'), edge < 0.2 && spot > 0.45 ? 0.5 : 0.03);
+        else if (col[0] > 0.45) mixTo(col, rgb('#4a3423'), edge < 0.24 ? 0.62 : 0.05);
+        else mixTo(col, rgb(edge < 0.2 ? '#8a6d4d' : spot > 0.72 ? '#a88a64' : '#2c2018'), edge < 0.2 ? 0.42 : spot > 0.72 ? 0.35 : (1 - edge) * 0.42);
         return 0.6;
       },
     };
@@ -31043,12 +31084,14 @@ Object.assign(ANIMAL, {
 });
 Object.assign(FINE, {
   owl(c, h, d) {
-    const F = '#7f664f',
+    const F = '#cfb68e',
       K = '#3b2a1c';
     /* loose feathers around the face, on the horns, and down the chest */
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * 6.283;
-      locks(h, i % 2 ? '#7a5a3e' : '#a07c56', 0.13, [[Math.sin(a) * 0.82, 3.6, Math.cos(a) * 0.72 - 0.08, Math.sin(a) * 0.2, -0.36 - (i % 3) * 0.07, Math.cos(a) * 0.18]]);
+      /* a thick white collar with a dark edge, right where the head ends and the body starts */
+      locks(h, '#fbf4e4', 0.2, [[Math.sin(a) * 0.66, 3.66, Math.cos(a) * 0.62 - 0.08, Math.sin(a) * 0.42, -0.24 - (i % 3) * 0.05, Math.cos(a) * 0.4]]);
+      locks(h, '#1f1610', 0.15, [[Math.sin(a + 0.17) * 0.72, 3.5, Math.cos(a + 0.17) * 0.68 - 0.06, Math.sin(a) * 0.38, -0.26, Math.cos(a) * 0.36]]);
     }
     h.pair((s) => {
       locks(h, F, 0.08, [
@@ -31065,10 +31108,10 @@ Object.assign(FINE, {
     });
     c.pair((s) => {
       for (let i = 0; i < 5; i++)
-        c.limb(i % 2 ? '#5a402b' : '#46301f', [s * (1.04 - i * 0.07), 2.4, 0.2 + i * 0.2], 0.14, [s * (0.98 - i * 0.1), 1.05 + i * 0.09, 0.42 + i * 0.22], 0.045, 0.04);
+        c.limb(i % 2 ? '#3b2a1d' : '#2b1e15', [s * (1.04 - i * 0.07), 2.4, 0.2 + i * 0.2], 0.14, [s * (0.98 - i * 0.1), 1.05 + i * 0.09, 0.42 + i * 0.22], 0.045, 0.04);
       for (let row = 0; row < 3; row++)
         for (let i = 0; i < 3; i++)
-          c.limb(row % 2 ? '#7a5a3e' : '#96734f', [s * (1.1 - i * 0.12), 3.2 - row * 0.34, 0.2 + i * 0.27], 0.12, [s * (1.16 - i * 0.12), 2.82 - row * 0.34, 0.32 + i * 0.29], 0.05, 0.04);
+          c.limb(row % 2 ? '#6b5138' : '#7d6146', [s * (1.1 - i * 0.12), 3.2 - row * 0.34, 0.2 + i * 0.27], 0.12, [s * (1.16 - i * 0.12), 2.82 - row * 0.34, 0.32 + i * 0.29], 0.05, 0.04);
     });
     for (let row = 0; row < 4; row++)
       for (let i = -2; i < 3; i++)
@@ -31085,14 +31128,14 @@ Object.assign(SILLY, {
       d.cyl('#22262a', s * 0.27, 5.09, -1.08, 0.235, 0.07, 72, s * 4);
       d.cyl('#59ff6a', s * 0.27, 5.1, -1.115, 0.17, 0.03, 72, s * 4);
       d.sph('#d8ffdc', s * 0.27 - 0.06, 5.16, -1.12, 0.035);
-      b.add('cyl:0.3', '#7a2036', s * 0.22, 3.34, -1.12, 0.17, 0.34, 0.09, 0, 0, s * 90);
+      b.add('cyl:0.3', '#7a2036', s * 0.22, 3.2, -1.16, 0.17, 0.34, 0.09, 0, 0, s * 90);
     }
-    b.box('#5d1426', 0, 3.34, -1.15, 0.13, 0.15, 0.12);
-    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.sph('#f3ead6', s * (0.2 + i * 0.12), 3.39 - i * 0.05, -1.22, 0.026, 0.026, 0.012);
+    b.box('#5d1426', 0, 3.2, -1.2, 0.13, 0.15, 0.12);
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.sph('#f3ead6', s * (0.2 + i * 0.12), 3.25 - i * 0.05, -1.26, 0.026, 0.026, 0.012);
   },
 });
-GROW.owl = [1.08, 3.45];
-GOOGLY.owl = { size: 2.35, cross: -0.12, lid: 0.18, tint: '#7f664f', brow: [22, '#33241a'] };
+GROW.owl = [1.17, 3.5];
+GOOGLY.owl = { size: 2.2, cross: -0.12, lid: 0.18, tint: '#cfb68e', brow: [22, '#2a1c12'] };
 DEAD_FACE.owl = [0.08, 4.04, 0.8];
 
 /* ---------- his powers ---------- */
@@ -31185,7 +31228,6 @@ function snatchArm(u, a, e, high) {
   u.kb = G.t + 0.5;
   u.ground = false;
   u.flapT = G.t;
-  u.stam = 1;
   FX.ring(u.x, u.y, u.z, 9, '#ffffff', 0.45);
   FX.burst(u.x, u.y + 0.5, u.z, '#fff3dc', 22, 17, 0.6);
   dustRing(u.x, u.y, u.z, 4, '#e8dcc4', 10);
@@ -31467,60 +31509,186 @@ const Owl = {
     root.rotation.set(0.15, lerp(-0.9, 0.9, q), 0.12);
     view.tips.pose(1, 0.12, 0);
   },
-  look: 0 /* how far the sharp vision has faded in */,
+  look: 0 /* how far the goggles are down */,
+  flash: 0,
+  scan: -99 /* how far the wave has gone */,
+  boxes: new Map(),
   watch(u, dt) {
     const on = u && !u.dead && u.sharp > G.t;
-    this.look = clamp(this.look + (on ? 5.5 : -4) * dt, 0, 1);
+    if (on && !this.was) {
+      this.flash = 1;
+      this.from = G.t;
+      this.boxes.clear();
+      SND.play('lampOn', undefined, undefined, 1.2, { pitch: 1.4 });
+    }
+    if (!on && this.was) SND.play('tick', undefined, undefined, 1, { pitch: 0.7 });
+    this.was = on;
+    this.flash = Math.max(0, this.flash - dt * 3.2);
+    this.look = clamp(this.look + (on ? 4.6 : -5) * dt, 0, 1);
     this.zoom = smooth(this.look);
-    this.heat = lerp(this.heat || 0, u && !u.dead && u.h.P.heat ? 0.42 + this.zoom * 0.2 : 0, 1 - Math.exp(-6 * dt));
+    this.heat = lerp(this.heat || 0, u && !u.dead && u.h.P.heat ? 0.72 : 0, 1 - Math.exp(-6 * dt));
+    this.scan = -99;
+    if (!on) return;
+    /* the wave starts at him, and whoever it washes over lights up */
+    const a = u.h.E,
+      age = G.t - this.from - 0.25,
+      turn = Math.floor(age / a.each),
+      far = (age - turn * a.each) * a.wave;
+    if (age < 0) return;
+    if (turn !== this.turn) {
+      this.turn = turn;
+      SND.play('pulse', undefined, undefined, 0.7, { pitch: 1.5 });
+    }
+    this.scan = far;
+    if (far > a.reach) return;
+    for (const e of enemies(u)) {
+      const d = dist3(u, e);
+      if (e.safe || hidden(e, u) || d > a.reach || Math.abs(d - far) > a.wave * 0.05 + 2) continue;
+      if (!(e.pingT > G.t)) SND.play('tick', undefined, undefined, 0.8, { pitch: 1.9 });
+      e.pingT = G.t + 1.15;
+    }
   },
-  /* rings around the middle, and a box around everybody he can see */
+  /* A light pull toward somebody who is already near the crosshair. It never turns you around and never locks on. */
+  assist(me, dt) {
+    if (!(me.sharp > G.t) || me.dead || me.off || me.nado > G.t) return 1;
+    let best = null,
+      least = 0.075;
+    for (const e of enemies(me)) {
+      if (e.safe || !Overlay.seen.get(e.id) || hidden(e, me)) continue;
+      const dx = e.x - me.x,
+        dz = e.z - me.z,
+        flat = Math.hypot(dx, dz) || 1,
+        yaw = angDiff(Math.atan2(-dx, -dz), me.yaw),
+        aim = (y) => Math.atan2(y - me.eyeY, flat) - me.pitch,
+        /* anywhere from the belly to the head is fine as it is */
+        lo = aim(e.y + e.h1 * 0.45),
+        hi = aim(e.y + e.h1 * 0.9),
+        pitch = lo > 0 ? lo : hi < 0 ? hi : 0,
+        off = Math.hypot(yaw, pitch),
+        wide = (e.r * 0.45) / flat;
+      if (off < least) {
+        least = off;
+        best = { yaw: Math.abs(yaw) < wide ? 0 : yaw - Math.sign(yaw) * wide, pitch, off };
+      }
+    }
+    if (!best) return 1;
+    const k = 1 - Math.exp(-2.6 * dt),
+      most = 0.16 * dt;
+    me.yaw += clamp(best.yaw * k, -most, most);
+    me.pitch = clamp(me.pitch + clamp(best.pitch * k, -most, most), -1.5, 1.5);
+    return lerp(0.72, 1, best.off / 0.075);
+  },
+  /* the numbers inside the glass, and a box around everybody he can see */
   overlay(u, px, cx, cy) {
     if (this.look < 0.02) return;
     const k = this.zoom,
-      R0 = H * lerp(0.62, 0.43, k),
       t = G.t,
-      C = '125,232,255';
+      C = '150,255,175',
+      R0 = H * lerp(0.42, 0.2, k),
+      left = Math.max(0, u.sharp - t);
+    /* the glass bends the picture, so everything drawn on it bends the same way */
+    const bend = (p) => {
+      if (!p || !Picture.on) return p;
+      const x = p[0] / W - 0.5,
+        y = p[1] / H - 0.5,
+        f = 1 - 0.2 * k * (x * x + y * y);
+      return [(x * f + 0.5) * W, (y * f + 0.5) * H];
+    };
     X.save();
+    X.shadowColor = 'rgba(0,14,6,.95)';
+    X.shadowBlur = 5 * px;
+    /* without the picture effects the wave is a ring on the glass */
+    if (this.scan > 0 && Speed.now.lite) {
+      const q = this.scan / u.h.E.reach;
+      if (q < 1) {
+        X.strokeStyle = `rgba(${C},${0.7 * k * (1 - q)})`;
+        X.lineWidth = (3 + q * 16) * px;
+        X.beginPath();
+        X.arc(cx, cy, q * H * 0.6, 0, 7);
+        X.stroke();
+      }
+    }
     X.lineCap = 'butt';
+    /* the reticle turns and closes in */
     for (const [r, w, turn, parts, gap, al] of [
-      [R0, 2.4, 0.35, 3, 0.35, 0.75],
-      [R0 * 0.955, 1, -0.8, 24, 0.55, 0.5],
-      [R0 * 1.05, 5, -0.22, 4, 0.72, 0.28],
+      [R0, 2, 0.5, 4, 0.62, 0.8],
+      [R0 * 1.13, 1, -0.7, 36, 0.6, 0.45],
+      [R0 * 0.86, 1, 0, 2, 0.55, 0.5],
     ])
       for (let i = 0; i < parts; i++) {
-        const a = t * turn + (i / parts) * 6.2832;
+        const a = t * turn + (i / parts) * 6.2832 + (turn ? 0 : -0.35);
         X.strokeStyle = `rgba(${C},${al * k})`;
         X.lineWidth = w * px;
         X.beginPath();
         X.arc(cx, cy, r, a, a + (6.2832 / parts) * (1 - gap));
         X.stroke();
       }
-    /* the time that is left */
-    X.strokeStyle = `rgba(255,255,255,${0.9 * k})`;
-    X.lineWidth = 3 * px;
+    X.strokeStyle = `rgba(235,255,240,${0.95 * k})`;
+    X.lineWidth = 2.6 * px;
     X.beginPath();
-    X.arc(cx, cy, R0 * 0.985, -1.5708, -1.5708 + 6.2832 * clamp((u.sharp - t) / u.h.E.dur, 0, 1));
+    X.arc(cx, cy, R0 * 1.07, -1.5708, -1.5708 + 6.2832 * clamp(left / u.h.E.dur, 0, 1));
     X.stroke();
-    for (const s of [-1, 1]) {
-      X.fillStyle = `rgba(${C},${0.6 * k})`;
-      X.fillRect(cx + s * R0 * 0.8 - (s > 0 ? 0 : 26 * px), cy - px, 26 * px, 2 * px);
+    /* a compass along the top and a height ladder on the left */
+    X.font = `800 ${19 * px}px "Sofia Sans Extra Condensed",sans-serif`;
+    X.textAlign = 'center';
+    const deg = (((-u.yaw * 180) / Math.PI) % 360 + 360) % 360,
+      top = cy - H * 0.31;
+    for (let i = -6; i <= 6; i++) {
+      const at = Math.round(deg / 10) * 10 + i * 10,
+        x = cx + (at - deg) * 5.2 * px,
+        fade = k * (1 - Math.abs(x - cx) / (68 * 5.2 * px)),
+        big = ((at % 90) + 90) % 90 === 0;
+      if (fade <= 0) continue;
+      X.fillStyle = `rgba(${C},${0.85 * fade})`;
+      X.fillRect(x - px * 0.6, top, 1.3 * px, (big ? 13 : 7) * px);
+      if (big) X.fillText('NESW'[(((at / 90) % 4) + 4) % 4], x, top - 5 * px);
+    }
+    const high = Math.max(0, u.y - groundY(u.x, u.y + 1, u.z)),
+      lx = cx - H * 0.46;
+    for (let i = -5; i <= 5; i++) {
+      const at = Math.round(high / 5) * 5 + i * 5,
+        y = cy - (at - high) * 5 * px;
+      if (at < 0) continue;
+      X.fillStyle = `rgba(${C},${0.7 * k * (1 - Math.abs(y - cy) / (150 * px))})`;
+      X.fillRect(lx, y, (at % 10 ? 8 : 15) * px, 1.2 * px);
     }
     X.textAlign = 'left';
-    X.font = `800 ${15 * px}px "Sofia Sans Extra Condensed",sans-serif`;
+    X.fillStyle = `rgba(${C},${0.95 * k})`;
+    X.fillText(`HEIGHT ${Math.round(high)}`, lx + 20 * px, cy + 4 * px);
+    X.textAlign = 'right';
+    X.fillText(`ZOOM ${u.h.E.zoom}x`, cx + H * 0.46, cy - 6 * px);
+    X.fillText(`${left.toFixed(1)}s`, cx + H * 0.46, cy + 15 * px);
+    if (Math.sin(t * 7) > 0) {
+      X.fillStyle = `rgba(255,70,50,${0.9 * k})`;
+      X.beginPath();
+      X.arc(cx + H * 0.46 - 88 * px, cy - 12 * px, 4 * px, 0, 7);
+      X.fill();
+    }
+    X.textAlign = 'left';
     for (const e of G.units) {
-      if (e.team === u.team || e.dead || !Overlay.seen.get(e.id) || hidden(e, u)) continue;
-      const a = proj(e.x, e.y + e.h1 + 0.5, e.z),
-        b = proj(e.x, e.y - 0.1, e.z);
+      if (e.team === u.team || e.dead || hidden(e, u)) continue;
+      const seen = Overlay.seen.get(e.id),
+        ping = e.pingT > t;
+      if (!seen && !ping) {
+        this.boxes.delete(e.id);
+        continue;
+      }
+      if (!this.boxes.has(e.id)) this.boxes.set(e.id, t);
+      const a = bend(proj(e.x, e.y + e.h1 + 0.5, e.z)),
+        b = bend(proj(e.x, e.y - 0.1, e.z));
       if (!a || !b) continue;
-      const h = Math.max(16 * px, b[1] - a[1]),
-        w = h * 0.52,
+      /* every box snaps shut around them */
+      const snap = 1 + 1.3 * Math.pow(1 - clamp((t - this.boxes.get(e.id)) / 0.22, 0, 1), 2),
+        h = Math.max(18 * px, b[1] - a[1]) * snap,
+        w = h * 0.5,
         x = (a[0] + b[0]) / 2,
-        y = a[1],
-        mid = Math.hypot(x - cx, y + h / 2 - cy) < h * 0.6 + 20 * px,
-        n = Math.min(h * 0.22, 16 * px);
-      X.strokeStyle = mid ? `rgba(255,210,120,${k})` : `rgba(${C},${0.85 * k})`;
-      X.lineWidth = (mid ? 2.6 : 1.7) * px;
+        y = (a[1] + b[1]) / 2 - h / 2,
+        mid = Math.hypot(x - cx, y + h / 2 - cy) < h * 0.55 + 18 * px,
+        n = Math.min(h * 0.24, 18 * px),
+        col = !seen ? '255,96,70' : mid ? '255,226,120' : C,
+        al = k * (seen ? 0.95 : clamp((e.pingT - t) / 0.4, 0, 1));
+      X.strokeStyle = `rgba(${col},${al})`;
+      X.lineWidth = (mid ? 2.8 : 1.9) * px;
       X.beginPath();
       for (const [sx, sy] of [
         [-1, 0],
@@ -31535,10 +31703,21 @@ const Owl = {
         X.lineTo(X0, Y0);
         X.lineTo(X0, Y0 + dy * n);
       }
+      if (mid) {
+        X.moveTo(x - w - 9 * px, y + h / 2);
+        X.lineTo(x - w - 2 * px, y + h / 2);
+        X.moveTo(x + w + 2 * px, y + h / 2);
+        X.lineTo(x + w + 9 * px, y + h / 2);
+      }
       X.stroke();
-      if (!mid && dist3(u, e) > 90) continue;
       X.fillStyle = X.strokeStyle;
-      X.fillText(`${Math.round(dist3(u, e))}m  ${Math.ceil(e.hp)}`, x + w + 6 * px, y + 12 * px);
+      X.fillText(`${Math.round(dist3(u, e))}  ${e.h.short}`, x + w + 7 * px, y + 11 * px);
+      /* health as a thin line down the side */
+      const full = clamp(e.hp / e.max, 0, 1);
+      X.fillStyle = `rgba(0,20,8,${0.55 * al})`;
+      X.fillRect(x - w - 7 * px, y, 3.5 * px, h);
+      X.fillStyle = `rgba(${full < 0.35 ? '255,96,70' : col},${al})`;
+      X.fillRect(x - w - 7 * px, y + h * (1 - full), 3.5 * px, h * full);
     }
     X.restore();
   },

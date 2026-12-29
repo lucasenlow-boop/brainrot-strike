@@ -1502,25 +1502,34 @@ const HEROES = {
       again: 'Shatter',
       shards: 95,
       reach: 34,
-      d: 'Puts up a 900 health wall of ice for 7 seconds. Your team shoots through it, enemies cannot. Press again to shatter it into shards that fly forward for 95 damage.',
+      d: 'Raises a 900 health wall of ice for 7 seconds. Your team can shoot and walk through it, enemies cannot. Press again to shatter it into shards that fly forward for 95 damage.',
     },
     E: {
-      k: 'snowball',
-      name: 'Snowball',
-      cd: 14,
-      dmg: 60,
-      grow: 100,
-      d: 'Rolls a snowball that grows as it goes. Anyone it rolls over gets stuck inside and carried along until it crashes for up to 160 damage.',
+      k: 'rake',
+      name: 'Claw Swipe',
+      cd: 9,
+      dmg: 40,
+      range: 8.5,
+      arc: 110,
+      tear: 3.4,
+      time: 0.36,
+      finish: 0.3,
+      grip: 0.42,
+      d: 'Swipes with his right paw and then his left, 40 damage each, and rips off arms and legs. Anyone below 30% health gets picked up and torn in half down the middle.',
     },
     X: {
-      k: 'freeze',
-      name: 'Deep Freeze',
+      k: 'whiteout',
+      name: 'Whiteout',
       cost: 2200,
-      wind: 0.75,
-      r: 25,
-      dur: 2,
-      storm: { r: 22, dur: 6, dps: 20, slow: 0.3 },
-      d: 'Roars and freezes every enemy nearby that he can see for 2 seconds. Frozen animals take 60% more damage and shatter when they die. Then a blizzard follows him for 6 seconds, doing 20 damage per second.',
+      dur: 8,
+      r: 34,
+      tall: 17,
+      fast: 1.35,
+      finish: 0.5,
+      quick: 2,
+      see: 50,
+      slow: 0.15,
+      d: 'A snowstorm follows him for 8 seconds. Enemies inside can barely see and are 15% slower. He smells them through the snow and walls, moves 35% faster, gets his claws back every 2 seconds, and tears people in half at 50% health.',
     },
   },
   cheetah: {
@@ -14024,6 +14033,15 @@ const SOUNDS = {
       { n: 1, bp: [800, 5200], q: 3, d: 0.8, hold: 1, a: 0.3, g: 0.6 },
     ],
   },
+  blizzard: {
+    v: 0.8,
+    vary: 0.05,
+    layers: [
+      { n: 1, bp: [420, 760], q: 1.6, d: 4.2, hold: 1, a: 0.5, g: 1 },
+      { n: 1, bp: [820, 480], q: 3.5, d: 4.6, hold: 1, a: 0.8, at: 3.3, g: 1 },
+      { n: 1, bp: [1500, 1100], q: 6, d: 7.6, hold: 1, a: 0.7, g: 0.45 },
+    ],
+  },
   freeze: {
     v: 0.9,
     layers: [
@@ -15387,6 +15405,10 @@ class Unit {
       jaws: null /* whose head is in her mouth */,
       bleeding: false,
       dashAt: -9,
+      storm: 0,
+      rakeAt: -9,
+      holdAt: -9,
+      ripAt: -9,
       chompT: -9,
       dance: 0,
       bat: 0,
@@ -15553,7 +15575,7 @@ function addUlt(u, n) {
   }
 }
 /* Claws and blasts tear at a random limb. Bullets say which one they hit. */
-const dealsLimb = (o, amt) => !o.flatten && !o.behead && (o.kind === 'melee' || (o.blast && amt > 25));
+const dealsLimb = (o, amt) => !o.flatten && !o.behead && !o.half && (o.kind === 'melee' || (o.blast && amt > 25));
 function damage(t, amt, src, o = {}) {
   if (Net.guest) return 0; /* only the host hurts anyone */
   if (t.dead || !live() || (src && src !== t && src.team === t.team) || t.safe || amt <= 0) return 0;
@@ -15641,7 +15663,7 @@ function kill(t, src, o) {
   t.hp = 0;
   t.respawn = G.t + (Mode.now?.wait?.(t) ?? (G.mode === 'practice' ? (t.dummy ? 2.5 : 6) : CFG.respawn));
   t.st.d++;
-  t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = t.banana = t.splat = t.wind = 0;
+  t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = t.banana = t.splat = t.wind = t.storm = 0;
   t.wasFrozen = t.frozen > G.t;
   t.dash = t.charge = t.cast = t.dive = t.flung = t.riding = null;
   t.again = {};
@@ -15662,7 +15684,7 @@ function kill(t, src, o) {
       'k',
       Net.id(t),
       src ? Net.id(src) : -1,
-      (o.head ? 1 : 0) + (o.blast ? 4 : 0) + (o.flatten ? 8 : 0) + (o.trap ? 16 : 0) + (o.behead ? 32 : 0),
+      (o.head ? 1 : 0) + (o.blast ? 4 : 0) + (o.flatten ? 8 : 0) + (o.trap ? 16 : 0) + (o.behead ? 32 : 0) + (o.half ? 64 : 0),
       KINDS.indexOf(o.kind),
       GUN_NAMES().indexOf(o.gun) < 0 ? o.gun || 0 : GUN_NAMES().indexOf(o.gun),
       LIMBS.indexOf(o.part),
@@ -15801,9 +15823,13 @@ function hurtWall(w, n) {
     hurtIce(w, n);
     return;
   }
+  if (Net.guest) return;
+  const was = w.hp;
   w.hp -= n;
   w.flash = 1;
   if (w.hp <= 0) w.until = 0;
+  /* friends see the same cracks */
+  if (Net.host && Math.ceil((was / w.max) * 12) !== Math.ceil((w.hp / w.max) * 12)) Net.tell('wh', Net.id(w.u), Math.max(0, Math.round(w.hp)));
 }
 </script>
 <script>
@@ -17599,6 +17625,7 @@ function gasLook(r, tall, big) {
 /* What the skunk's ultimate does to your eyes. Inside it, the world's fog closes in and turns green. */
 const SMOG = {
   color: '#86ab2f',
+  snow: '#e9f3f9',
   k: 0,
   mine: 0,
   look(dt, on) {
@@ -17615,7 +17642,11 @@ const SMOG = {
         G.zones.find((q) => q.smog && !q.gone && Math.hypot(p.x - q.x, p.z - q.z) < q.r * 0.96 && p.y > q.y - 3 && p.y < q.y + q.tall * 1.3),
       full = z ? clamp((z.until - G.t) / 0.8, 0, 1) * clamp((G.t - z.born) * 2.5, 0, 1) : 0;
     this.k = on ? lerp(this.k, full, 1 - Math.exp(-9 * dt)) : 0;
-    if (z) this.mine = z.u === G.me ? 1 : 0;
+    if (z) {
+      this.mine = z.u === G.me ? 1 : 0;
+      this.green.set(z.snow ? this.snow : this.color);
+      this.sight = z.snow ? (this.mine ? 62 : z.team === G.me?.team ? 36 : 14) : this.mine ? 40 : 17;
+    }
     if (this.k < 0.004) {
       this.k = 0;
       if (this.set) {
@@ -17631,7 +17662,7 @@ const SMOG = {
       close = Math.pow(1 - k, 3); /* drops fast at first, then settles */
     fog.color.copy(this.clean.color).lerp(this.green, Math.min(1, k * 1.6));
     fog.near = lerp(this.mine ? 5 : 1.5, this.clean.near, close);
-    fog.far = lerp(this.mine ? 40 : 17, this.clean.far, close);
+    fog.far = lerp(this.sight, this.clean.far, close);
   },
 };
 /* Is there a wall of gas between these two spots? Up close you can still make each other out. */
@@ -17642,7 +17673,7 @@ function smoked(a, b, who) {
     l = Math.hypot(dx, dz);
   if (l < 11) return false;
   return G.zones.some((z) => {
-    if (!z.smog || z.gone || (who && z.u === who && l < 32)) return false;
+    if (!z.smog || z.gone || (who && (z.u === who || (z.snow && z.team === who.team)) && l < (z.snow ? 50 : 32))) return false;
     const k = clamp(((z.x - a.x) * dx + (z.z - a.z) * dz) / (l * l), 0, 1),
       y = a.y + (b.y - a.y) * k;
     return Math.hypot(a.x + dx * k - z.x, a.z + dz * k - z.z) < z.r * 0.88 && y > z.y - 4 && y < z.y + z.tall;
@@ -18088,7 +18119,7 @@ function useAbility(u, k) {
   Net.cast(u, k, false, power);
   c.n--;
   ev('cast', u, a);
-  if (c.t <= G.t) c.t = G.t + a.cd;
+  if (c.t <= G.t) c.t = G.t + (a.k === 'rake' && u.storm > G.t ? u.h.X.quick : a.cd);
   if (a.k !== 'gasBoost' && u.invis > G.t) u.invis = 0;
   return true;
 }
@@ -18100,30 +18131,16 @@ const AB = {
   barrier(u, a) {
     const fx = -Math.sin(u.yaw),
       fz = -Math.cos(u.yaw),
-      m = new THREE.Group(),
+      m = IceWall.build(a, u.team),
       x = u.x + fx * 5,
-      z = u.z + fz * 5,
-      col = teamCol(u.team);
-    m.add(
-      new THREE.Mesh(
-        new THREE.BoxGeometry(a.w, a.h, 0.25),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.3, depthWrite: false }),
-      ),
-    );
-    const g = new Geo();
-    for (const s of [-1, 1]) {
-      g.box('#cfeefa', (s * a.w) / 2, 0, 0, 0.7, a.h, 0.7);
-      g.box('#eafaff', 0, (s * a.h) / 2, 0, a.w + 0.7, 0.7, 0.7);
-    }
-    for (let i = 0; i < 9; i++)
-      g.cone(i % 2 ? '#dff6ff' : '#b9e6f7', (i / 8 - 0.5) * a.w, a.h / 2 + 0.7, 0, 0.55, 1.2 + (i % 3) * 0.7);
-    m.add(new THREE.Mesh(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true })));
-    m.position.set(x, u.y + a.h / 2, z);
+      z = u.z + fz * 5;
+    m.position.set(x, u.y, z);
     m.rotation.y = u.yaw;
     G.scene.add(m);
-    G.walls = G.walls.filter((w) => w.u !== u || (G.scene.remove(w.m), 0));
+    G.walls = G.walls.filter((w) => w.u !== u || (IceWall.end(w), (w.gone = 1), 0));
     const wall = {
       u,
+      born: G.t,
       team: u.team,
       x,
       y: u.y - 0.5,
@@ -18151,6 +18168,7 @@ const AB = {
       a.dur,
       () => {
         wall.until = 0;
+        wall.shattered = 1;
         for (let i = 0; i < 26; i++) {
           const k = (Math.random() - 0.5) * a.w,
             from = [x + fz * k, wall.y + rnd(1, a.h), z - fx * k];
@@ -18170,6 +18188,13 @@ const AB = {
       { ok: () => !wall.gone && wall.hp > 0, good: () => enemies(u).some(reach) },
     );
     SND.play('iceArmor', u.x, u.z);
+    SND.play('crackle', x, z, 1.4, { pitch: 0.6 });
+    for (let i = 0; i < 8; i++) {
+      const k = (i / 7 - 0.5) * a.w;
+      FX.puff(x + fz * k, u.y + 0.8, z - fx * k, 4, 0.6, '#eef9ff', 0.55, 1.2);
+      FX.burst(x + fz * k, u.y + 0.4, z - fx * k, i % 2 ? '#dff6ff' : '#ffffff', 5, 14, 0.6, 34);
+    }
+    ev('shakeAt', x, z, 0.35);
     return true;
   },
   /* a long breath in, then a sneeze */
@@ -18321,53 +18346,6 @@ const AB = {
     SND.play('cry_elephant', u.x, u.z, 1.2);
     return true;
   },
-  snowball(u, a) {
-    const inside = [];
-    rollBall(u, a, {
-      color: '#f3f9fd',
-      size: 1,
-      grow: 1.7,
-      life: 2.6,
-      dust: '#ffffff',
-      onFoe(e, b) {
-        SND.play('snow', b.x, b.z, 1.2);
-        FX.burst(b.x, b.y, b.z, '#ffffff', 30, 18, 0.6);
-        if (inside.length >= 3) {
-          damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
-          push(e, b.dx, b.dz, 20, 44);
-        } else {
-          inside.push(e);
-          setStat(e, 'stun', 3);
-        }
-      },
-      each(b, r) {
-        inside.forEach((e, i) => {
-          if (e.dead) return;
-          const y = b.y - r + 0.2;
-          if (!hitBox(b.x, y, b.z, e.r * 0.8, e.h1 * 0.8, e.team)) {
-            e.x = b.x - b.dx * i * 0.6;
-            e.y = y;
-            e.z = b.z - b.dz * i * 0.6;
-          }
-          e.vx = e.vy = e.vz = 0;
-          e.dash = e.charge = e.dive = null;
-          e.hitters.set(u, G.t);
-        });
-      },
-      end(b) {
-        for (const e of inside) {
-          if (e.dead) continue;
-          e.stun = 0;
-          damage(e, a.dmg + a.grow * Math.min(1, b.age / 1.6), u, { kind: 'ability', gun: a.name });
-          if (!e.dead) push(e, -b.dx, -b.dz, 34, 26);
-        }
-        if (!inside.length) return;
-        FX.explosion(b.x, b.y, b.z, 9, '#dff6ff');
-        SND.play('shatter', b.x, b.z, 1.2);
-      },
-    });
-    return true;
-  },
   hayBale(u, a) {
     const fed = new Set();
     heal(u, a.heal * 0.6, u);
@@ -18433,23 +18411,6 @@ const AB = {
     return true;
   },
 
-  freeze(u, a) {
-    u.cast = {
-      t: G.t + a.wind,
-      f() {
-        SND.play('freeze', u.x, u.z, 1.3);
-        FX.ring(u.x, u.y, u.z, a.r, '#bff2ff', 0.6);
-        FX.boom(u.x, u.y + 2, u.z, a.r, '#d8f8ff', 0.5, 0.4);
-        for (let i = 0; i < 26; i++)
-          FX.burst(u.x + Math.cos(i) * a.r * 0.6, u.y + 1, u.z + Math.sin(i) * a.r * 0.6, '#e6fbff', 3, 14, 0.8, 20);
-        for (const e of enemies(u)) if (dist3(u, e) < a.r + e.r && canSee(u, e)) setStat(e, 'frozen', a.dur);
-        blizzard(u, a);
-      },
-    };
-    FX.ring(u.x, u.y, u.z, a.r, '#ffffff', a.wind, 0.5);
-    SND.play('freezeUp', u.x, u.z);
-    return true;
-  },
   dash(u, a) {
     let x = u.wx || 0,
       z = u.wz || 0;
@@ -19266,48 +19227,6 @@ const AB = {
     return true;
   },
 };
-/* Snow that follows the bear around after he roars. */
-function blizzard(u, a) {
-  let tick = 0;
-  addZone(u, {
-    x: u.x,
-    y: u.y,
-    z: u.z,
-    r: a.storm.r,
-    dur: a.storm.dur,
-    col: '#d8f4fc',
-    op: 0.14,
-    step(c, dt) {
-      if (u.dead) c.gone = 1;
-      c.x = u.x;
-      c.y = u.y;
-      c.z = u.z;
-      c.m.position.set(u.x, u.y, u.z);
-      for (let i = 0; i < 2; i++) {
-        const q = Math.random() * 6.28,
-          d = Math.sqrt(Math.random()) * c.r;
-        FX.fly(
-          c.x + Math.cos(q) * d,
-          c.y + rnd(5, 10),
-          c.z + Math.sin(q) * d,
-          c.x + Math.cos(q + 0.7) * d,
-          c.y,
-          c.z + Math.sin(q + 0.7) * d,
-          '#ffffff',
-          0.6,
-        );
-      }
-      if ((tick += dt) < 0.25) return;
-      for (const e of enemies(u))
-        if (!e.safe && dist3(u, e) < c.r + e.r) {
-          damage(e, a.storm.dps * tick, u, { kind: 'ability', gun: 'Blizzard' });
-          e.slow = G.t + 0.5;
-          e.slowK = a.storm.slow;
-        }
-      tick = 0;
-    },
-  });
-}
 /* Steps out of nowhere right behind someone, or next to them if there is a wall. */
 function behind(u, e) {
   const s = Math.sin(e.yaw),
@@ -19962,6 +19881,7 @@ const Passive = {
       (p.k === 'grudge' && me.grudge === e) ||
       (p.k === 'standHeal' && Math.hypot(me.vx, me.vz) < 1 && dist3(me, e) < p.see) ||
       (me.frenzy > G.t && dist3(me, e) < me.h.X.see) ||
+      (me.storm > G.t && dist3(me, e) < me.h.X.see) ||
       (!!e.burn?.bleed && e.burn.by === me)
     );
   },
@@ -21328,6 +21248,7 @@ function moveUnit(u, dt) {
   if (u.copter > t) sp *= 1.25;
   if (u.bat > t) sp *= (u.h.X.k === 'slugger' && u.h.X.fast) || 1.25;
   if (u.wired > t) sp *= 1.25;
+  if (u.storm > t) sp *= u.h.X.fast || 1;
   if (u.near) sp *= 1.1;
   const wantC = i.crouch && !u.held ? 1 : 0;
   if (wantC || !u.crouch || !hitBox(u.x, u.y + 0.1, u.z, u.r * 0.9, u.tall, walkTeam(u)))
@@ -21472,6 +21393,8 @@ function moveUnit(u, dt) {
   u.vy = Math.max(u.vy, -110);
   const h = Math.min(u.h1, 6) /* so giants fit through doors */,
     team = walkTeam(u);
+  const x0 = u.x,
+    z0 = u.z;
   for (const ax of ['x', 'z']) {
     const v = ax === 'x' ? u.vx : u.vz;
     if (!v) continue;
@@ -21499,6 +21422,7 @@ function moveUnit(u, dt) {
       }
     }
   }
+  if (G.walls.length) IceWall.stop(u, x0, z0, dt);
   const was = u.ground,
     fall = u.vy;
   let ny = u.y + u.vy * dt,
@@ -22025,8 +21949,8 @@ const BOT_RULES = {
   stampede: { leap: 40, want: (s) => (s.e ? (s.d > 8 && s.d < 55 ? 0.7 : 0) : s.left > 70 ? 0.12 : 0), aim: (s) => s.chest },
   hose: { close: 1, want: (s) => (s.d < 26 ? 0.75 : 0), aim: (s) => s.chest },
   barrier: { want: (s) => (s.e && s.d < 85 && (s.hurt || s.onPoint) ? 0.7 : 0), aim: (s) => s.chest },
-  snowball: { want: (s) => (s.d < 62 ? 0.75 : 0), aim: (s) => lead(s, 34) },
-  freeze: { close: 1, want: (s) => (s.foes(23) >= 2 ? 0.9 : s.d < 20 ? 0.25 : 0) },
+  rake: { close: 1, want: (s) => (s.d < 9.5 ? 0.95 : 0), aim: (s) => s.chest },
+  whiteout: { close: 1, want: (s) => (s.foes(36) >= 2 ? 0.9 : s.d < 22 ? 0.35 : 0) },
   dash: { leap: 25, want: (s) => (s.hurt ? 0.45 : s.e ? (s.d > 25 ? 0.35 : 0.15) : s.left > 40 ? 0.25 : 0) },
   maul: { leap: 17, close: 1, want: (s) => (s.d < 18 ? 0.9 : 0), aim: (s) => s.chest },
   headhunt: { close: 1, want: (s) => (s.d < 55 ? 0.8 : 0), aim: (s) => s.chest },
@@ -22500,6 +22424,7 @@ function clearField() {
     G.scene.remove(z.m);
   }
   for (const w of G.walls) G.scene.remove(w.m);
+  IceWall.clear();
   G.projs = [];
   G.zones = [];
   G.walls = [];
@@ -22684,10 +22609,11 @@ function stepWalls(dt) {
   for (const w of G.walls) {
     w.flash = Math.max(0, (w.flash || 0) - dt * 5);
     if (G.t > w.until || (w.u.dead && w.hp <= 0)) {
-      G.scene.remove(w.m);
+      IceWall.end(w);
       w.gone = 1;
     }
   }
+  IceWall.step(dt);
   if (G.walls.some((w) => w.gone)) G.walls = G.walls.filter((w) => !w.gone);
 }
 function stepWorld(dt) {
@@ -22754,6 +22680,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
   ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed', 'lidUp', 'lidHp'],
+  ...['storm', 'rakeAt', 'holdAt', 'ripAt'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -22893,6 +22820,7 @@ function whatWasCool(src, t, o) {
   return [
     o.flatten && ['Pancaked', 10],
     o.behead && ['Head bitten off', 10],
+    o.half && ['Torn in half', 10],
     t.wasFrozen && ['Shattered', 9],
     foes && ['Last one standing', 9],
     src.hp < src.max * 0.25 && !src.dead && ['Barely alive', 9],
@@ -23414,6 +23342,7 @@ const Net = {
       flatten: flags & 8 ? 1 : 0,
       trap: flags & 16 ? 1 : 0,
       behead: flags & 32 ? 1 : 0,
+      half: flags & 64 ? 1 : 0,
       kind: KINDS[kind],
       gun: typeof gun === 'number' ? GUN_NAMES()[gun] : String(gun).slice(0, 40),
       part: LIMBS[part],
@@ -23552,6 +23481,19 @@ const FROM_GUEST = {
 /* ---------- things the host says to everyone ---------- */
 const FROM_HOST = {
   /* a block of ice cracked or broke */
+  /* the bear has somebody in his paws */
+  rg(_, who, whom) {
+    const u = G.units[who],
+      e = G.units[whom];
+    if (u && e && !u.dead && !e.dead) ripGrab(u, u.h.E, e);
+  },
+  wh(_, who, hp) {
+    const w = G.walls.find((q) => q.u === G.units[who] && !q.gone);
+    if (!w) return;
+    w.hp = hp;
+    w.flash = 1;
+    if (hp <= 0) w.until = 0;
+  },
   i(_, who, row, col, stage) {
     const n = ICE_ROWS[row],
       /* the other side sees it turned halfway around */
@@ -25293,8 +25235,8 @@ const IC = {
   stampede: 'M3 8h7M2 12h9M3 16h7M13 6l8 6-8 6z',
   hose: 'M3 6c5 0 6 3 6 7M3 10c2 0 3 1 3 3M11 12l9-6M11 14h11M11 16l9 6',
   barrier: 'M4 5h16v14H4zM4 12h16M10 5v7M15 12v7',
-  snowball: 'M12 4a8 8 0 100 16 8 8 0 000-16M8 10l2-2M13 15l3-3M9 15h.01',
-  freeze: 'M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3',
+  rake: 'M5 4c2 5 2 10-1 16M10 3c2 6 2 12-1 18M15 4c2 5 2 10-1 16M20 6c1 4 1 8-1 12',
+  whiteout: 'M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3',
   dash: 'M3 8h8M2 12h10M3 16h8M13 5l8 7-8 7',
   maul: 'M3 7c6 2 12 2 18 0-1 3-2 5-3 5l-2-2-2 3-2-3-2 3-2-3-2 2c-1 0-2-2-3-5M5 19c5-3 9-3 14 0',
   headhunt: 'M2 3c6 4 14 4 20 0-1 4-2 6-4 8l-2-4-2 4-2-4-2 4-2-4-2 4C4 9 3 7 2 3M12 13a4 4 0 0 1 4 4v2l-2 1v2h-4v-2l-2-1v-2a4 4 0 0 1 4-4',
@@ -26383,6 +26325,9 @@ function warmUp() {
   show(BALL, pmat('#ffffff'));
   show(jetGeo(), jetMat());
   show(iceGeo(1, 0, HEROES.penguin.E.r), iceMat());
+  for (let i = 0; i < ICE_PARTS; i++) show(iceWallGeo(i, HEROES.bear.Q.w, HEROES.bear.Q.h).ice, iceWallMat('#ffffff'));
+  show(iceBitGeo(), iceBitMat());
+  s.add(snowLook(5, 5));
   for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo(), cheeseRocketGeo(), bazookaGeo(), cheeseBitGeo()]) show(g, critterMat());
   /* splats, so the first one of each does not have to be painted in the middle of a fight */
   for (const map of [...cheeseArt(), ...splatArt(), ...eagleArt().yolk]) {
@@ -27646,13 +27591,14 @@ const GunView = {
     if (moving > 0.1) this.walk += dt * (5 + speed * 0.42);
     this.lower = Math.max(0, this.lower - dt * 3.6);
     const climbing = Climbing.on(u) && !Climbing.busy(u),
-      busy = climbing || u.frenzy > G.t || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36);
+      busy = climbing || u.frenzy > G.t || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36) || Claws.busy(u);
     this.robbed = clamp(this.robbed + (busy ? 9 : u.disarmed > G.t || u.lidUp ? 6 : -4) * dt, 0, 1);
     this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
     this.monkeyHands(u, dt);
     this.eagleTips(u, dt);
     this.frontPaws(u, dt);
     this.climbPaws(u, dt, climbing);
+    Claws.hands(this, u, dt);
     this.swing = Math.max(0, this.swing - dt / this.swingTime);
     this.run = lerp(this.run, u.running && G.t - u.lastShot > 0.4 && this.mode === 'gun' ? 1 : 0, ease(9));
     this.dip = lerp(this.dip, u.ground ? 0 : clamp(u.vy / 60, -1, 1), ease(8));
@@ -28616,7 +28562,9 @@ const Characters = {
     a.fly = dir || [0, 0, 0];
     a.flat = !!o.flatten;
     a.power = o.head ? 13 : 9;
-    a.gib = !a.flat && !o.behead && (o.blast || (o.hard || 0) > 58);
+    a.half = !!o.half && Gore.on() && !t.wasFrozen;
+    a.face = t.yaw;
+    a.gib = !a.flat && !o.behead && !o.half && (o.blast || (o.hard || 0) > 58);
     a.headless = !!o.behead && Gore.on() && !t.wasFrozen;
     a.popped = false;
     if (t.wasFrozen) {
@@ -28626,6 +28574,7 @@ const Characters = {
     }
     if (a.gib) Gore.gib(t, a.fly);
     else if (a.headless) Gore.headOff(t, src, a.fly);
+    else if (a.half) Halves.burst(t, a.fly);
     else if (!o.flatten && src) {
       Gore.fountain(t.x, t.cy, t.z, 1);
       if (o.part && !t.gone[o.part]) {
@@ -28710,6 +28659,10 @@ const Characters = {
   drawDeath(u, m, a) {
     if (a.flat) {
       this.drawPancake(u, m, a);
+      return;
+    }
+    if (a.half) {
+      Halves.draw(u, m, a);
       return;
     }
     /* without a head the body stays on its feet for a moment before it notices */
@@ -28812,6 +28765,7 @@ const Characters = {
     if (m.arrows?.length && !u.arrows) this.pullArrows(m);
     if (m.butter) m.butter.visible = false;
     if (m.headIs === 'off') Necks.wear(m, u.hero, 'on');
+    if (m.halves) Halves.close(m);
     const furious = u.h.X.k === 'slugger' && u.bat > G.t && !u.dead;
     for (const x of m.mats) x.color.set(u.zombie ? ROTTEN : furious ? '#ff6a50' : u.splat > G.t ? '#a8784c' : '#ffffff');
     this.monkeyFace(u, m, furious);
@@ -28849,6 +28803,7 @@ const Characters = {
     this.eyes(m, a, dt, forward, sideways, u);
     this.gun(u, m, a, dt);
     if (u.h.P.k === 'climb' && !u.zombie) Climbing.pose(u, m, a, dt);
+    if (u.h.E.k === 'rake' && !u.zombie) Claws.pose(u, m, a, dt);
     if (u.hero === 'cheetah' && !u.zombie) AllFours.pose(u, m, a, dt);
     if (u.burn?.bleed && Gore.on() && Math.random() < dt * 14) FX.burst(u.x, u.cy, u.z, pick(BLOOD), 2, 4, 0.55, 30);
     this.colors(u, m, a, ally, unseen);
@@ -29098,10 +29053,953 @@ const Characters = {
       a.inView = !u.revealed || canSee(me, u);
     }
     m.out.depthTest = !u.revealed || a.inView;
+    /* the bear smells them, so the snow does not hide them from him */
+    const foggy = !(u.revealed && me.storm > t);
+    if (m.out.fog !== foggy) {
+      m.out.fog = foggy;
+      m.out.needsUpdate = true;
+    }
     m.out.opacity = ally ? 0.55 : 0.95;
     m.out.color.set(u.revealed && u.mark > t ? '#a184ff' : teamCol(u.team));
   },
 };
+</script>
+<script>
+/* ==================== THE POLAR BEAR ====================
+   A wall made of real ice, claws that take people apart, and a snowstorm to hunt in. */
+/* ---------- the ice ---------- */
+/* Turns ice blue at the bottom into frost at the top, with frost veins in it. Cracks spread over it as it breaks. */
+function iceWallMat(team) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 1, roughness: 0.16, metalness: 0.05 });
+  m.extra = { broken: { value: 0 }, flash: { value: 0 }, see: { value: 0.86 }, team: { value: new THREE.Color(team) } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, m.extra);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vIce;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIce = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vIce;
+uniform float broken, flash, see;
+uniform vec3 team;
+vec2 iceHash(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+/* how close this spot is to the edge between two cells: 0 right on the crack */
+float iceEdge(vec2 p) {
+  vec2 c = floor(p), f = fract(p);
+  float a = 8., b = 8.;
+  for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) {
+    vec2 g = vec2(float(i), float(j)), o = iceHash(c + g);
+    float d = length(g + o - f);
+    if (d < a) { b = a; a = d; } else if (d < b) b = d;
+  }
+  return b - a;
+}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+vec2 icy = vec2(vIce.x + vIce.z * .7, vIce.y);
+/* old soft veins deep inside */
+float vein = smoothstep(.2, 0., iceEdge(icy * vec2(.34, .2) + 7.));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .985, 1.), vein * .4);
+/* fresh sharp cracks where it got hit */
+float where = fract(sin(dot(floor(icy * .42), vec2(41.3, 17.9))) * 9137.7), c1 = iceEdge(icy * vec2(.42, .3) + sin(icy.yx * 2.3) * .12 + 3.), c2 = iceEdge(icy * vec2(1.3, .8) + sin(icy.yx * 5.) * .1 + 11.);
+float crack = smoothstep(.024, .006, c1) * step(where * .85, broken) + smoothstep(.045, .012, c2) * step(where * .7 + .38, broken);
+crack = clamp(crack, 0., 1.) * step(.02, broken);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.97, 1., 1.), crack * .9);
+diffuseColor.a = clamp(see + vein * .12 + crack * .3, 0., 1.);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+float rim = pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5);
+diffuseColor.a = clamp(diffuseColor.a + rim * .3, 0., 1.);
+totalEmissiveRadiance += vec3(.45, .72, .85) * rim * .3 + team * (.5 * smoothstep(1.5, 0., vIce.y) + rim * .12) + vec3(.75, .92, 1.) * flash * .22;`,
+      );
+  };
+  return m;
+}
+/* One pointed block with flat sides. */
+function iceSpike(out, o) {
+  const { x, z, rx, rz, h, n = 6, yaw = 0, lx = 0, lz = 0, seed, tip = 0.25 } = o,
+    ring = (k, y, wide) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = yaw + ((i + (hash3(seed, i, 1) - 0.5) * 0.5) / n) * 6.2832,
+          w = wide * (0.88 + 0.24 * hash3(seed, i, 2));
+        return [x + lx * k + Math.cos(a) * rx * w, y + (k > 0.5 ? (hash3(seed, i, 3) - 0.5) * h * 0.14 : 0), z + lz * k + Math.sin(a) * rz * w];
+      }),
+    rows = [ring(0, -0.4, 1.06), ring(0.45, h * 0.45, 1), ring(0.85, h * 0.85, 0.8)],
+    top = [x + lx + (hash3(seed, 5, 5) - 0.5) * rx * tip * 2, h, z + lz + (hash3(seed, 6, 5) - 0.5) * rz * tip * 2],
+    face = (a, b, c, tone) => {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+        nx = u[1] * v[2] - u[2] * v[1],
+        ny = u[2] * v[0] - u[0] * v[2],
+        nz = u[0] * v[1] - u[1] * v[0],
+        l = Math.hypot(nx, ny, nz) || 1;
+      for (const p of [a, b, c]) {
+        out.p.push(...p);
+        out.n.push(nx / l, ny / l, nz / l);
+        _c.set('#2f8fbd').lerp(_iceTop, clamp(p[1] / 10.5, 0, 1) * 0.8 + 0.12);
+        out.c.push(_c.r * tone, _c.g * tone, _c.b * tone);
+      }
+    };
+  for (let r = 0; r < 2; r++)
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n,
+        tone = 0.8 + 0.34 * hash3(seed, i, 7 + r);
+      face(rows[r][i], rows[r + 1][j], rows[r][j], tone);
+      face(rows[r][i], rows[r + 1][i], rows[r + 1][j], tone);
+    }
+  for (let i = 0; i < n; i++) face(rows[2][i], top, rows[2][(i + 1) % n], 0.98 + 0.24 * hash3(seed, i, 9));
+  return top;
+}
+const _iceTop = new THREE.Color('#e4f7ff'),
+  ICE_PARTS = 5,
+  _iceWall = {};
+/* A piece of the wall, from left to right. The bottom sits at 0. */
+function iceWallGeo(part, w, h) {
+  const key = [part, w, h].join();
+  if (_iceWall[key]) return _iceWall[key];
+  const out = { p: [], n: [], c: [] },
+    wide = w / ICE_PARTS,
+    mid = (part - (ICE_PARTS - 1) / 2) * wide,
+    r = (i) => hash3(part, i, 40),
+    snow = new Geo(),
+    tops = [];
+  /* a thick slab at the back so there are no holes, and tall jagged blocks in front of it */
+  tops.push(iceSpike(out, { x: mid, z: 0.1, rx: wide * 0.66, rz: 0.75, h: h * (0.86 + 0.1 * r(1)), n: 8, seed: part * 9 + 1, tip: 0.6 }));
+  for (const s of [-1, 1])
+    tops.push(
+      iceSpike(out, {
+        x: mid + s * wide * 0.27,
+        z: s * (part % 2 ? -0.35 : 0.35),
+        rx: 0.8 + 0.45 * r(s + 12),
+        rz: 0.92,
+        h: h * (0.72 + 0.42 * r(s + 3)),
+        yaw: r(s + 6) * 2,
+        lx: s * 0.2 * r(8),
+        seed: part * 9 + 3 + s,
+      }),
+    );
+  /* smaller ones push out of the ground at an angle on both sides */
+  for (let i = 0; i < 6; i++) {
+    const s = i % 2 ? 1 : -1,
+      big = 0.5 + r(i + 20);
+    iceSpike(out, {
+      x: mid + (r(i + 10) - 0.5) * wide,
+      z: s * (0.95 + 0.35 * r(i + 14)),
+      rx: 0.34 * big + 0.12,
+      rz: 0.34 * big + 0.12,
+      h: 1.2 + 2.6 * big * r(i + 30),
+      n: 5,
+      lx: (r(i + 50) - 0.5) * 1.1,
+      lz: s * (0.3 + 0.7 * big),
+      seed: part * 31 + i,
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [k, l] of [
+    ['position', out.p],
+    ['normal', out.n],
+    ['color', out.c],
+  ])
+    g.setAttribute(k, new THREE.Float32BufferAttribute(l, 3));
+  /* snow on the tips and along the ground */
+  for (const [x, y, z] of tops) snow.add('cyl:0.05', '#f8fdff', x, y - 0.12, z, 0.36, 0.5, 0.34, 0, 30, 6);
+  for (let i = 0; i < 9; i++)
+    snow.add('low', i % 3 ? '#eef9ff' : '#d9eefa', mid + (i / 8 - 0.5) * wide, 0.02, (i % 2 ? 1 : -1) * (0.9 + 0.7 * r(i + 60)), 0.6 + 0.4 * r(i + 70), 0.16 + 0.16 * r(i + 80), 0.5, 0, i * 40);
+  return (_iceWall[key] = { ice: g, snow: snow.build() });
+}
+/* Broken off pieces */
+const iceBitGeo = once(() => {
+  const out = { p: [], n: [], c: [] };
+  iceSpike(out, { x: 0, z: 0, rx: 0.42, rz: 0.36, h: 1.1, n: 5, seed: 77 });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(out.c.map((v) => Math.min(1, v * 0.55 + 0.45)), 3));
+  return g.translate(0, -0.4, 0);
+});
+const iceBitMat = once(
+  () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, transparent: true, opacity: 0.88, emissive: '#1d5a78', emissiveIntensity: 0.15 }),
+);
+const IceWall = {
+  loose: [] /* pieces in the air */,
+  melting: [],
+  build(a, team) {
+    const m = new THREE.Group(),
+      mat = iceWallMat(teamCol(team));
+    for (let i = 0; i < ICE_PARTS; i++) {
+      const { ice, snow } = iceWallGeo(i, a.w, a.h),
+        part = new THREE.Group(),
+        body = new THREE.Mesh(ice, mat);
+      body.castShadow = true;
+      part.add(body, new THREE.Mesh(snow, critterMat()));
+      part.wait = Math.abs(i - (ICE_PARTS - 1) / 2) * 0.05;
+      part.scale.y = 0.01;
+      m.add(part);
+    }
+    m.ice = mat;
+    return m;
+  },
+  /* Every frame: it shoots up out of the ground, and the cracks follow its health. */
+  look(w) {
+    const { broken, flash, see } = w.m.ice.extra,
+      age = G.t - w.born;
+    broken.value = clamp(1 - w.hp / w.max, 0, 1);
+    flash.value = w.flash || 0;
+    see.value = G.me && w.team === G.me.team ? 0.5 : 0.86;
+    for (const p of w.m.children) {
+      const k = clamp((age - p.wait) / 0.2, 0, 1);
+      p.scale.y = Math.max(0.01, k < 1 ? k * k * 1.12 : 1 + 0.12 * Math.exp(-(age - p.wait - 0.2) * 16));
+    }
+    /* a few chips fall off every time it loses another part of its health */
+    const stage = Math.floor(broken.value * 6);
+    if (stage > (w.stage || 0) && w.hp > 0) {
+      w.stage = stage;
+      this.chips(w, 4, 5);
+      SND.play('crackle', w.x, w.z, 1, { pitch: 1.2 });
+    }
+  },
+  chips(w, n, speed) {
+    for (let i = 0; i < n; i++) {
+      const k = rnd(-0.5, 0.5) * w.w,
+        b = this.loose.length < 60 ? new THREE.Mesh(iceBitGeo(), iceBitMat()) : this.loose.shift();
+      b.position.set(w.x + w.nz * k, w.y + rnd(0.8, w.h), w.z - w.nx * k);
+      b.rotation.set(rnd(6), rnd(6), rnd(6));
+      b.size = rnd(0.5, 1.5);
+      const s = Math.random() < 0.5 ? -1 : 1;
+      b.v = [w.nx * s * rnd(0.3, 1) * speed + rnd(-3, 3), rnd(0.1, 0.9) * speed, w.nz * s * rnd(0.3, 1) * speed + rnd(-3, 3)];
+      b.spin = rnd(-9, 9);
+      b.left = rnd(1.1, 1.9);
+      G.scene.add(b);
+      this.loose.push(b);
+    }
+  },
+  /* Smashed: everything flies apart. Out of time: it sinks back into the ground. */
+  end(w) {
+    if (w.hp > 0 && !w.shattered) {
+      this.melting.push({ m: w.m, t: G.t });
+      SND.play('crackle', w.x, w.z, 0.7, { pitch: 0.7 });
+      return;
+    }
+    G.scene.remove(w.m);
+    w.m.ice.dispose();
+    this.chips(w, 26, 15);
+    for (let i = 0; i < 9; i++) {
+      const k = (i / 8 - 0.5) * w.w,
+        x = w.x + w.nz * k,
+        z = w.z - w.nx * k;
+      FX.burst(x, w.y + rnd(2, w.h - 1), z, i % 2 ? '#e6fbff' : '#9fdcf2', 7, 16, 0.8, 34);
+      FX.puff(x, w.y + rnd(1, w.h * 0.8), z, 4.2, 0.6, '#eaf8ff', 0.5, 0.8);
+    }
+    if (!w.shattered) SND.play('shatter', w.x, w.z, 1.2);
+  },
+  step(dt) {
+    for (const q of this.melting) {
+      const k = (G.t - q.t) / 0.7;
+      for (const p of q.m.children) p.scale.y = Math.max(0.01, 1 - k * k);
+      if (k >= 1 || k < 0) {
+        G.scene.remove(q.m);
+        q.m.ice.dispose();
+        q.gone = 1;
+      }
+    }
+    this.melting = this.melting.filter((q) => !q.gone);
+    for (const b of this.loose) {
+      b.left -= dt;
+      b.v[1] -= 42 * dt;
+      b.position.x += b.v[0] * dt;
+      b.position.y += b.v[1] * dt;
+      b.position.z += b.v[2] * dt;
+      b.rotation.x += b.spin * dt;
+      b.rotation.z += b.spin * 0.7 * dt;
+      const floor = groundY(b.position.x, b.position.y + 0.6, b.position.z) + 0.2;
+      if (b.position.y < floor && b.v[1] < 0) {
+        b.position.y = floor;
+        b.v = [b.v[0] * 0.4, -b.v[1] * 0.25, b.v[2] * 0.4];
+        b.spin *= 0.3;
+      }
+      b.scale.setScalar(Math.max(0.01, b.size * clamp(b.left / 0.4, 0, 1)));
+      if (b.left <= 0) G.scene.remove(b);
+    }
+    if (this.loose.some((b) => b.left <= 0)) this.loose = this.loose.filter((b) => b.left > 0);
+  },
+  clear() {
+    for (const q of [...this.loose, ...this.melting.map((p) => p.m)]) G.scene.remove(q);
+    this.loose = [];
+    this.melting = [];
+  },
+  /* The other team cannot walk through it either. They have to go around or break it. */
+  stop(u, x0, z0, dt) {
+    for (const w of G.walls) {
+      if (w.team === u.team || w.gone || w.until <= G.t || u.y > w.y + w.h - 1 || u.y + u.h1 < w.y) continue;
+      const was = (x0 - w.x) * w.nx + (z0 - w.z) * w.nz,
+        now = (u.x - w.x) * w.nx + (u.z - w.z) * w.nz,
+        along = (u.x - w.x) * w.nz - (u.z - w.z) * w.nx,
+        side = was >= 0 ? 1 : -1,
+        gap = 0.9 + u.r;
+      if (Math.abs(along) > w.w / 2 + u.r * 0.5 || now * side >= gap) continue;
+      /* whoever stood in the way when it came up gets moved out gently */
+      const by = Math.min(gap - now * side, Math.abs(was) >= gap - 0.05 ? 99 : 14 * dt) * side,
+        x = u.x + w.nx * by,
+        z = u.z + w.nz * by;
+      if (!hitBox(x, u.y + 0.1, z, u.r, Math.min(u.h1, 6) - 0.2, u.team)) {
+        u.x = x;
+        u.z = z;
+      }
+      const into = u.vx * w.nx + u.vz * w.nz;
+      if (into * side < 0) {
+        hitTheWall(u, into);
+        u.vx -= w.nx * into;
+        u.vz -= w.nz * into;
+      }
+      if (u.bot && Math.hypot(u.wx || 0, u.wz || 0) > 0.3) {
+        /* bots slide along it to the closest end */
+        const way = (along >= 0 ? 1 : -1) * 9 * dt;
+        if (!hitBox(u.x + w.nz * way, u.y + 0.1, u.z - w.nx * way, u.r, Math.min(u.h1, 6) - 0.2, u.team)) {
+          u.x += w.nz * way;
+          u.z -= w.nx * way;
+        }
+      }
+    }
+  },
+};
+
+/* ---------- the claws ---------- */
+const RAKE = [0.07, 0.2] /* when the right hand hits, and then the left */;
+/* Grabs someone, holds them up in front of him, and pulls. */
+function ripGrab(u, a, e) {
+  if (Net.host) Net.tell('rg', Net.id(u), Net.id(e));
+  u.holdAt = G.t;
+  setStat(e, 'stun', a.grip + 0.12);
+  if (!Gore.on() || !Halves.made[e.hero]) Halves.get(e.hero);
+  SND.play('growl', u.me || e.me ? undefined : u.x, u.z, 1.2);
+  SND.play('thwack', e.x, e.z);
+  const from = [e.x, e.y, e.z],
+    t0 = G.t;
+  u.cast = {
+    t: G.t + a.grip,
+    hold: e,
+    step() {
+      if (e.dead || e.safe) return;
+      const k = smooth(clamp((G.t - t0) / 0.13, 0, 1)),
+        far = u.r + e.r + 0.7,
+        x = lerp(from[0], u.x - Math.sin(u.yaw) * far, k),
+        y = lerp(from[1], u.y + (e.big ? 0.4 : 1.3), k),
+        z = lerp(from[2], u.z - Math.cos(u.yaw) * far, k);
+      if (!hitBox(x, y + 0.05, z, e.r * 0.7, e.h1 * 0.8, e.team)) Object.assign(e, { x, y, z });
+      e.vx = e.vy = e.vz = e.stepOff = 0;
+      e.ground = false;
+      e.dash = e.charge = e.dive = null;
+      e.yaw = u.yaw + Math.PI + Math.sin(G.t * 60) * 0.06 * k;
+      e.hitters.set(u, G.t);
+    },
+    f() {
+      if (e.dead || e.safe) return;
+      u.ripAt = G.t;
+      SND.play('tear', e.x, e.z, 1.3);
+      if (u.me || e.me) ev('shakeAt', G.me.x, G.me.z, 0.7);
+      damage(e, 99999, u, { kind: 'melee', gun: a.name, half: 1, dir: [-Math.sin(u.yaw), 0, -Math.cos(u.yaw)] });
+    },
+  };
+}
+Object.assign(AB, {
+  rake(u, a) {
+    if (!armsLeft(u)) {
+      if (u.me) SND.play('no');
+      return false;
+    }
+    const t0 = G.t,
+      stormy = u.storm > G.t,
+      reach = () => enemies(u).filter((e) => !e.safe && !e.riding && inFront(u, e, a.range, a.arc / 2) && canSee(u, e)),
+      /* weak enough to be pulled apart */
+      weak = () =>
+        armsLeft(u) === 2 &&
+        reach()
+          .filter((e) => e.zombie !== 'boss' && e.hp + e.temp <= Math.max(a.dmg * 1.1, e.max * (stormy ? u.h.X.finish : a.finish)))
+          .sort((p, q) => dist3(u, p) - dist3(u, q))[0],
+      swipe = (side) => {
+        if (u.gone[side > 0 ? 'armR' : 'armL']) return;
+        SND.play('swipe', u.me ? undefined : u.x, u.z, 1, { pitch: 0.75 });
+        const r = [Math.cos(u.yaw), -Math.sin(u.yaw)],
+          x = u.x - Math.sin(u.yaw) * 4,
+          z = u.z - Math.cos(u.yaw) * 4;
+        if (!u.me)
+          for (let i = -1; i < 2; i++)
+            FX.tracer([x + r[0] * side * 3, u.cy + 1.6 + i * 0.5, z + r[1] * side * 3], [x - r[0] * side * 3, u.cy - 0.5 + i * 0.5, z - r[1] * side * 3], '#e8f8ff', 2.4, 0.16);
+        for (const e of reach()) {
+          const left = LIMBS.filter((l) => !e.gone[l]);
+          damage(e, a.dmg, u, {
+            kind: 'melee',
+            gun: a.name,
+            tear: a.tear,
+            part: side > 0 ? clawPart(u, e) : pick(left.length ? left : LIMBS),
+            dir: [e.x - u.x, 0, e.z - u.z].map((v) => v / (Math.hypot(e.x - u.x, e.z - u.z) || 1)),
+          });
+          clawMarks(e);
+          SND.play('slash', e.x, e.z, 1.3, { pitch: 0.8 });
+          if (u.me || e.me) ev('shakeAt', G.me.x, G.me.z, 0.25);
+        }
+      };
+    let n = 0;
+    u.rakeAt = G.t;
+    const grab = () => {
+      const e = !Net.guest && weak();
+      if (e) ripGrab(u, a, e);
+      return !!e;
+    };
+    u.cast = {
+      t: G.t + a.time,
+      walk: 1,
+      step() {
+        while (n < 2 && G.t >= t0 + RAKE[n]) {
+          if (grab()) return;
+          swipe(n++ ? -1 : 1);
+        }
+      },
+      f: grab,
+    };
+    return true;
+  },
+  /* ---------- the snowstorm ---------- */
+  whiteout(u, a) {
+    u.storm = G.t + a.dur;
+    u.cds.E.n = 1;
+    u.cds.E.t = 0;
+    snowStorm(u, a);
+    Characters.call(u, 'rage', 0, 1.3);
+    SND.play('freeze', u.x, u.z, 0.7);
+    SND.play('blizzard', u.x, u.z, 1.3);
+    FX.ring(u.x, u.y, u.z, a.r, '#e6f7ff', 0.7, 0.8);
+    return true;
+  },
+});
+/* Both hands: the swipe, the grab, and the pull. */
+const Claws = {
+  /* 0 to 1: how much he is using his hands, and which part he is in */
+  state(u) {
+    const t = G.t,
+      rip = t - (u.ripAt ?? -9),
+      hold = t - (u.holdAt ?? -9),
+      rake = t - (u.rakeAt ?? -9);
+    if (rip >= 0 && rip < 0.42) return ['rip', rip];
+    if (hold >= 0 && hold < u.h.E.grip + 0.03 && !u.off && hold < rip) return ['hold', hold];
+    if (rake >= 0 && rake < u.h.E.time + 0.04) return ['rake', rake];
+    return null;
+  },
+  busy: (u) => u.h.E.k === 'rake' && !!Claws.state(u),
+  /* how far one hand is through its swipe */
+  swipe: (age, side) => clamp((age - (side > 0 ? 0 : 0.13)) / 0.22, 0, 1),
+  /* on everyone else's body */
+  pose(u, m, a, dt) {
+    const s = this.state(u);
+    a.claw = clamp((a.claw || 0) + (s ? 14 : -7) * dt, 0, 1);
+    if (!a.claw) return;
+    a.clawIs = s || a.clawIs;
+    const [what, age] = a.clawIs,
+      hand = (side) => {
+        if (what === 'hold') {
+          const k = smooth(clamp(age / 0.13, 0, 1));
+          return V3(side * lerp(1.9, 0.95, k), 3.9, lerp(-2, -3.1, k));
+        }
+        if (what === 'rip') {
+          const k = smooth(clamp(age / 0.13, 0, 1));
+          return V3(side * lerp(0.95, 3, k), 3.9 + k * 0.5, lerp(-3.1, -1.7, k));
+        }
+        const q = this.swipe(age, side),
+          far = Math.sin(q * Math.PI);
+        return V3(side * lerp(2.5, -1.1, smooth(q)), lerp(5.5, 1.9, smooth(q)), -1.2 - far * 2.3);
+      };
+    poseArms(m, [hand(1), hand(-1), smooth(a.claw)]);
+    m.gun.visible = m.gun.visible && a.claw < 0.25;
+    if (what === 'rake') m.tilt.rotation.y += Math.sin(clamp(age / 0.36, 0, 1) * 6.28) * 0.35 * a.claw;
+    else m.tilt.rotation.x += (what === 'rip' ? 0.14 : -0.1) * a.claw;
+  },
+  /* and in front of your own eyes */
+  hands(view, u, dt) {
+    const s = u.h.E.k === 'rake' ? this.state(u) : null;
+    view.clawK = clamp((view.clawK || 0) + (s ? 13 : -6) * dt, 0, 1);
+    if (view.claws?.hero !== u.hero) {
+      if (view.claws) view.scene.remove(...view.claws.sides);
+      view.claws = null;
+      if (!view.clawK || u.h.E.k !== 'rake') return;
+      const g = new GunGeo('');
+      for (let i = -1.5; i < 2; i++) {
+        g.add('cyl:0.6', '#2c2a2b', i * 0.2, 0.05, -0.44, 0.07, 0.36, 0.07, -80);
+        g.add('cyl:0.05', '#141314', i * 0.2, -0.05, -0.78, 0.043, 0.42, 0.043, -112);
+      }
+      const nails = g.build();
+      view.claws = {
+        hero: u.hero,
+        sides: [1, -1].map((side) => {
+          const p = new THREE.Group();
+          p.add(new THREE.Mesh(view.hand(0, 0, 0, side), view.skin), new THREE.Mesh(nails, view.metal));
+          p.scale.setScalar(0.52);
+          p.side = side;
+          view.scene.add(p);
+          return p;
+        }),
+      };
+    }
+    view.clawIs = s || view.clawIs;
+    if (!view.clawIs) return;
+    const [what, age] = view.clawIs,
+      k = smooth(view.clawK);
+    for (const p of view.claws.sides) {
+      const side = p.side;
+      p.visible = view.clawK > 0.01 && !u.gone[side > 0 ? 'armR' : 'armL'];
+      let x, y, z, rx, rz;
+      if (what === 'rake') {
+        const q = this.swipe(age, side),
+          w = Math.sin(q * Math.PI);
+        x = lerp(0.85, -0.3, smooth(q));
+        y = lerp(0.3, -0.5, smooth(q));
+        z = -0.72 - w * 0.42;
+        rx = 0.75 - w * 0.55;
+        rz = lerp(-0.9, 0.95, q);
+      } else {
+        const c = smooth(clamp(age / 0.13, 0, 1)),
+          apart = what === 'rip' ? c : 0,
+          shut = what === 'rip' ? 1 : c;
+        x = lerp(lerp(0.7, 0.32, shut), 1.05, apart) + (what === 'hold' ? Math.sin(G.t * 55 + side) * 0.012 : 0);
+        y = lerp(-0.12, 0.05, apart);
+        z = lerp(-0.8, -1.12, shut) + apart * 0.25;
+        rx = 0.15;
+        rz = lerp(0.45, -0.7, apart);
+      }
+      p.position.set(side * x, y - (1 - k) * 0.7, z);
+      p.rotation.set(rx, 0, side * rz);
+    }
+  },
+};
+
+/* ---------- pulled in half ----------
+   The same body cut down the middle, with everything you would find in there. */
+const Halves = {
+  made: {},
+  /* where the skin tore, not quite a straight line */
+  seam: (y, z) => 0.07 * Math.sin(y * 8.3) + 0.045 * Math.sin(z * 11 + y * 4.7),
+  get(id) {
+    if (this.made[id]) return this.made[id];
+    const G0 = animalGeo(id),
+      inside = this.meat(id, G0.body.near);
+    return (this.made[id] = {
+      skin: [1, -1].map((s) => this.cut(G0.body.near, s)),
+      eyes: [1, -1].map((s) => this.cut(G0.eyes.geo, s)),
+      inside: [1, -1].map((s) => this.lay(inside, s)),
+    });
+  },
+  cut(geo, side) {
+    const names = Object.keys(geo.attributes),
+      from = names.map((k) => geo.attributes[k]),
+      sizes = from.map((a) => a.itemSize),
+      out = names.map(() => []),
+      P = geo.attributes.position,
+      n = geo.index ? geo.index.count : P.count,
+      at = (i) => (geo.index ? geo.index.array[i] : i),
+      gap = (i) => (P.getX(i) - this.seam(P.getY(i), P.getZ(i))) * side,
+      get = (i) => from.map((a, k) => Array.from(a.array.subarray(i * sizes[k], (i + 1) * sizes[k]))),
+      mix = (a, b, t) => a.map((l, k) => l.map((v, j) => v + (b[k][j] - v) * t)),
+      put = (v) => v.forEach((l, k) => out[k].push(...l));
+    for (let i = 0; i < n; i += 3) {
+      const ids = [at(i), at(i + 1), at(i + 2)],
+        d = ids.map(gap),
+        inn = d.filter((v) => v > 0).length;
+      if (!inn) continue;
+      const v = ids.map(get);
+      if (inn === 3) {
+        v.forEach(put);
+        continue;
+      }
+      const poly = [];
+      for (let k = 0; k < 3; k++) {
+        const j = (k + 1) % 3;
+        if (d[k] > 0) poly.push(v[k]);
+        if (d[k] > 0 !== d[j] > 0) poly.push(mix(v[k], v[j], d[k] / (d[k] - d[j])));
+      }
+      for (let k = 1; k < poly.length - 1; k++) [poly[0], poly[k], poly[k + 1]].forEach(put);
+    }
+    const g = new THREE.BufferGeometry();
+    names.forEach((k, i) => g.setAttribute(k, new THREE.Float32BufferAttribute(out[i], sizes[i])));
+    return g;
+  },
+  /* What the body looks like from the side, as rows of [height, front, back]. */
+  outline(geo) {
+    const P = geo.attributes.position,
+      step = 0.2,
+      rows = {};
+    for (let i = 0; i < P.count; i++) {
+      if (Math.abs(P.getX(i)) > 0.16) continue;
+      const k = Math.floor(P.getY(i) / step),
+        z = P.getZ(i),
+        r = (rows[k] = rows[k] || [9, -9]);
+      r[0] = Math.min(r[0], z);
+      r[1] = Math.max(r[1], z);
+    }
+    return Object.keys(rows)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map((k) => [(k + 0.5) * step, ...rows[k]])
+      .filter(([, a, b]) => b - a > 0.12);
+  },
+  meat(id, geo) {
+    const rows = this.outline(geo),
+      { y: neck } = Necks.get(id),
+      hip = animalGeo(id).spec.hip[1],
+      list = [],
+      ball = (...a) => list.push(['low', ...a]),
+      RED = ['#7d1512', '#93231c', '#a3231b', '#5f0d0c'];
+    let i = 0;
+    for (const [y, a, b] of rows) {
+      const n = Math.max(1, Math.ceil((b - a) / 0.27)),
+        gap = (b - a) / n;
+      for (let k = 0; k < n; k++, i++) {
+        const z = a + (k + 0.5) * gap,
+          edge = k === 0 || k === n - 1,
+          r = hash3(i, 3, 8);
+        ball(edge ? (r > 0.6 ? '#b0665a' : '#7a2620') : RED[i % 4], edge ? 0.02 : 0.05 * r, y, edge ? z + (k ? -0.07 : 0.07) : z, 0.1 + 0.08 * r, 0.17, gap * 0.62 + 0.03, i * 30);
+      }
+    }
+    const row = (y) => rows.reduce((p, q) => (Math.abs(q[0] - y) < Math.abs(p[0] - y) ? q : p)),
+      BONE = '#e9dbb8';
+    /* the spine, up the back and into the head */
+    for (let y = hip; y < neck + 0.35; y += 0.23) {
+      const [, a, b] = row(y),
+        z = b - Math.min(0.32, (b - a) * 0.25);
+      list.push(['sph', BONE, -0.03, y, z, 0.13, 0.095, 0.14]);
+      list.push(['box', '#cdb98d', -0.03, y, z + 0.14, 0.09, 0.07, 0.14, 25]);
+    }
+    /* ribs snapped off in the middle */
+    const chest = neck - hip;
+    for (let k = 0; k < 6; k++) {
+      const y = hip + chest * (0.42 + k * 0.095),
+        [, a, b] = row(y);
+      list.push(['cyl:0.8', BONE, -0.06, y - 0.03, lerp(a, b, 0.42), 0.055, (b - a) * 0.5, 0.055, 82]);
+      list.push(['cyl:0.5', '#fff3d6', -0.16, y - 0.1, a + (b - a) * 0.17, 0.05, 0.22, 0.05, 20, 0, 70]);
+    }
+    /* guts hanging out of the belly */
+    for (let k = 0; k < 17; k++) {
+      const y = hip + chest * (0.04 + 0.3 * hash3(k, 1, 4)),
+        [, a, b] = row(y);
+      list.push(['sph', k % 2 ? '#b85f58' : '#963f39', -0.1 - 0.12 * hash3(k, 2, 4), y, lerp(a, b, 0.2 + 0.5 * hash3(k, 3, 4)), 0.13, 0.12, 0.17, k * 25, k * 40]);
+    }
+    {
+      const [y, a, b] = row(hip + chest * 0.66);
+      list.push(['sph', '#8e1510', -0.12, y, lerp(a, b, 0.36), 0.18, 0.24, 0.2, 14], ['sph', '#4a1420', -0.1, y - 0.42, lerp(a, b, 0.45), 0.14, 0.17, 0.34]);
+    }
+    /* half a brain inside half a skull */
+    const top = rows[rows.length - 1][0],
+      head = row(lerp(neck, Math.min(top, DEAD_FACE[id][1] + 0.9), 0.72)),
+      hz = lerp(head[1], head[2], 0.6),
+      hr = clamp((head[2] - head[1]) * 0.3, 0.2, 0.5);
+    list.push(['sph', '#c9b487', 0.05, head[0], hz, 0.1, hr * 1.12, hr * 1.16]);
+    for (let k = 0; k < 9; k++) {
+      const q = k * 2.4,
+        d = Math.sqrt(k / 9) * hr * 0.72;
+      list.push(['sph', k % 2 ? '#c97f80' : '#ad5f63', -0.07, head[0] + Math.sin(q) * d, hz + Math.cos(q) * d, 0.11, hr * 0.36, hr * 0.36]);
+    }
+    return list;
+  },
+  /* Mirrors the insides for the left and the right half. */
+  lay(list, side) {
+    const g = new Geo();
+    for (const [kind, c, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0] of list) g.add(kind, c, (x + 0.06) * side + this.seam(y, z), y, z, sx, sy, sz, rx, ry * side, rz * side);
+    return g.build();
+  },
+  /* Builds both halves onto this animal, with the arm and leg that belong to each. */
+  open(u, m) {
+    this.close(m);
+    const cut = this.get(u.hero),
+      { spec, leg, upper, fore } = animalGeo(u.hero),
+      [hx, hy, hz] = spec.hip,
+      [ax, ay, az] = spec.arm.at;
+    m.halves = [1, -1].map((s, i) => {
+      const g = new THREE.Group(),
+        add = (geo, mat) => {
+          const q = new THREE.Mesh(geo, mat);
+          q.castShadow = true;
+          g.add(q);
+          return q;
+        };
+      add(cut.skin[i], m.body.mat);
+      add(cut.eyes[i], m.body.mat).position.copy(m.pupils.position);
+      add(cut.inside[i], critterMat());
+      if (!u.gone[s > 0 ? 'legR' : 'legL']) (g.leg = add(leg.near, m[s > 0 ? 'legR' : 'legL'].mat)).position.set(s * hx, hy, hz);
+      if (!u.gone[s > 0 ? 'armR' : 'armL']) {
+        const arm = new THREE.Group();
+        for (const [geo, y, mat] of [
+          [upper.near, 0, m.arms[i].upper.mat],
+          [fore.near, -1, m.arms[i].fore.mat],
+        ]) {
+          const q = new THREE.Mesh(geo, mat);
+          q.position.y = y;
+          q.castShadow = true;
+          arm.add(q);
+        }
+        arm.position.set(s * ax, ay, az);
+        g.arm = arm;
+        g.add(arm);
+      }
+      g.side = s;
+      m.root.add(g);
+      return g;
+    });
+    m.tilt.visible = false;
+  },
+  close(m) {
+    if (!m.halves) return;
+    m.root.remove(...m.halves);
+    m.halves = null;
+    m.tilt.visible = true;
+  },
+  draw(u, m, a) {
+    const t = G.t - u.diedAt,
+      last = 3.4;
+    m.root.visible = t < last;
+    if (!m.root.visible) return;
+    if (!m.halves) this.open(u, m);
+    const apart = 1 - Math.pow(1 - clamp(t / 0.16, 0, 1), 3),
+      f = clamp((t - 0.15) / 0.5, 0, 1),
+      fall = f * f,
+      bounce = bump(t, 0.65, 0.72, 0.84) * 0.09,
+      floor = groundY(u.x, u.y + 1, u.z),
+      shrink = 1 - part(t, last - 0.3, last);
+    m.root.position.set(u.x, lerp(u.y, Math.min(u.y, floor), Math.min(1, fall * 1.4)), u.z);
+    m.root.rotation.y = a.face;
+    m.tint(t < 0.05 ? '#ff5a40' : '#000000');
+    for (const g of m.halves) {
+      const s = g.side;
+      g.rotation.z = -s * (apart * 0.3 + fall * 1.2 - bounce);
+      g.rotation.y = s * fall * 0.25;
+      g.position.set(s * (apart * 0.5 + fall * 1.1), fall * u.r * 0.35, 0);
+      g.scale.setScalar(Math.max(0.01, shrink));
+      if (g.arm) g.arm.rotation.set(0.35 - fall * 0.3 + Math.sin(t * 22) * 0.25 * (1 - fall), 0, s * (0.9 + apart * 0.5 - fall * 0.5));
+      if (g.leg) g.leg.rotation.set(Math.sin(t * 26 + s) * 0.3 * (1 - fall), 0, s * 0.18);
+    }
+    /* it keeps pouring out of both for a while */
+    if (t < 1.5 && Math.random() < 0.8) {
+      const g = pick(m.halves);
+      _v.set(0, rnd(1.6, 4), 0);
+      m.root.updateMatrixWorld(true);
+      g.localToWorld(_v);
+      const c = Math.cos(a.face) * -g.side,
+        z = -Math.sin(a.face) * -g.side;
+      FX.spray([_v.x, _v.y, _v.z], [c * (1 - fall), 0.4 + fall * 0.7, z * (1 - fall)], pick(BLOOD), Math.ceil(5 * (1 - t / 1.5)), 11 * (1.2 - t / 1.5), 0.6);
+    }
+    if (!a.popped && f >= 1) {
+      a.popped = true;
+      SND.play('bodyFall', u.x, u.z);
+      SND.play('wetDrop', u.x, u.z, 1.3);
+      for (const s of [-1, 1]) for (let i = 1; i < 4; i++) Gore.floorStain(u.x + Math.cos(a.face) * s * i * 1.5, floor + 1, u.z - Math.sin(a.face) * s * i * 1.5, 2.7 - i * 0.45);
+    }
+  },
+  /* The moment it happens. */
+  burst(u, dir) {
+    const big = u.big ? 1.4 : u.size,
+      r = [Math.cos(u.yaw), -Math.sin(u.yaw)],
+      out = () => [r[0] * rnd(-9, 9) + dir[0] * rnd(0, 7), rnd(4, 17), r[1] * rnd(-9, 9) + dir[2] * rnd(0, 7)];
+    SND.play('gib', u.me ? undefined : u.x, u.z);
+    for (let i = 0; i < 8; i++) Gore.fling(Gore.meat, u.x, u.y + rnd(1.5, 4.5) * u.size, u.z, ...out(), rnd(0.6, 1.3) * big);
+    for (const [name, n] of [
+      ['guts', 4],
+      ['heart', 1],
+      ['ribs', 1],
+    ])
+      for (let i = 0; i < n; i++) Gore.fling(chunk(name), u.x, u.y + rnd(1.8, 3) * u.size, u.z, ...out(), big * rnd(0.85, 1.1));
+    for (let i = 0; i < 6; i++) {
+      const y = u.y + (0.8 + i * 0.8) * u.size;
+      for (const s of [-1, 1]) FX.spray([u.x, y, u.z], [r[0] * s, 0.5, r[1] * s], BLOOD[i % BLOOD.length], 9, 17, 0.7);
+    }
+    Gore.fountain(u.x, u.cy, u.z, 1.7 * big);
+    Gore.fountain(u.x, u.cy + 1.4, u.z, 1.2 * big);
+    for (let i = 0; i < 7; i++) Gore.floorStain(u.x + rnd(-4.5, 4.5), u.cy, u.z + rnd(-4.5, 4.5), rnd(1, 2.6));
+  },
+};
+
+/* ---------- whiteout ---------- */
+let snowArt = null;
+function snowPictures() {
+  const cloud = (n) => (c, s) => {
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4 + n,
+        d = Math.sqrt(i / 26) * s * 0.29,
+        x = s / 2 + Math.cos(a) * d,
+        y = s / 2 + Math.sin(a) * d * 0.8,
+        r = s * (0.12 + 0.09 * hash3(i, n, 1)),
+        g = c.createRadialGradient(x, y - r * 0.25, 0, x, y, r),
+        tone = ['250,253,255', '232,244,251', '214,232,244'][Math.floor(hash3(i, n, 2) * 3)];
+      g.addColorStop(0, `rgba(${tone},.6)`);
+      g.addColorStop(0.55, `rgba(${tone},.34)`);
+      g.addColorStop(1, `rgba(${tone},0)`);
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  };
+  return (snowArt ||= {
+    clouds: [1, 2, 3].map((n) => paintTexture(256, cloud(n))),
+    flake: paintTexture(32, (c, s) => {
+      const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      g.addColorStop(0, '#fff');
+      g.addColorStop(0.5, 'rgba(255,255,255,.95)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, s, s);
+    }),
+    ground: paintTexture(256, (c, s) => {
+      for (let i = 0; i < 90; i++) {
+        const a = i * 2.4,
+          d = Math.sqrt(i / 90) * s * 0.4,
+          x = s / 2 + Math.cos(a) * d,
+          y = s / 2 + Math.sin(a) * d,
+          r = s * 0.1,
+          g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(247,252,255,.5)');
+        g.addColorStop(1, 'rgba(247,252,255,0)');
+        c.fillStyle = g;
+        c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }),
+    floor: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+    dome: new THREE.SphereGeometry(1, 24, 16),
+  });
+}
+/* A wall of blowing snow from outside, and nothing but white from inside. */
+function snowLook(r, tall) {
+  const art = snowPictures(),
+    g = new THREE.Group(),
+    mats = [],
+    keep = (m) => (mats.push(m), m),
+    ground = new THREE.Mesh(art.floor, keep(new THREE.MeshBasicMaterial({ map: art.ground, transparent: true, depthWrite: false })));
+  ground.position.y = 0.16;
+  g.add(ground);
+  const puffs = Array.from({ length: 46 }, (_, i) => {
+      const edge = i < 34,
+        m = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: art.clouds[i % 3], transparent: true, depthWrite: false, fog: false })));
+      g.add(m);
+      return {
+        m,
+        a: i * 2.4,
+        d: (edge ? rnd(0.76, 0.95) : Math.sqrt(rnd(0, 0.5))) * r,
+        y: (edge ? [0.16, 0.5, 0.86][i % 3] : rnd(0.6, 1.05)) * tall,
+        size: rnd(14, 20),
+        spin: rnd(0.5, 0.8),
+        ph: rnd(0, 6.28),
+      };
+    }),
+    flakes = (n, size) => {
+      const geo = new THREE.BufferGeometry(),
+        at = new Float32Array(n * 3);
+      geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
+      const dots = new THREE.Points(
+        geo,
+        keep(new THREE.PointsMaterial({ size, map: art.flake, color: '#ffffff', transparent: true, depthWrite: false, fog: false })),
+      );
+      dots.frustumCulled = false;
+      dots.renderOrder = 2;
+      g.add(dots);
+      return { n, geo, at, dots, seeds: Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random(), rnd(0.7, 1.3)]) };
+    },
+    /* some go around with the storm, and some fly past your own face */
+    around = flakes(240, 0.55),
+    close = flakes(260, 0.15),
+    dome = new THREE.Mesh(
+      art.dome,
+      keep(new THREE.MeshBasicMaterial({ color: SMOG.snow, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false })),
+    );
+  dome.renderOrder = -1;
+  g.add(dome);
+  g.userData.step = (age, left, hunter) => {
+    const fade = clamp(left / 0.9, 0, 1) * clamp(age / 0.5, 0, 1),
+      eye = cam.position,
+      grown = 1 - Math.pow(1 - clamp(age / 0.6, 0, 1), 3),
+      clear = hunter ? 0.35 : 1;
+    ground.scale.setScalar(r * Math.max(0.02, grown));
+    ground.material.opacity = 0.85 * fade;
+    for (const q of puffs) {
+      const a = q.a + age * q.spin,
+        d = q.d * (0.25 + 0.75 * grown),
+        y = q.y + Math.sin(age * 1.8 + q.ph) * 0.8;
+      q.m.position.set(Math.cos(a) * d, y, Math.sin(a) * d);
+      q.m.scale.set(q.size * 1.25, q.size * 0.85, 1);
+      const far = Math.hypot(g.position.x + q.m.position.x - eye.x, g.position.y + y - eye.y, g.position.z + q.m.position.z - eye.z),
+        near = clamp((far - q.size * 0.4) / (q.size * 0.5), 0, 1);
+      q.m.material.opacity = 0.95 * fade * near * clear;
+      q.m.visible = near > 0;
+    }
+    for (let i = 0; i < around.n; i++) {
+      const [p, q, h, v] = around.seeds[i],
+        a = p * 6.283 + age * 1.5 * v,
+        d = Math.sqrt(q) * r * grown;
+      around.at[i * 3] = Math.cos(a) * d;
+      around.at[i * 3 + 1] = tall * (1 - ((h + age * 0.35 * v) % 1));
+      around.at[i * 3 + 2] = Math.sin(a) * d;
+    }
+    around.geo.attributes.position.needsUpdate = true;
+    around.dots.material.opacity = fade;
+    /* a box of snow that stays around the camera */
+    const inside = SMOG.k > 0.05;
+    close.dots.visible = inside;
+    if (inside) {
+      const S = 18,
+        wrap = (v, c) => c + (((((v - c) % S) + S * 1.5) % S) - S / 2);
+      for (let i = 0; i < close.n; i++) {
+        const [p, q, h, v] = close.seeds[i];
+        close.at[i * 3] = wrap(p * S + age * 26 * v, eye.x) - g.position.x;
+        close.at[i * 3 + 1] = wrap(q * S - age * 8 * v + Math.sin(age * 3 + p * 20) * 0.5, eye.y) - g.position.y;
+        close.at[i * 3 + 2] = wrap(h * S + age * 11 * v, eye.z) - g.position.z;
+      }
+      close.geo.attributes.position.needsUpdate = true;
+      close.dots.material.opacity = SMOG.k * fade * 0.9;
+    }
+    dome.scale.set(r * 1.02, tall * 1.6, r * 1.02);
+    dome.material.opacity = SMOG.k * fade * (hunter ? 0.55 : 0.98);
+    dome.visible = SMOG.k > 0.01;
+  };
+  g.userData.done = () => {
+    around.geo.dispose();
+    close.geo.dispose();
+    for (const m of mats) m.dispose();
+  };
+  g.userData.step(0, 9);
+  return g;
+}
+/* It moves with him, so there is no walking out of it. */
+function snowStorm(u, a) {
+  const shape = snowLook(a.r, a.tall);
+  let tick = 0;
+  addZone(u, {
+    smog: true,
+    snow: true,
+    shape,
+    tall: a.tall,
+    x: u.x,
+    y: groundY(u.x, u.y + 1, u.z),
+    z: u.z,
+    r: a.r,
+    dur: a.dur,
+    end: () => shape.userData.done(),
+    step(c, dt) {
+      if (u.dead && c.until > G.t + 0.9) c.until = G.t + 0.9;
+      const k = 1 - Math.exp(-4 * dt);
+      c.x = lerp(c.x, u.x, k);
+      c.y = lerp(c.y, Math.min(u.y, groundY(u.x, u.y + 1, u.z)), k);
+      c.z = lerp(c.z, u.z, k);
+      c.m.position.set(c.x, c.y, c.z);
+      shape.userData.step(G.t - c.born, c.until - G.t, u === G.me);
+      if ((tick += dt) < 0.25) return;
+      tick = 0;
+      for (const e of enemies(u))
+        if (!e.safe && Math.hypot(e.x - c.x, e.z - c.z) < c.r && Math.abs(e.y - c.y) < a.tall) {
+          e.slow = Math.max(e.slow, G.t + 0.4);
+          e.slowK = Math.max(e.slow > G.t + 0.41 ? e.slowK : 0, a.slow);
+        }
+    },
+  });
+}
 </script>
 <script>
 /* ==================== WOUNDS ====================
@@ -29266,6 +30164,7 @@ const Autopsy = {
     if (o.flatten) return `Turned into a pancake by ${by}`;
     if (u.wasFrozen) return `Frozen solid, then smashed by ${by}`;
     if (o.behead) return `Head bitten off by ${by}`;
+    if (o.half) return `Torn in half by ${by}`;
     if (o.kind === 'melee') return `Beaten up by ${by}`;
     if (o.kind !== 'bullet') return `${o.gun} from ${by}`;
     if (o.head) return `Shot in the head by ${by}`;
@@ -29277,6 +30176,7 @@ const Autopsy = {
     if (!shot) return 'Gravity remains undefeated.';
     if (a.flat) return 'Fits under a door. Smells like butter.';
     if (u.wasFrozen) return 'Arrived in a cooler. Some pieces may be regular ice.';
+    if (a.half) return 'Arrived as two patients. We filled out the paperwork twice.';
     if (a.gib) return 'Arrived in a wheelbarrow. We think we got everything.';
     if (a.headless) return 'Identified by the shoes. The head is still out there somewhere.';
     if (lost.length > 1) return `${lost.length} limbs came separately. We counted twice.`;
@@ -31081,7 +31981,7 @@ const World = {
     this.doors(dt, now);
     this.packs(dt, now);
     this.point(now);
-    for (const w of G.walls) w.m.children[0].material.opacity = 0.28 + w.flash * 0.25;
+    for (const w of G.walls) IceWall.look(w);
     Pigeons.step(dt);
   },
   /* The curtains roll up when the round starts. */
@@ -31627,7 +32527,7 @@ Object.assign(UI, {
   cast(u, a, again) {
     Characters.cast(u);
     Callouts.used(u, a, again);
-    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang', 'poop', 'cheeseBazooka'].includes(a.k))
+    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'mark', 'hayBale', 'pizza', 'boomerang', 'poop', 'cheeseBazooka'].includes(a.k))
       GunView.toss = 1;
   },
   ulted(u, a) {

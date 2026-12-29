@@ -1673,7 +1673,8 @@ const HEROES = {
       quiet: 0.3,
       fast: 0.4,
       fall: 8,
-      sink: 13 /* how fast he comes down with nothing pressed */,
+      sink: 13 /* how fast bots come down */,
+      soar: { cruise: 25, sink: 4.5, pull: 52, drag: 0.62, most: 88, stall: 15, crash: 40, hurt: [15, 75] },
       flap: 25,
       gap: 0.29,
       top: 52,
@@ -1681,7 +1682,7 @@ const HEROES = {
       rest: 3,
       airRest: Infinity /* he only gets it back on the ground */,
       bonus: 0,
-      d: 'Thermal vision: enemies within 110 studs glow hot, even through smoke, snow, and the dark. Hold jump to fly, his wings flap by themselves. Let go to soar and slowly come down, or crouch to drop. He moves 40% faster in the air, but his stamina only comes back on the ground.',
+      d: 'Thermal vision: enemies within 110 studs glow hot, even through smoke, snow, and the dark. Hold jump to fly, his wings flap by themselves. Let go to soar where you look: level glides a long way, down is a fast dive, and pulling up trades speed for height. Hitting the ground too fast hurts. Stamina only comes back on the ground.',
     },
     Q: {
       k: 'snatch',
@@ -15502,6 +15503,8 @@ class Unit {
       swipeHit: 0,
       storm: 0,
       sharp: 0,
+      glideV: 0,
+      glideP: 0,
       pingT: 0,
       nado: 0,
       nadoHit: 0,
@@ -21333,7 +21336,7 @@ function moveUnit(u, dt) {
       u.dash = null;
       land?.();
     }
-  } else {
+  } else if (!Owl.soar(u, dt)) {
     const a = u.kb > t ? 1.2 : u.ground ? 13 : 4.5,
       k = 1 - Math.exp(-a * dt);
     u.vx = lerp(u.vx, wx * sp, k);
@@ -21399,12 +21402,12 @@ function moveUnit(u, dt) {
     }
   }
   i.jumpP = false;
-  if (!(u.dash && !u.dash.arc)) u.vy -= CFG.gravity * dt;
+  if (!(u.dash && !u.dash.arc) && !(u.glideV > 0)) u.vy -= CFG.gravity * dt;
   if (u.h.P.k === 'glide') {
     /* hurt wings hold less air */
     const fall = u.h.P.fall / Math.max(0.4, wingPower(u));
     if (i.jump && u.vy < -fall && !u.off) u.vy = -fall;
-    else if (u.h.P.auto && !i.crouch && !u.ground && !u.off && !u.dash && u.vy < -u.h.P.sink) u.vy = -u.h.P.sink;
+    else if (u.h.P.auto && !(u.glideV > 0) && !i.crouch && !u.ground && !u.off && !u.dash && u.vy < -u.h.P.sink) u.vy = -u.h.P.sink;
     if (t - (u.flapT || 0) > 0.6) u.stam = Math.min(1, u.stam + dt / (u.ground ? u.h.P.rest : u.h.P.airRest));
   }
   if (u.h.P.k === 'climb' && i.jump && u.wall > t && u.climb < u.h.P.time && !u.held) {
@@ -21486,6 +21489,8 @@ function moveUnit(u, dt) {
     u.jumps = 0;
     u.climb = 0;
     if (!was) u.landT = t;
+    if (u.glideV > 0 && fall < -u.h.P.soar.crash) Owl.crash(u, Math.max(-fall, u.glideV));
+    u.glideV = 0;
     if (!was && fall < -30) {
       SND.play('land', u.me ? undefined : u.x, u.z, Math.min(1, -fall / 70));
       if (u.me) ev('landed', Math.min(1, -fall / 90));
@@ -27479,7 +27484,7 @@ const GunView = {
     if (u.nado > G.t || this.spinning) Owl.tips(this, u);
     if (this.spinning) return;
     const air = mine && !u.ground,
-      diving = (!!u.dive && G.t >= u.dive.at) || (owl && !!u.dash),
+      diving = (!!u.dive && G.t >= u.dive.at) || (owl && (!!u.dash || u.glideV > 52)),
       k = clamp((G.t - (u.flapT || -9)) * 3.3, 0, 1);
     this.tipOpen = lerp(this.tipOpen, air && u.aimK < 0.5 ? 1 : 0, 1 - Math.exp(-11 * dt));
     const { root } = this.tips;
@@ -28934,6 +28939,11 @@ const Characters = {
     this.gun(u, m, a, dt);
     if (u.h.P.k === 'climb' && !u.zombie) Climbing.pose(u, m, a, dt);
     if (u.hero === 'owl' && !u.zombie) {
+      /* stretched out flat in the air, nose down in a dive */
+      const fast = Math.hypot(u.vx, u.vz, u.vy),
+        fly = !u.ground && u.vy < 4 && fast > 15 && !(u.nado > t) && u.aimK < 0.3;
+      a.soarK = lerp(a.soarK || 0, fly ? 1 : 0, 1 - Math.exp(-7 * dt));
+      if (a.soarK > 0.01) m.tilt.rotation.x = lerp(m.tilt.rotation.x, clamp(-1.15 + Math.atan2(u.vy, Math.hypot(u.vx, u.vz) || 1) * 0.8, -2.5, -0.6), a.soarK);
       Owl.spin(u, m);
       Owl.carry(u, m);
     }
@@ -31347,6 +31357,66 @@ function funnel(u, a) {
   });
 }
 const Owl = {
+  /* Gliding like a real bird: he goes where he looks. Down picks up speed, up spends it, and level just drifts.
+     Returns true when this took care of the movement. */
+  soar(u, dt) {
+    const t = G.t,
+      i = u.input,
+      a = u.h.P.soar;
+    if (!a || u.bot || u.ground || i.jump || i.crouch || u.off || u.cast || u.nado > t || u.kb > t || (!(u.glideV > 0) && u.vy > 3)) {
+      u.glideV = 0;
+      return false;
+    }
+    if (!(u.glideV > 0)) {
+      /* a little hop is not a flight */
+      if (u.y - groundY(u.x, u.y + 1, u.z) < (i.mz < 0 ? 3 : 7)) return false;
+      u.glideV = Math.max(12, Math.hypot(u.vx, u.vz));
+      u.glideP = Math.min(0, u.pitch);
+    }
+    /* flew into a wall */
+    if (u.wall > t && u.glideV > a.crash + 8) {
+      this.crash(u, u.glideV);
+      return false;
+    }
+    /* looking down a sight keeps him level, so he can snipe without diving */
+    const want = u.aimK > 0.25 ? -0.06 : clamp(u.pitch, -1.5, 0.95);
+    u.glideP = lerp(u.glideP, want, 1 - Math.exp(-(want < u.glideP ? 7 : 5) * dt));
+    const q = u.glideP,
+      brake = i.mz > 0 ? 1.8 : 1;
+    u.glideV = clamp(u.glideV + (-Math.sin(q) * a.pull - a.drag * brake * (u.glideV - a.cruise * (brake > 1 ? 0.45 : 1))) * dt, 4, a.most);
+    const flat = Math.cos(q) * u.glideV,
+      fall = a.sink + Math.max(0, a.stall - u.glideV) * 1.7,
+      side = i.mx * 7,
+      k = 1 - Math.exp(-9 * dt);
+    u.vx = lerp(u.vx, -Math.sin(u.yaw) * flat + Math.cos(u.yaw) * side, k);
+    u.vz = lerp(u.vz, -Math.cos(u.yaw) * flat - Math.sin(u.yaw) * side, k);
+    u.vy = lerp(u.vy, Math.sin(q) * u.glideV - fall, k);
+    if (u.glideV > 46 && Math.random() < 0.5)
+      for (const s of [-1, 1]) FX.burst(u.x + Math.cos(u.yaw) * s * 2.6, u.cy + 0.6, u.z - Math.sin(u.yaw) * s * 2.6, '#ffffff', 1, 1, 0.45, 0);
+    if (u.me && !(u.windT > t && u.windT < t + 1)) {
+      u.windT = t + 0.42;
+      if (u.glideV > 30) SND.play('sprint', undefined, undefined, clamp((u.glideV - 26) / 60, 0.1, 0.9), { pitch: 0.6 + u.glideV / 130 });
+    }
+    return true;
+  },
+  /* face first into something */
+  crash(u, v) {
+    const a = u.h.P.soar,
+      k = clamp((v - a.crash) / (a.most - a.crash), 0, 1);
+    u.glideV = 0;
+    SND.play('slam', u.me ? undefined : u.x, u.z, 0.6 + k * 0.6);
+    SND.play('bodyFall', u.me ? undefined : u.x, u.z);
+    Characters.call(u, 'hurt', 0.3);
+    dustRing(u.x, u.y, u.z, 3 + k * 4, '#d8c3a2', 12);
+    FX.burst(u.x, u.y + 0.6, u.z, '#b9a88c', 18, 16, 0.7, 40);
+    feathers(u, u.x, u.y + 1.5, u.z, 6 + Math.round(k * 12), { speed: 14, up: 12 });
+    if (u.me) {
+      ev('shakeAt', u.x, u.z, 0.5 + k * 0.6);
+      ev('toast', 'Crash landing');
+    }
+    setStat(u, 'down', 0.45 + k * 0.7);
+    damage(u, lerp(...a.hurt, k), null, { kind: 'ability', gun: 'Crash', part: null });
+  },
   /* every tick while he spins */
   step(u, dt) {
     if (!(u.nado > G.t)) return;
@@ -31814,6 +31884,7 @@ const Autopsy = {
     };
   },
   cause(u, src, o, a) {
+    if (o.gun === 'Crash') return 'Flew straight into the ground. Nobody even shot at him';
     if (!src || src === u) return 'Fell off the edge of the world';
     const by = `${src.name} the ${src.h.short}`;
     if (o.flatten) return `Turned into a pancake by ${by}`;
@@ -34833,7 +34904,7 @@ const Smears = {
     this.eat = lerp(this.eat || 0, !u.dead && u.eater > t ? 1 : 0, ease);
     if (this.eat > 0.01) this.tint('190,0,0', this.eat * 0.07, this.eat * (0.42 + Math.sin(t * 8) * 0.08));
     if (!u.dead && (u.burn?.bleed || u.bleeding)) this.tint('150,0,0', 0, 0.3 + Math.sin(t * 9) * 0.1);
-    if (!u.dead && ((u.dive && t >= u.dive.at) || u.dash?.cut || u.dash?.home || (u.prowl > t && Math.hypot(u.vx, u.vz) > 24))) this.speedLines();
+    if (!u.dead && ((u.dive && t >= u.dive.at) || u.dash?.cut || u.dash?.home || (u.prowl > t && Math.hypot(u.vx, u.vz) > 24) || u.glideV > 48)) this.speedLines();
     this.blood(u, t);
     if (this.red > 0.01) this.tint('235,24,8', this.red * 0.1, this.red * (0.5 + Math.sin(t * 13) * 0.08));
     if (left > 0 && u.splat > this.last + 0.4) {
@@ -37067,7 +37138,7 @@ function gameCam(dt) {
     t = G.t;
   CamFeel.step(dt);
   const vz = 1 + (u.gun.zoom - 1) * u.aimK,
-    hf = rad(clamp(SV.set.fov + (u.dash ? 6 : 0) + (u.running ? 3 : 0) + (onFours(u) && !u.cast ? 9 : 0) + (u.nado > t ? 12 : 0) + CamFeel.zoom.x * 6, 60, 128));
+    hf = rad(clamp(SV.set.fov + (u.dash ? 6 : 0) + (u.running ? 3 : 0) + (onFours(u) && !u.cast ? 9 : 0) + (u.nado > t ? 12 : 0) + clamp(((u.glideV || 0) - 28) * 0.36, 0, 20) + CamFeel.zoom.x * 6, 60, 128));
   G.hf = lerp(G.hf || hf, hf, 1 - Math.exp(-10 * dt));
   cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(G.hf / 2) / Math.max(1.1, cam.aspect) / vz / (u.h.E.zoom && !u.dead ? lerp(1, u.h.E.zoom, Owl.zoom || 0) : 1)));
   cam.updateProjectionMatrix();

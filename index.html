@@ -1914,12 +1914,13 @@ const HEROES = {
     Q: {
       k: 'bandage',
       name: 'Bandage',
-      cd: 7,
+      cd: 8,
+      n: 2,
       range: 14,
       now: 45,
       hps: 35,
       dur: 3,
-      d: 'Tap a teammate to wrap them in bandages: heals 45 right away and 105 more over 3 seconds, and stops bleeding. With no hurt teammate in reach, he wraps himself.',
+      d: 'Tap a teammate to wrap them in bandages: heals 45 right away and 105 more over 3 seconds, and stops bleeding. With no hurt teammate in reach, he wraps himself. Holds 2 bandages.',
     },
     E: {
       k: 'sandbags',
@@ -1929,8 +1930,8 @@ const HEROES = {
       hp: 600,
       dur: 40,
       w: 9.5,
-      h: 3.1,
-      d: 'Drops a wall of sandbags with 600 health that blocks bullets and enemies. Your team can shoot and walk through it, so patch them up behind it. He carries 2, and both can be up at once.',
+      h: 3.5,
+      d: 'Drops a wall of sandbags with 600 health that stops every bullet, from both teams. Enemies cannot walk through it, but your team can. Shoot over the top and crouch to hide. He carries 2, and both can be up at once.',
     },
     X: {
       k: 'oak',
@@ -1938,14 +1939,14 @@ const HEROES = {
       cost: 2000,
       dur: 9,
       aim: 45,
-      r: 17,
-      tall: 13,
+      r: 16 /* the leaves reach a bit further than the acorns */,
+      tall: 19,
       every: 0.14,
       dmg: 60,
       blast: 4,
       heal: 45,
       stay: 7,
-      d: 'An oak tree bursts out of the ground where he looks and rains acorns for 9 seconds. Each one dents the floor and hurts enemies for up to 60. Teammates who touch a fallen acorn eat it and heal 45.',
+      d: 'A giant oak bursts out of the ground where he looks and rains acorns from every branch for 9 seconds. Each one dents the floor and hurts enemies for up to 60. Teammates who touch a fallen acorn eat it and heal 45.',
     },
   },
   giraffe: {
@@ -15805,7 +15806,7 @@ function rayWalls(ox, oy, oz, dx, dy, dz, max, team) {
   let best = max,
     w = null;
   for (const b of G.walls) {
-    if (b.team === team) continue;
+    if (b.team === team && !b.bags) continue;
     const dn = dx * b.nx + dz * b.nz;
     if (Math.abs(dn) < 1e-4) continue;
     const s = ((b.x - ox) * b.nx + (b.z - oz) * b.nz) / dn;
@@ -15903,7 +15904,8 @@ function shootRay(u, ox, oy, oz, dx, dy, dz, max, skip) {
   }
   return { d, hit, head, part, wall, prop, shield };
 }
-function hurtWall(w, n) {
+function hurtWall(w, n, team) {
+  if (w.bags && w.team === team) return; /* stopped, but it does no harm */
   if (w.home) {
     hurtIce(w, n);
     return;
@@ -15987,7 +15989,7 @@ function applyBullets(u, g, bullets) {
       sum.part = sum.part || b.part;
       totals.set(b.hit, sum);
     } else if (b.shield) lidBlock(b.shield, u, b.dmg, b.at, 1);
-    else if (b.wall) hurtWall(b.wall, b.dmg);
+    else if (b.wall) hurtWall(b.wall, b.dmg, u.team);
     else if (b.prop) {
       b.prop.hp -= b.dmg;
       if (u.me) ev('hit', null, b.dmg);
@@ -16826,7 +16828,7 @@ function stepProjs(dt) {
       (hit.team !== p.u.team ? p.onFoe : p.onAlly)(hit, p, spot);
       p.gone = 1;
     } else if (what || p.life <= 0) {
-      if (what === 'wall') hurtWall(w, p.wallDmg || (w.home ? 60 : 0));
+      if (what === 'wall') hurtWall(w, p.wallDmg || (w.home ? 60 : 0), p.u.team);
       (p.end || (() => {}))(p, what);
       p.gone = 1;
     }
@@ -20250,7 +20252,7 @@ function lidBlock(t, src, dmg, at, shots) {
       end = from.map((v, j) => v + dir[j] * r.d);
     lidTell(t, at, end);
     if (r.hit) damage(r.hit, dmg / n, t, { kind: 'ability', gun: a.name, dir, at: [end] });
-    else if (r.wall) hurtWall(r.wall, dmg / n);
+    else if (r.wall) hurtWall(r.wall, dmg / n, t.team);
     else if (r.prop) r.prop.hp -= dmg / n;
   }
   if (t.lidHp <= 0) {
@@ -20982,7 +20984,7 @@ function soldierShot(c, a, from, yaw, pitch) {
   if (r.hit) damage(r.hit, a.dmg, c.u, { kind: 'bullet', gun: a.name, dir, part: r.part, at: [end] });
   else if (r.shield) lidBlock(r.shield, { x: c.x, cy: c.y + 0.8, z: c.z, team: c.team }, a.dmg, end, 1);
   else if (Net.guest) return;
-  else if (r.wall) hurtWall(r.wall, a.dmg);
+  else if (r.wall) hurtWall(r.wall, a.dmg, c.team);
   else if (r.prop) r.prop.hp -= a.dmg;
 }
 /* The host tells everyone where its soldiers stand and how healthy they are. */
@@ -23337,7 +23339,7 @@ const Net = {
   hits(u, g, bullets) {
     const found = new Map();
     for (const b of bullets) {
-      const who = b.hit ? this.id(b.hit) : b.shield ? -10 - this.id(b.shield) : b.wall ? -2 : b.prop ? -3 : null;
+      const who = b.hit ? this.id(b.hit) : b.shield ? -10 - this.id(b.shield) : b.wall ? (b.wall.bags && b.wall.team === u.team ? null : -2) : b.prop ? -3 : null;
       if (who === null) continue;
       const h = found.get(who) || { dmg: 0, crit: 0, part: b.part, d: b.d, at: b.at, n: 0, full: b.full };
       h.dmg += b.dmg;
@@ -26388,6 +26390,9 @@ function warmUp() {
   show(funnelGeo(), funnelMat(1));
   for (const map of [RedEyes.dot(), RedEyes.art()]) s.add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
   s.add(snowLook(5, 5));
+  /* the oak and the sandbags take a moment to build, so do it now and not in the middle of a fight */
+  show(sandbagGeo(HEROES.squirrel.E.w), oakMats().bags());
+  s.add(oakTree());
   for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo(), cheeseRocketGeo(), bazookaGeo(), cheeseBitGeo()]) show(g, critterMat());
   /* splats, so the first one of each does not have to be painted in the middle of a fight */
   for (const map of [...cheeseArt(), ...splatArt(), ...eagleArt().yolk]) {
@@ -30920,29 +30925,221 @@ const bandageGeo = once(() =>
     return g.build();
   }),
 );
-const sandbagGeo = once((w) => {
-  const g = new Geo(),
-    h = HEROES.squirrel.E.h,
-    rows = 3,
-    tall = h / rows,
-    C = ['#c2a36b', '#b3935c', '#cdb07a', '#a88a55'];
-  for (let r = 0; r < rows; r++) {
-    const n = r % 2 ? 4 : 5,
-      long = w / 5;
-    for (let i = 0; i < n; i++) {
-      const x = (i - (n - 1) / 2) * long + (hash3(i, r, 3) - 0.5) * 0.14,
-        y = tall * (r + 0.5),
-        z = (hash3(i, r, 5) - 0.5) * 0.22,
-        turn = (hash3(i, r, 7) - 0.5) * 9,
-        col = C[(i * 3 + r) % 4];
-      g.sph(col, x, y, z, long * 0.56, tall * 0.62, 0.88, 0, turn, (hash3(i, r, 9) - 0.5) * 5);
-      g.box(col, x, y, z, long * 0.7, tall * 0.84, 1.2, 0, turn, 0);
-      /* the seam, and the tied end */
-      g.box('#7d6337', x, y, z - 0.66, long * 0.74, 0.04, 0.12, 0, turn, 0);
-      g.sph('#8f7344', x + long * 0.5, y, z, 0.12, 0.17, 0.17);
-    }
+/* Smooth lumpy shapes for the sandbags and the oak: grids of points that share their edges, with a texture on top. */
+class Mold {
+  constructor() {
+    Object.assign(this, { p: [], t: [], c: [], ix: [], seams: [] });
   }
-  return g.build();
+  /* f(u, v) gives [spot, the middle it wraps around, color, texture x, texture y]. v goes all the way around. */
+  wrap(f, nu, nv) {
+    const from = this.p.length / 3,
+      W = nv + 1,
+      P = [],
+      O = [];
+    for (let i = 0; i <= nu; i++)
+      for (let j = 0; j <= nv; j++) {
+        const [q, o, col, x, y] = f(i / nu, j / nv);
+        P.push(q);
+        O.push(o);
+        this.p.push(...q);
+        this.c.push(...col);
+        this.t.push(x, y);
+        if (j === nv) this.seams.push([from + i * W, from + i * W + nv]);
+      }
+    /* which side is out */
+    const k = (nu >> 1) * W + 1,
+      [a, b, c] = [P[k], P[k + W], P[k + 1]].map((q) => V3(...q)),
+      out = b.sub(a).cross(c.sub(a)).dot(V3(...P[k]).sub(V3(...O[k]))) > 0;
+    for (let i = 0; i < nu; i++)
+      for (let j = 0; j < nv; j++) {
+        const q = from + i * W + j;
+        this.ix.push(...(out ? [q, q + W, q + 1, q + 1, q + W, q + W + 1] : [q, q + 1, q + W, q + 1, q + W + 1, q + W]));
+      }
+    return this;
+  }
+  /* a limb of wood through [x, y, z, thickness]. side is the flat direction across it */
+  limb(points, side, nu, nv, skin, bump = 0) {
+    const line = new THREE.CatmullRomCurve3(points.map((q) => V3(...q))),
+      S = V3(...side).normalize(),
+      ring = [];
+    let long = 0;
+    for (let i = 0; i <= nu; i++) {
+      const u = i / nu,
+        at = line.getPoint(u),
+        N = line.getTangent(u).cross(S).normalize(),
+        k = u * (points.length - 1),
+        a = Math.min(points.length - 2, k | 0);
+      if (i) long += at.distanceTo(ring[i - 1][0]);
+      ring.push([at, N, lerp(points[a][3], points[a + 1][3], smooth(k - a)), long]);
+    }
+    return this.wrap(
+      (u, v) => {
+        const [at, N, r, far] = ring[Math.round(u * nu)],
+          a = v * 6.2832,
+          ridge = bump * (Math.abs(Math.sin(a * 4.5 + noise3(Math.cos(a) * 2, Math.sin(a) * 2, u * 5) * 5)) - 0.5),
+          q = at.clone().addScaledVector(N, Math.cos(a) * r * (1 + ridge)).addScaledVector(S, Math.sin(a) * r * (1 + ridge));
+        return [q.toArray(), at.toArray(), skin(q, ridge / (bump || 1), u), v * Math.max(1, Math.round(points[points.length >> 1][3] * 2.4)), far * 0.17];
+      },
+      nu,
+      nv,
+    );
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setIndex(this.ix);
+    g.computeVertexNormals();
+    /* no line where the two edges meet */
+    const N = g.attributes.normal;
+    for (const [a, b] of this.seams) {
+      const q = V3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+      N.setXYZ(a, q.x, q.y, q.z);
+      N.setXYZ(b, q.x, q.y, q.z);
+    }
+    return g;
+  }
+}
+const shade = (hex, k) => rgb(hex).map((v) => v * k);
+const tiled = (size, paint) => {
+  const t = paintTexture(size, paint);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+};
+/* rough woven cloth: threads going over and under each other */
+const burlapArt = once(() =>
+  tiled(256, (c, S) => {
+    c.fillStyle = '#8d8578';
+    c.fillRect(0, 0, S, S);
+    const n = 32,
+      w = S / n;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const over = (x + y) % 2,
+          k = 0.8 + 0.2 * hash3(over ? x : y, over ? 1 : 2, 3) + 0.1 * hash3(x, y, 4) - 0.08,
+          v = Math.min(255, 238 * k) | 0;
+        c.fillStyle = `rgb(${v},${v * 0.985},${v * 0.95})`;
+        if (over) c.fillRect(x * w + 1.2, y * w - 0.6, w - 2.4, w + 1.2);
+        else c.fillRect(x * w - 0.6, y * w + 1.2, w + 1.2, w - 2.4);
+      }
+    /* stray hairs and dirt */
+    for (let i = 0; i < 90; i++) {
+      const x = hash3(i, 1, 5) * S,
+        y = hash3(i, 2, 5) * S;
+      c.strokeStyle = i % 2 ? 'rgba(255,250,235,.35)' : 'rgba(60,45,25,.3)';
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + (hash3(i, 3, 5) - 0.5) * 22, y + (hash3(i, 4, 5) - 0.5) * 22);
+      c.stroke();
+    }
+  }),
+);
+const sandbagGeo = once((w) => {
+  const m = new Mold(),
+    h = HEROES.squirrel.E.h,
+    rows = 4,
+    tall = h / rows,
+    C = ['#cdb283', '#bfa272', '#d6bd90', '#b59a6c', '#a39a6e'],
+    put = (x, y, z, L, H, D, turn, roll, seed) => {
+      const base = C[(seed * 7) % 5],
+        ct = Math.cos(turn),
+        st = Math.sin(turn),
+        cr = Math.cos(roll),
+        sr = Math.sin(roll),
+        place = (px, py, pz) => {
+          const X = px * cr - py * sr,
+            Y = px * sr + py * cr;
+          return [x + X * ct + pz * st, y + Y, z - X * st + pz * ct];
+        };
+      /* a stuffed pillow: flat on top and below, folds running in from both ends */
+      m.wrap(
+        (u, v) => {
+          const q = u * 2 - 1,
+            a = v * 6.2832,
+            fat = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(q), 3.4)), 0.42),
+            cs = Math.cos(a),
+            sn = Math.sin(a),
+            round = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.72),
+            end = smooth(clamp((Math.abs(q) - 0.45) / 0.5, 0, 1)),
+            fold = Math.sin(a * 9 + seed * 2 + q * 3) * 0.055 * end,
+            lump = (noise3(q * 2.2 + seed * 3, cs * 1.3 + 5, sn * 1.3) - 0.5) * 0.17,
+            r = fat * (1 + fold + lump),
+            dip = -0.05 * (1 - q * q) * Math.max(0, sn),
+            P = place((q * L) / 2, (round(sn) * r * H) / 2 + dip, (round(cs) * r * D) / 2),
+            /* dark down in the gaps between the bags */
+            k = (0.5 + 0.5 * smooth(clamp((sn + 1.05) / 1.1, 0, 1))) * (0.62 + 0.38 * smooth(clamp((1 - Math.abs(q)) / 0.22, 0, 1))) * (0.92 + lump);
+          return [P, place((q * L) / 2, 0, 0), shade(base, 1.45 * k * (0.86 + 0.14 * clamp(P[1] / 1.2, 0, 1))), q * L * 0.42 + seed * 0.37, v * 1.6];
+        },
+        20,
+        18,
+      );
+      /* the sewn edge along the front and the back */
+      for (const s of [-1, 1])
+        m.wrap(
+          (u, v) => {
+            const q = (u * 2 - 1) * 0.9,
+              a = v * 6.2832,
+              fat = Math.pow(1 - Math.pow(Math.abs(q), 3.4), 0.42) * (1 + (noise3(q * 2.2 + seed * 3, s * 1.3 + 5, 0) - 0.5) * 0.17),
+              r = 0.042 * (1 + 0.45 * Math.sin(u * 62)) * Math.min(1, (1 - Math.abs(u * 2 - 1)) * 12 + 0.05),
+              mid = [(q * L) / 2, 0.02, (s * fat * D) / 2];
+            return [place(mid[0], mid[1] + Math.sin(a) * r, mid[2] + Math.cos(a) * r), place(...mid), shade('#8a6d40', 0.9), u * 6, v];
+          },
+          40,
+          4,
+        );
+      /* one end is tied shut with string, with the cloth sticking out */
+      const s = seed % 2 ? 1 : -1;
+      m.wrap(
+        (u, v) => {
+          const a = v * 6.2832,
+            r = (u < 0.35 ? lerp(0.2, 0.09, u / 0.35) : lerp(0.09, 0.25, (u - 0.35) / 0.65)) * (1 + Math.sin(a * 6) * 0.2 * u),
+            X = s * (L / 2 - 0.1 + u * 0.36);
+          return [place(X, Math.sin(a) * r * 0.8 - u * 0.05, Math.cos(a) * r), place(X, 0, 0), u > 0.25 && u < 0.45 ? shade('#5d4524', 1) : shade(base, 1.25 - u * 0.3), v * 0.6, u * 0.4];
+        },
+        8,
+        18,
+      );
+    };
+  let seed = 1;
+  for (let r = 0; r < rows; r++) {
+    const long = w / 5,
+      n = r % 2 ? 4 : 5,
+      deep = 1.75 - r * 0.17;
+    for (let i = 0; i < n; i++, seed++)
+      put(
+        (i - (n - 1) / 2) * long + (hash3(i, r, 3) - 0.5) * 0.12,
+        tall * (r + 0.47),
+        (hash3(i, r, 5) - 0.5) * 0.2,
+        long * 1.07,
+        tall * 1.16,
+        deep,
+        (hash3(i, r, 7) - 0.5) * 0.13,
+        (hash3(i, r, 9) - 0.5) * 0.07,
+        seed,
+      );
+    /* bags laid the other way close off the ends of every second row */
+    if (r % 2) for (const s of [-1, 1]) put(s * long * 2.22, tall * (r + 0.47), 0, deep * 0.95, tall * 1.12, long * 0.62, 1.5708 + s * 0.06, 0, seed++);
+  }
+  /* two that slid off and lean on the bottom, and sand that ran out */
+  put(-w * 0.31, 0.42, 1.35, 1.9, 0.8, 1.05, 0.25, 0.05, seed++);
+  put(w * 0.4, 0.42, 1.25, 1.8, 0.8, 1.0, -0.5, -0.06, seed++);
+  for (const [x, z, r] of [
+    [-0.4, -1.05, 0.95],
+    [w * 0.33, -1, 0.7],
+    [-w * 0.42, -0.9, 0.6],
+  ])
+    m.wrap(
+      (u, v) => {
+        const a = v * 6.2832,
+          q = u * r * (1 + 0.16 * Math.sin(a * 3 + x));
+        return [[x + Math.cos(a) * q * 1.3, 0.32 * (r + 0.2) * Math.pow(1 - u, 1.6) + 0.02, z + Math.sin(a) * q], [x, -2, z], shade('#e2c78f', 0.8 + 0.2 * hash3(Math.round(u * 8), Math.round(v * 20), 2)), Math.cos(a) * u * 0.2, Math.sin(a) * u * 0.2];
+      },
+      8,
+      20,
+    );
+  return m.build();
 });
 const acornGeo = once(() => {
   const g = new Geo();
@@ -30967,36 +31164,302 @@ const dentGeo = once(() => {
   for (let i = 0; i < 5; i++) g.box('#2e241b', Math.cos(i * 1.3) * 1.15, 0.03, Math.sin(i * 1.3) * 1.15, 0.6, 0.02, 0.06, 0, -i * 74.5);
   return g.build();
 });
-const oakGeo = once((tall) => {
-  const g = new Geo(),
-    B = ['#6b4a2c', '#5a3d23', '#7a5733'],
-    L = ['#3f8a35', '#57a344', '#2f7230', '#6db450'];
-  /* roots, a fat trunk with bark, and branches */
-  for (let i = 0; i < 7; i++) {
-    const a = i * 0.9;
-    g.sph(B[i % 3], Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5, 1.25, 0.42, 0.42, 0, (-a * 180) / Math.PI, 0);
-  }
-  g.add('cyl:0.62', B[0], 0, tall * 0.33, 0, 1.25, tall * 0.68, 1.25);
-  for (let i = 0; i < 16; i++) {
-    const a = i * 0.393,
-      r = 1.12 - (i % 4) * 0.05;
-    g.box(B[1 + (i % 2)], Math.cos(a) * r, tall * (0.2 + (i % 4) * 0.08), Math.sin(a) * r, 0.16, tall * 0.26, 0.2, 0, (-a * 180) / Math.PI, 3);
-  }
-  g.sph('#24170d', 0, tall * 0.34, -1.02, 0.34, 0.5, 0.2); /* somebody lives in there */
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.257;
-    g.cyl(B[i % 3], Math.cos(a) * 1.5, tall * 0.66, Math.sin(a) * 1.5, 0.3, 4, Math.sin(a) * 52, 0, -Math.cos(a) * 52);
-  }
-  for (let i = 0; i < 34; i++) {
-    const a = i * 2.4,
-      q = Math.sqrt((i + 0.5) / 34),
-      y = tall * 0.8 + (1 - q * q) * 3.2 + (hash3(i, 1, 8) - 0.5) * 1.4,
-      r = 1.7 + hash3(i, 2, 8) * 0.8;
-    g.add('low', L[i % 4], Math.cos(a) * q * 5.6, y, Math.sin(a) * q * 5.6, r, r * 0.78, r, i * 31, i * 57);
-  }
-  for (let i = 0; i < 12; i++) g.sph('#c98a3c', Math.cos(i * 2.4) * (2 + (i % 4)), tall * 0.72 + (i % 3) * 0.3, Math.sin(i * 2.4) * (2 + (i % 4)), 0.24, 0.32, 0.24);
-  return g.build();
+/* ---------- the oak ----------
+   Real bark, branches that reach all the way out, and thousands of leaves. Somebody lives in the trunk. */
+const barkArt = once(() =>
+  tiled(256, (c, S) => {
+    c.fillStyle = '#b9b0a4';
+    c.fillRect(0, 0, S, S);
+    /* long plates with deep cracks between them */
+    for (let i = 0; i < 150; i++) {
+      const x = hash3(i, 1, 6) * S,
+        y = hash3(i, 2, 6) * S,
+        long = 26 + hash3(i, 3, 6) * 60,
+        v = 175 + hash3(i, 4, 6) * 80;
+      for (const [ox, oy] of [
+        [0, 0],
+        [-S, 0],
+        [0, -S],
+        [-S, -S],
+      ]) {
+        c.strokeStyle = 'rgba(38,28,20,.75)';
+        c.lineWidth = 15;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(x + ox, y + oy);
+        c.quadraticCurveTo(x + ox + (hash3(i, 5, 6) - 0.5) * 16, y + oy + long / 2, x + ox + (hash3(i, 6, 6) - 0.5) * 10, y + oy + long);
+        c.stroke();
+        c.strokeStyle = `rgb(${v},${v * 0.95},${v * 0.88})`;
+        c.lineWidth = 9.5;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,250,240,.22)';
+        c.lineWidth = 2.5;
+        c.stroke();
+      }
+    }
+  }),
+);
+/* a twig full of oak leaves with their round lobes */
+const oakLeafArt = once(() => {
+  const t = paintTexture(256, (c, S) => {
+    const leaf = (x, y, turn, size, hue) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(turn);
+      c.scale(size, size);
+      const g = c.createLinearGradient(-10, 0, 12, -50);
+      g.addColorStop(0, `hsl(${hue},48%,${54}%)`);
+      g.addColorStop(1, `hsl(${hue - 8},52%,${76}%)`);
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, 0);
+      for (const s of [1, -1]) {
+        const at = s > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0];
+        for (const k of at) {
+          const w = [9, 14, 15, 10][k],
+            b = -8 - k * 13;
+          if (s > 0) c.bezierCurveTo(s * w * 1.5, b + 4, s * w * 1.5, b - 11, s * 4.5, b - 11);
+          else c.bezierCurveTo(s * w * 1.5, b - 11, s * w * 1.5, b + 4, s * 4.5, b + 3);
+        }
+        if (s > 0) c.quadraticCurveTo(0, -70, -4.5, -58);
+      }
+      c.closePath();
+      c.fill();
+      c.strokeStyle = 'rgba(30,60,15,.55)';
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.strokeStyle = 'rgba(245,255,205,.65)';
+      c.lineWidth = 1.7;
+      c.beginPath();
+      c.moveTo(0, 4);
+      c.lineTo(0, -58);
+      for (let k = 0; k < 4; k++)
+        for (const s of [-1, 1]) {
+          c.moveTo(0, -8 - k * 13);
+          c.lineTo(s * 9, -17 - k * 13);
+        }
+      c.stroke();
+      c.restore();
+    };
+    c.strokeStyle = '#6b4a2c';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(S / 2, S - 6);
+    c.quadraticCurveTo(S / 2 + 10, S * 0.6, S / 2 - 4, S * 0.36);
+    c.stroke();
+    for (let i = 0; i < 15; i++) {
+      const k = i / 14,
+        s = i % 2 ? 1 : -1;
+      leaf(S / 2 + s * 4, S * (0.9 - k * 0.52), s * (1.75 - k * 1.45) + (hash3(i, 1, 9) - 0.5) * 0.5, 1.18 + hash3(i, 2, 9) * 0.35, 92 + hash3(i, 3, 9) * 22);
+    }
+    leaf(S / 2 - 4, S * 0.38, 0, 1.35, 98);
+  });
+  t.anisotropy = 4;
+  return t;
 });
+const oakMats = once(() => {
+  const leaves = new THREE.MeshStandardMaterial({ map: oakLeafArt(), vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+  return {
+    bark: new THREE.MeshStandardMaterial({ map: barkArt(), bumpMap: barkArt(), bumpScale: 0.09, vertexColors: true, roughness: 0.95 }),
+    leaves,
+    bags: () => new THREE.MeshStandardMaterial({ map: burlapArt(), bumpMap: burlapArt(), bumpScale: 0.025, vertexColors: true, roughness: 1 }),
+  };
+});
+/* wide is how far the leaves reach. Everything is built once and used for every oak after that */
+const oakParts = once(() => {
+  const { tall, r } = HEROES.squirrel.X,
+    wide = r + 1.5,
+    wood = new Mold(),
+    deco = new Geo(),
+    R = (i, k) => hash3(i, k, 21),
+    bark = (q, ridge) => {
+      const moss = clamp((noise3(q.x * 0.9, q.y * 0.5, q.z * 0.9) - 0.5) * 3.2 + (q.z > 0 ? 0.25 : -0.2) - q.y * 0.035, 0, 0.85),
+        k = 0.78 + ridge * 0.5 + 0.2 * noise3(q.x * 2, q.y, q.z * 2),
+        a = shade('#b98d62', k),
+        b = shade('#86a848', k);
+      return a.map((v, i) => lerp(v, b[i], moss));
+    },
+    tips = [];
+  /* a trunk that spreads out at the bottom and leans a little */
+  wood.limb(
+    [
+      [0, -1.5, 0, 3.6],
+      [0, 0.4, 0, 2.7],
+      [0.1, 2.5, 0.05, 1.95],
+      [0.25, 5.5, 0.1, 1.65],
+      [0.1, 8.5, 0, 1.6],
+      [-0.1, 11.5, -0.1, 1.3],
+      [0, 15, 0, 0.75],
+      [0, tall + 1, 0, 0.3],
+    ],
+    [0, 0, 1],
+    54,
+    44,
+    bark,
+    0.2,
+  );
+  /* roots that crawl over the ground */
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.698 + (R(i, 1) - 0.5) * 0.4,
+      b = a + (R(i, 2) - 0.5) * 0.9,
+      far = 4.6 + R(i, 3) * 2.4,
+      at = (ang, d, y, t) => [Math.cos(ang) * d, y, Math.sin(ang) * d, t];
+    wood.limb([at(a, 1.3, 1.7, 0.85), at(a, 2.7, 0.55, 0.62), at((a + b) / 2, far * 0.66, 0.32, 0.4), at(b, far * 0.86, 0.12, 0.26), at(b, far, -0.35, 0.1)], [-Math.sin(a), 0, Math.cos(a)], 16, 14, bark, 0.16);
+  }
+  /* two rings of big branches. Each one splits twice on its way out */
+  for (let i = 0; i < 13; i++) {
+    const low = i < 8,
+      a = (low ? (i / 8) * 6.283 : (i / 5) * 6.283 + 0.4) + (R(i, 4) - 0.5) * 0.3,
+      reach = low ? wide * (0.72 + R(i, 5) * 0.14) : wide * 0.45,
+      y0 = low ? 7.4 + R(i, 6) * 2.4 : 11.5 + R(i, 6) * 1.5,
+      y1 = low ? tall * 0.68 + R(i, 7) * 1.6 : tall * 0.95 + R(i, 7) * 2,
+      side = [-Math.sin(a), 0, Math.cos(a)],
+      at = (k, dy = 0, off = 0) => [Math.cos(a + off) * reach * k, lerp(y0, y1, Math.pow(k, 0.7)) + dy, Math.sin(a + off) * reach * k];
+    wood.limb([[...at(0.02, -0.5), low ? 0.95 : 0.7], [...at(0.25, 0.2), low ? 0.72 : 0.5], [...at(0.55, 0.5, 0.05), low ? 0.46 : 0.32], [...at(0.8, 0.1, -0.03), 0.27], [...at(1, 0.5), 0.08]], side, 20, 12, bark, 0.12);
+    tips.push(at(1, 0.5), at(0.7, 0.6));
+    for (const [k, s] of [
+      [0.42, 1],
+      [0.62, -1],
+    ]) {
+      const b = a + s * (0.5 + R(i, 8) * 0.25),
+        from = at(k, 0.4, 0.02),
+        far = reach * (1.12 - k) * 0.85,
+        end = [from[0] + Math.cos(b) * far, from[1] + 1.4 + R(i, 9), from[2] + Math.sin(b) * far];
+      wood.limb([[...from, 0.32], [lerp(from[0], end[0], 0.5), from[1] + 0.5, lerp(from[2], end[2], 0.5), 0.2], [...end, 0.05]], [-Math.sin(b), 0, Math.cos(b)], 9, 8, bark, 0.1);
+      tips.push(end);
+    }
+  }
+  /* the leaves: soft dark clumps inside, and twigs of real leaves all over them */
+  const clump = new Mold(),
+    P = [],
+    N = [],
+    T = [],
+    K = [],
+    I = [],
+    clumps = [];
+  for (let i = 0; i < 62; i++) {
+    const a = i * 2.39996,
+      q = Math.sqrt((i + 0.4) / 62),
+      dome = Math.sqrt(Math.max(0, 1 - q * q));
+    clumps.push([Math.cos(a) * q * (wide - 2.3), tall * 0.72 + dome * 7 + (R(i, 11) - 0.5) * 1.8, Math.sin(a) * q * (wide - 2.3), 2.5 + R(i, 12) * 0.9]);
+  }
+  for (const [x, y, z] of tips) clumps.push([x, y + 0.4, z, 2.1]);
+  clumps.forEach(([x, y, z, r0], n) => {
+    /* they never reach past the edge */
+    const out = Math.hypot(x, z) + r0 * 0.8;
+    if (out > wide) {
+      x *= (wide - r0 * 0.8) / (out - r0 * 0.8);
+      z *= (wide - r0 * 0.8) / (out - r0 * 0.8);
+    }
+    const lit = clamp((y - tall * 0.6) / 10, 0, 1);
+    clump.wrap(
+      (u, v) => {
+        const b = u * 3.1416,
+          a = v * 6.2832,
+          d = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)],
+          r = r0 * 0.8 * (0.8 + 0.45 * noise3(d[0] * 2 + n, d[1] * 2, d[2] * 2));
+        return [[x + d[0] * r, y + d[1] * r * 0.72, z + d[2] * r], [x, y, z], shade('#3f6b2a', 0.5 + 0.35 * lit + 0.25 * d[1]), 0, 0];
+      },
+      8,
+      12,
+    );
+    for (let i = 0; i < 23; i++) {
+      const up = 1 - ((i + 0.5) / 23) * 1.75,
+        a = i * 2.39996 + n,
+        f = Math.sqrt(1 - up * up),
+        d = V3(Math.cos(a) * f, up, Math.sin(a) * f),
+        s = 1.25 + R(i + n * 23, 13) * 0.7,
+        o = V3(x, y, z).add(d.clone().multiply(V3(r0 * 0.82, r0 * 0.6, r0 * 0.82))),
+        /* the twig points out and hangs a little, and turns any way around */
+        Y = d.clone().add(V3((R(i, n) - 0.5) * 1.5, 0.15 + (R(i, n + 90) - 0.5) * 0.9, (R(n, i) - 0.5) * 1.5)).normalize(),
+        X_ = Y.clone().cross(V3(R(i, 15) - 0.5, R(n, 16) - 0.5, R(i + n, 17) - 0.5)).normalize(),
+        k0 = P.length / 3,
+        tone = shade(['#6fae3f', '#5c9a38', '#86bf4c', '#4f8a35', '#a3c653'][(i * 3 + n) % 5], 0.62 + 0.3 * lit + 0.22 * Math.max(0, up)),
+        /* lit like one big round shape, so it looks soft */
+        L = d.clone().multiplyScalar(0.7).add(V3(x / wide, 0.55, z / wide)).normalize();
+      for (const [sx, sy] of [
+        [-1, 0],
+        [1, 0],
+        [1, 2],
+        [-1, 2],
+      ]) {
+        const q = o.clone().addScaledVector(X_, sx * s).addScaledVector(Y, (sy - 0.7) * s);
+        P.push(q.x, q.y, q.z);
+        N.push(L.x, L.y, L.z);
+        T.push((sx + 1) / 2, sy / 2);
+        K.push(...tone);
+      }
+      I.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3);
+    }
+  });
+  const leaves = new THREE.BufferGeometry();
+  leaves.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  leaves.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  leaves.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2));
+  leaves.setAttribute('color', new THREE.Float32BufferAttribute(K, 3));
+  leaves.setIndex(I);
+  /* acorns still hanging, all the way out to the edge */
+  for (let i = 0; i < 46; i++) {
+    const a = i * 2.4,
+      q = Math.sqrt((i + 1) / 47) * (wide - 2),
+      y = tall * 0.6 + R(i, 18) * 1.4,
+      x = Math.cos(a) * q,
+      z = Math.sin(a) * q;
+    deco.cyl('#5a3d23', x, y + 0.8, z, 0.035, 1);
+    deco.sph('#c98a3c', x, y, z, 0.3, 0.4, 0.3);
+    deco.add('dome', '#6b4522', x, y + 0.1, z, 0.36, 0.3, 0.36);
+  }
+  /* his house: a round door with a green cross, a porch, a lit window, and a lantern */
+  const front = -1.84;
+  deco.cyl('#3a2614', 0.12, 3.1, front, 0.86, 0.34, 90);
+  deco.cyl('#a8703c', 0.12, 3.1, front - 0.1, 0.72, 0.3, 90);
+  for (let i = 0; i < 4; i++) deco.box('#7d5028', 0.12 - 0.45 + i * 0.3, 3.1, front - 0.26, 0.035, 1.25 - Math.abs(i - 1.5) * 0.22, 0.02);
+  deco.box('#2fa85a', 0.12, 3.2, front - 0.27, 0.52, 0.17, 0.05);
+  deco.box('#2fa85a', 0.12, 3.2, front - 0.27, 0.17, 0.52, 0.05);
+  deco.sph('#ffcf4a', 0.62, 2.95, front - 0.3, 0.07);
+  for (let i = 0; i < 4; i++) deco.box(i % 2 ? '#5e3c1f' : '#6b4524', 0.12, 2.2, front - 0.02 - i * 0.28, 2.1, 0.13, 0.26);
+  for (const x of [-0.8, 1.04]) deco.box('#4a2f18', x, 1.85, front - 0.3, 0.12, 0.75, 0.12, 30);
+  for (let i = 0; i < 6; i++) deco.box('#5e3c1f', -1.25 - i * 0.05, 0.4 + i * 0.34, front - 0.35 + i * 0.04, 0.75, 0.08, 0.3);
+  deco.cyl('#3a2614', 0.35, 6.1, -1.45, 0.56, 0.3, 90);
+  deco.cyl('#ffe08a', 0.35, 6.1, -1.5, 0.44, 0.3, 90);
+  deco.box('#3a2614', 0.35, 6.1, -1.66, 0.07, 0.9, 0.05);
+  deco.box('#3a2614', 0.35, 6.1, -1.66, 0.9, 0.07, 0.05);
+  deco.box('#3a2614', 1.2, 4.05, front + 0.1, 0.07, 0.07, 1.5);
+  deco.box('#ffd65e', 1.2, 3.6, front - 0.62, 0.22, 0.32, 0.22);
+  deco.box('#3a2614', 1.2, 3.8, front - 0.62, 0.3, 0.06, 0.3);
+  /* mushrooms, tufts of grass, and turned up dirt around the roots */
+  for (let i = 0; i < 12; i++) {
+    const a = i * 0.52 + R(i, 19) * 0.4,
+      q = 3.4 + R(i, 20) * 2.2,
+      k = 0.6 + R(i, 22) * 0.7,
+      x = Math.cos(a) * q,
+      z = Math.sin(a) * q;
+    deco.cyl('#f3ead8', x, 0.25 * k, z, 0.1 * k, 0.5 * k);
+    deco.add('dome', i % 3 ? '#d9452f' : '#c98a3c', x, 0.45 * k, z, 0.34 * k, 0.32 * k, 0.34 * k);
+    if (i % 3) for (let j = 0; j < 4; j++) deco.sph('#fffbe8', x + Math.cos(j * 1.6) * 0.2 * k, 0.65 * k, z + Math.sin(j * 1.6) * 0.2 * k, 0.045 * k);
+  }
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.4,
+      q = 2.8 + Math.sqrt(R(i, 23)) * 4.6;
+    if (i % 3) deco.add('cyl:0.02', ['#5c9a38', '#7db548', '#4f8a35'][i % 3], Math.cos(a) * q, 0.3, Math.sin(a) * q, 0.07, 0.7 + R(i, 24) * 0.5, 0.07, (R(i, 25) - 0.5) * 50, 0, (R(i, 26) - 0.5) * 50);
+    else deco.add('low', i % 2 ? '#5a4632' : '#6f5840', Math.cos(a) * q, 0.05, Math.sin(a) * q, 0.45 + R(i, 27) * 0.5, 0.22 + R(i, 28) * 0.25, 0.45, 0, i * 40);
+  }
+  return { wood: wood.build(), clump: clump.build(), leaves, deco: deco.build() };
+});
+function oakTree() {
+  const { wood, clump, leaves, deco } = oakParts(),
+    { bark, leaves: leafy } = oakMats(),
+    root = new THREE.Group(),
+    crown = new THREE.Group(),
+    inner = new THREE.Mesh(clump, critterMat()),
+    trunk = new THREE.Mesh(wood, bark),
+    bits = new THREE.Mesh(deco, critterMat());
+  inner.castShadow = trunk.castShadow = trunk.receiveShadow = bits.castShadow = true;
+  crown.add(inner, new THREE.Mesh(leaves, leafy));
+  root.add(trunk, bits, crown);
+  root.crown = crown;
+  return root;
+}
 const Medic = {
   /* A big jump that ends right next to a teammate. Yours goes to whoever you are looking at. */
   leap(u, pal) {
@@ -31065,7 +31528,7 @@ const Medic = {
       floor = groundY(x, u.y + 1, z),
       y = u.y - floor > 5 ? u.y : floor,
       m = new THREE.Group(),
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+      mat = oakMats().bags(),
       pile = new THREE.Mesh(sandbagGeo(a.w), mat);
     pile.castShadow = pile.receiveShadow = true;
     m.add(pile);
@@ -31078,7 +31541,7 @@ const Medic = {
     const mine = G.walls.filter((w) => w.u === u && w.bags && !w.gone);
     if (mine.length >= a.n) mine[0].until = 0;
     u.bagN = ((u.bagN || 0) % 9) + 1;
-    G.walls.push({ u, bags: u.bagN, born: G.t, team: u.team, x, y: y - 0.3, z, nx: fx, nz: fz, w: a.w, h: a.h + 0.3, hp: a.hp, max: a.hp, until: G.t + a.dur, m });
+    G.walls.push({ u, bags: u.bagN, born: G.t, team: u.team, x, y: y - 0.3, z, nx: fx, nz: fz, w: a.w, h: a.h + 0.15, hp: a.hp, max: a.hp, until: G.t + a.dur, m });
     SND.play('slam', u.me ? undefined : x, z, 0.5, { pitch: 1.3 });
     for (let i = 0; i < 6; i++) FX.puff(x + fz * (i - 2.5) * 1.7, y + 0.5, z - fx * (i - 2.5) * 1.7, 3, 0.6, '#d8c08c', 0.5, 1);
   },
@@ -31121,10 +31584,14 @@ const Medic = {
       z = p.z + Math.cos(u.yaw) * back,
       y = Math.max(groundY(x, p.y + 1.5, z), MAP.def.killY),
       m = new THREE.Group(),
-      tree = new THREE.Mesh(oakGeo(a.tall), critterMat()),
+      tree = oakTree(),
+      /* under a roof it stays lower, so the leaves are still in the room */
+      room = rayWorld(x, y + 2, z, 0, 1, 0, 40) + 2,
+      squat = clamp(room / (a.tall + 5), 0.62, 1),
       nuts = [];
-    tree.castShadow = true;
+    m.squat = squat;
     tree.scale.setScalar(0.01);
+    tree.rotation.y = u.yaw + Math.PI; /* the front door faces him */
     m.add(tree);
     u.oakN = (u.oakN || 0) + 1;
     let n = 0,
@@ -31151,9 +31618,29 @@ const Medic = {
           sink = clamp((age - a.dur) / 0.8, 0, 1);
         /* up with a bounce, shaking while it drops them, and back into the ground */
         tree.visible = sink < 1;
-        tree.scale.setScalar(Math.max(0.01, grow < 1 ? grow * grow * 1.15 : 1 + 0.15 * Math.exp(-(age - 0.45) * 7) * Math.cos((age - 0.45) * 16)));
-        tree.position.y = -sink * sink * (a.tall + 6);
-        tree.rotation.set(Math.sin(age * 19) * 0.018, 0, Math.cos(age * 23) * 0.018);
+        const size = Math.max(0.01, grow < 1 ? grow * grow * 1.12 : 1 + 0.12 * Math.exp(-(age - 0.45) * 7) * Math.cos((age - 0.45) * 16)),
+          busy = age < a.dur ? 1 : 0.4;
+        tree.scale.set(size, size * squat, size);
+        tree.position.y = -sink * sink * (a.tall + 10);
+        /* the leaves shake more than the trunk does */
+        tree.crown.rotation.set(Math.sin(age * 17) * 0.012 * busy, Math.sin(age * 2.1) * 0.015, Math.cos(age * 21) * 0.012 * busy);
+        if (age < a.dur && Math.random() < dt * 26) {
+          const q = rnd(6.283),
+            d = Math.sqrt(Math.random()) * a.r;
+          FX.burst(x + Math.cos(q) * d, y + a.tall * 0.62 * squat, z + Math.sin(q) * d, pick(['#6fae3f', '#86bf4c', '#a3c653', '#d9b04a']), 1, 2.5, 2.2, 5);
+        }
+        /* you walk around the trunk, not through it */
+        if (grow >= 1 && !sink)
+          for (const e of G.units) {
+            const dx = e.x - x,
+              dz = e.z - z,
+              l = Math.hypot(dx, dz) || 1,
+              gap = 1.9 + e.r;
+            if (e.dead || l >= gap || e.y > y + 9 || e.y < y - 3) continue;
+            const nx = x + (dx / l) * gap,
+              nz = z + (dz / l) * gap;
+            if (!hitBox(nx, e.y + 0.1, nz, e.r, Math.min(e.h1, 6) - 0.2, walkTeam(e))) Object.assign(e, { x: nx, z: nz });
+          }
         if (sink > 0) zone.r = 0; /* safe to walk here again */
         while (G.t > next && age < a.dur) {
           next += a.every;
@@ -31168,20 +31655,24 @@ const Medic = {
   drop(u, a, zone, nuts, i, turn) {
     /* everybody's screen picks the same spots. Every third one comes down on an enemy */
     const way = Net.turn(hash3(i, turn, 1) * 6.283),
-      far = 2 + Math.sqrt(hash3(i, turn, 2)) * (a.r - 2),
+      far = 3 + Math.sqrt(hash3(i, turn, 2)) * (a.r - 3),
       foes = i % 3 ? [] : enemies(u).filter((e) => !e.safe && Math.hypot(e.x - zone.x, e.z - zone.z) < a.r),
       e = foes[(i / 3) % foes.length | 0],
-      x = e ? e.x + e.vx * 0.3 : zone.x + Math.cos(way) * far,
-      z = e ? e.z + e.vz * 0.3 : zone.z + Math.sin(way) * far,
+      dx = e ? e.x + e.vx * 0.3 - zone.x : Math.cos(way) * far,
+      dz = e ? e.z + e.vz * 0.3 - zone.z : Math.sin(way) * far,
+      k = Math.min(1, a.r / (Math.hypot(dx, dz) || 1)),
+      x = zone.x + dx * k,
+      z = zone.z + dz * k,
+      top = a.tall * 0.68 * zone.m.squat,
       floor = groundY(x, (e ? e.y : zone.y) + 3, z);
     if (floor < zone.y - 12) return; /* over an edge */
     const m = new THREE.Mesh(acornGeo(), critterMat());
     m.scale.setScalar(1.5);
     m.castShadow = true;
-    m.position.set(x - zone.x, a.tall - 2, z - zone.z);
+    m.position.set(x - zone.x, top, z - zone.z);
     zone.m.add(m);
-    nuts.push({ m, x, z, y: zone.y + a.tall - 2, vy: -6, floor, age: 0, spin: rnd(-9, 9) });
-    if (Math.random() < 0.4) FX.burst(x, zone.y + a.tall - 2, z, pick(['#57a344', '#3f8a35', '#6db450']), 3, 4, 1.1, 9);
+    nuts.push({ m, x, z, y: zone.y + top, vy: -10, floor, age: 0, spin: rnd(-9, 9) });
+    if (Math.random() < 0.4) FX.burst(x, zone.y + top, z, pick(['#57a344', '#3f8a35', '#6db450']), 3, 4, 1.1, 9);
   },
   acorn(u, a, zone, q, dt) {
     q.age += dt;
@@ -36957,7 +37448,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 10,
+const PARTY_VERSION = 11,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

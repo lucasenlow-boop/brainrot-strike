@@ -1917,35 +1917,43 @@ const HEROES = {
       d: 'Near a teammate he moves 10% faster, and everyone in the huddle takes 10% less damage.',
     },
     Q: {
-      k: 'toss',
-      name: 'Fish Toss',
-      cd: 8,
-      n: 2,
-      heal: 110,
-      self: 50,
-      slap: 60,
-      d: 'Throws a fish that heals a teammate for 110. It also slaps enemies for 60. If it misses or slaps someone, he heals for 50. Holds 2 charges.',
+      k: 'fishCannon',
+      name: 'Fish Cannon',
+      cd: 6,
+      n: 3,
+      heal: 80,
+      self: 25,
+      dmg: 35,
+      kb: 82,
+      wall: 60,
+      d: 'Fires a big fish out of a cannon. It heals a teammate for 80. It hits an enemy for 35 and sends them flying, and slamming into a wall hurts them for 60 more. He heals 25 for every fish that lands on someone. Holds 3 shots.',
     },
     E: {
       k: 'igloo',
       name: 'Igloo',
-      cd: 18,
-      dur: 5,
-      r: 7.5,
-      cut: 0.6,
-      hps: 35,
+      cd: 24,
+      dur: 14,
+      r: 8,
+      block: 60,
+      hps: 20,
       dmg: 85,
       kb: 52,
       again: 'Burst',
-      d: 'Builds an igloo for 5 seconds. Shots from outside do 60% less to your team inside, and they heal 35 per second. Press again to burst it for 85 damage to every enemy close.',
+      d: 'Builds an igloo that stays for 14 seconds and heals your team inside for 20 per second. Your team can shoot out of it. The ice stops enemy shots, but every block breaks on its own after 60 damage, so they can blast holes in it. Press again to burst whatever is left into the enemies around it, for up to 85 damage.',
     },
     X: {
-      k: 'army',
+      k: 'nest',
       name: 'The Children',
       cost: 2100,
-      n: 9,
-      again: 'Boom',
-      d: 'Nine baby penguins run out from under him, find the nearest enemy, and explode. Press again to set them all off at once.',
+      n: 6,
+      hp: 100,
+      hatch: 1.5,
+      dur: 12,
+      dmg: 9,
+      every: 0.5,
+      most: 2,
+      speed: 20,
+      d: 'Drops 6 eggs that hatch into baby penguins with 100 health each. They run at your enemies, jump on their heads, and peck them for 9 damage twice a second until the 12 seconds are up. The only way to get rid of one is to shoot it off or melee it.',
     },
   },
   crocodile: {
@@ -14801,7 +14809,6 @@ class Unit {
       still: 0,
       ambush: 0,
       huddle: 0,
-      igloo: null /* the one he is standing in */,
       rammed: new Map(),
       ultT: 0,
       streak: 0,
@@ -15142,7 +15149,8 @@ function rayWalls(ox, oy, oz, dx, dy, dz, max, team) {
       w = b;
     }
   }
-  return [best, w];
+  const [far, block] = rayIce(ox, oy, oz, dx, dy, dz, best, team);
+  return block ? [far, block] : [best, w];
 }
 function rayUnit(u, ox, oy, oz, dx, dy, dz, max, pad = 0) {
   const r = u.r + 0.15 + pad,
@@ -15227,6 +15235,10 @@ function shootRay(u, ox, oy, oz, dx, dy, dz, max, skip) {
   return { d, hit, head, part, wall, prop, shield };
 }
 function hurtWall(w, n) {
+  if (w.home) {
+    hurtIce(w, n);
+    return;
+  }
   w.hp -= n;
   w.flash = 1;
   if (w.hp <= 0) w.until = 0;
@@ -15435,7 +15447,19 @@ function melee(u) {
         best = e;
       }
     }
-  if (!best) return;
+  /* knock a baby penguin off your own head first, and chop at ice if there is nobody to hit */
+  const pest = G.props.find((q) => q.bird && q.on === u && q.hp > 0);
+  if (pest) {
+    if (!Net.guest) pest.hp -= 55;
+    FX.burst(pest.x, pest.y + 1, pest.z, '#fff3dc', 8, 12, 0.3);
+    SND.play('thwack', u.me ? undefined : u.x, u.z);
+    return;
+  }
+  if (!best) {
+    const ice = rayIce(u.x, u.eyeY, u.z, ...u.dir(), CFG.melee.range, u.team)[1];
+    if (ice) hurtIce(ice, CFG.melee.dmg * 1.5);
+    return;
+  }
   const c = u.h.claws;
   damage(best, CFG.melee.dmg + (u.gun.does.stab || 0), u, {
     kind: 'melee',
@@ -16000,7 +16024,10 @@ function area(u, x, y, z, r, dmg, o = {}) {
   for (const e of enemies(u)) {
     const d = Math.hypot(e.x - x, e.cy - y, e.z - z) - e.r;
     if (d < r && (o.through || los(x, y + 0.6, z, e.x, e.cy, e.z))) {
-      damage(e, dmg * (o.flat ? 1 : 1 - 0.4 * clamp(d / r, 0, 1)), u, {
+      /* ice in between takes most of it */
+      const l = Math.hypot(e.x - x, e.cy - y - 0.6, e.z - z) || 1,
+        ice = rayIce(x, y + 0.6, z, (e.x - x) / l, (e.cy - y - 0.6) / l, (e.z - z) / l, l, u.team)[1];
+      damage(e, dmg * (ice ? 0.35 : 1) * (o.flat ? 1 : 1 - 0.4 * clamp(d / r, 0, 1)), u, {
         kind: 'ability',
         gun: o.name,
         blast: 1,
@@ -16011,6 +16038,7 @@ function area(u, x, y, z, r, dmg, o = {}) {
     }
   }
   for (const p of G.props) if (p.team !== u.team && Math.hypot(p.x - x, p.z - z) < r) p.hp -= dmg;
+  for (const c of G.zones) if (c.ice && c.team !== u.team) for (const b of c.ice) if (Math.hypot(b.x - x, b.y - y, b.z - z) < r) hurtIce(b, dmg);
   return hit;
 }
 
@@ -16127,7 +16155,7 @@ function stepProjs(dt) {
       (hit.team !== p.u.team ? p.onFoe : p.onAlly)(hit, p, spot);
       p.gone = 1;
     } else if (what || p.life <= 0) {
-      if (what === 'wall') hurtWall(w, p.wallDmg || 0);
+      if (what === 'wall') hurtWall(w, p.wallDmg || (w.home ? 60 : 0));
       (p.end || (() => {}))(p, what);
       p.gone = 1;
     }
@@ -18515,85 +18543,158 @@ const AB = {
     return true;
   },
 
-  toss(u, a) {
+  fishCannon(u, a) {
     shootBall(u, {
-      col: '#9fb6c6',
-      size: 0.32,
-      long: 2.8,
-      v: 105,
-      up: 4,
-      g: 22,
-      life: 1,
-      trail: '#d5e6f0',
-      onAlly(e) {
+      shape: new THREE.Mesh(fishGeo(), critterMat()),
+      face: 1,
+      v: 120,
+      up: 3,
+      g: 20,
+      life: 1.4,
+      pad: 0.8,
+      wallDmg: 90,
+      trail: '#bfe6f5',
+      quiet: 1,
+      onAlly(e, p) {
         heal(e, a.heal, u);
-        FX.burst(e.x, e.cy, e.z, '#7dff9a', 14, 8, 0.6, -4);
+        fishSplat(p, '#7dff9a');
+        FX.ring(e.x, e.y + 0.3, e.z, 3.5, '#7dff9a', 0.4);
+        SND.play('munch', e.me ? undefined : e.x, e.z);
         SND.play('heal', e.x, e.z);
-      },
-      onFoe(e, p) {
-        damage(e, a.slap, u, { kind: 'ability', gun: 'Fish slap' });
-        push(e, p.vx, p.vz, 18, 34);
-        SND.play('flatten', e.x, e.z, 0.7, { pitch: 1.5 });
         if (!u.dead) heal(u, a.self, u);
       },
-      end() {
-        if (!u.dead) {
-          heal(u, a.self, u);
-          SND.play('heal', u.x, u.z, 0.6);
+      onFoe(e, p) {
+        fishSplat(p, '#bfe6f5');
+        damage(e, a.dmg, u, { kind: 'ability', gun: a.name, dir: [0, 0, 0] });
+        SND.play('flatten', e.x, e.z, 0.9, { pitch: 1.4 });
+        ev('shakeAt', e.x, e.z, 0.5);
+        if (!e.dead) {
+          push(e, p.vx, p.vz, 13, a.kb);
+          e.flung = { until: G.t + 0.9, by: u, dmg: a.wall };
         }
+        if (!u.dead) heal(u, a.self, u);
+      },
+      end: (p) => fishSplat(p, '#bfe6f5'),
+    });
+    SND.play('boom', u.me ? undefined : u.x, u.z, 0.5, { pitch: 1.7 });
+    SND.play('splat', u.me ? undefined : u.x, u.z, 0.5, { pitch: 1.3 });
+    if (u.me) ev('shakeAt', u.x, u.z, 0.35);
+    /* the cannon sits on his shoulder for a moment and kicks back */
+    const m = new THREE.Mesh(cannonGeo(), critterMat());
+    let smoke = 0;
+    m.rotation.order = 'YXZ';
+    addZone(u, {
+      shape: m,
+      x: u.x,
+      y: u.y,
+      z: u.z,
+      r: 0,
+      dur: 0.55,
+      step(c) {
+        const age = G.t - c.born,
+          [dx, dy, dz] = u.dir(),
+          k = Math.exp(-age * 9),
+          near = u.me ? 2.1 : 0.7,
+          out = u.me ? -1.25 : -0.9,
+          f = near - k * 0.9;
+        m.position.set(
+          u.x + dx * f + Math.cos(u.yaw) * out,
+          (u.me ? u.eyeY - 0.95 : u.y + u.h1 * 0.72) + dy * f - part(age, 0.35, 0.55) * 2,
+          u.z + dz * f - Math.sin(u.yaw) * out,
+        );
+        m.rotation.set(u.pitch + k * 0.3, u.yaw, 0);
+        m.scale.setScalar(u.me ? 0.62 : 0.9);
+        if (!smoke++) FX.puff(u.x + dx * 4, u.eyeY + dy * 4 - 0.8, u.z + dz * 4, 2.6, 0.5, '#ffffff', 0.5, 1);
+        if (u.dead) c.gone = 1;
       },
     });
     return true;
   },
   igloo(u, a) {
-    const burst = (c) => {
-        c.gone = 1;
-        for (const col of ['#dff6ff', '#b9e6f7', '#ffffff']) FX.burst(c.x, c.y + 3, c.z, col, 34, 34, 0.9, 26);
-        FX.ring(c.x, c.y + 0.4, c.z, a.r + 2, '#dff6ff', 0.4);
-        SND.play('shatter', c.x, c.z, 1.2);
-        ev('shakeAt', c.x, c.z, 0.5);
-        area(u, c.x, c.y + 1.5, c.z, a.r + 2, a.dmg, { name: a.name, kb: a.kb, up: 18 });
-      },
-      home = addZone(u, {
-        x: u.x,
-        y: groundY(u.x, u.y + 1, u.z),
-        z: u.z,
-        r: a.r,
-        dur: a.dur,
-        col: '#bfeaf7',
-        op: 0.16,
-        cut: a.cut,
-        geo: iglooGeo(),
-        clear: 0.5,
-        step(c, dt) {
-          for (const e of allies(u))
-            if (within(c, e)) {
-              e.igloo = c;
-              heal(e, a.hps * dt, u);
-            }
-        },
-        end: (c) => FX.burst(c.x, c.y + 2, c.z, '#dff6ff', 18, 9, 0.7),
-      });
-    offer(u, a, a.dur, () => burst(home), {
-      wait: 0.4,
-      ok: () => !home.gone,
-      good: () => enemies(u).filter((e) => !e.safe && within(home, e)).length > 1,
+    const m = new THREE.Group(),
+      x = u.x,
+      y = groundY(u.x, u.y + 1, u.z),
+      z = u.z,
+      floor = new THREE.Mesh(
+        new THREE.CircleGeometry(a.r, 48).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: '#bfeaf7', transparent: true, opacity: 0.2, depthWrite: false }),
+      ),
+      blocks = [];
+    floor.position.y = 0.15;
+    m.add(floor);
+    ICE_ROWS.forEach((n, row) => {
+      for (let col = 0; col < n; col++) {
+        if (row < 3 && col % 4 === 0) continue; /* a doorway on every side */
+        const b = new THREE.Mesh(iceGeo(row, 0, a.r), iceMat()),
+          turn = (col / n) * 6.2832,
+          up = row === ICE_ROWS.length - 1 ? 1.57 : rad(row * 15 + 7.5);
+        b.rotation.y = turn;
+        b.scale.setScalar(0.01);
+        m.add(b);
+        blocks.push({
+          m: b,
+          row,
+          col,
+          hp: a.block,
+          stage: 0,
+          x: x + Math.sin(turn) * Math.cos(up) * a.r,
+          y: y + Math.sin(up) * a.r,
+          z: z + Math.cos(turn) * Math.cos(up) * a.r,
+        });
+      }
     });
+    const home = addZone(u, {
+      shape: m,
+      x,
+      y,
+      z,
+      r: a.r,
+      dur: a.dur,
+      ice: blocks,
+      whole: blocks.length,
+      max: a.block,
+      step(c, dt) {
+        const age = G.t - c.born;
+        for (const e of allies(u)) if (within(c, e)) heal(e, a.hps * dt, u);
+        /* stacks itself up from the bottom */
+        if (age < 0.8) for (const b of blocks) b.m.scale.setScalar(clamp((age - b.row * 0.07) * 7, 0.01, 1));
+        if (blocks.every((b) => b.hp <= 0)) c.gone = 1;
+      },
+      end(c) {
+        for (const b of blocks) if (b.hp > 0) iceBits(b, 5);
+        if (!c.burst && blocks.some((b) => b.hp > 0)) SND.play('shatter', x, z, 0.6);
+        floor.material.dispose();
+        floor.geometry.dispose();
+      },
+    });
+    for (const b of blocks) b.home = home;
+    offer(
+      u,
+      a,
+      a.dur,
+      () => {
+        const left = blocks.filter((b) => b.hp > 0).length / blocks.length;
+        home.gone = home.burst = 1;
+        FX.ring(x, y + 0.4, z, a.r + 3, '#dff6ff', 0.4);
+        SND.play('shatter', x, z, 1.3);
+        ev('shakeAt', x, z, 0.6);
+        area(u, x, y + 1.5, z, a.r + 3, a.dmg * (0.3 + 0.7 * left), { name: a.name, kb: a.kb, up: 18, through: 1 });
+      },
+      {
+        wait: 0.4,
+        ok: () => !home.gone,
+        good: () => enemies(u).filter((e) => !e.safe && within(home, e)).length > 1 || (home.until - G.t < 2 && enemies(u).some((e) => within(home, e))),
+      },
+    );
     SND.play('snow', u.x, u.z, 1.3);
     return true;
   },
-  army(u, a) {
+  nest(u, a) {
     for (let i = 0; i < a.n; i++) {
       const t = (i / a.n) * 6.283;
-      addCritter(u, 'baby', u.x + Math.cos(t) * 1.6, u.y + 1, u.z + Math.sin(t) * 1.6, a);
+      addBird(u, a, i, u.x + Math.cos(t) * 0.8, u.y + 1.5, u.z + Math.sin(t) * 0.8, Math.cos(t) * 7, Math.sin(t) * 7);
     }
     SND.play('babies', u.x, u.z, 1.3);
-    const mine = () => G.props.filter((c) => c.critter === 'baby' && c.u === u && c.hp > 0);
-    offer(u, a, 10, () => mine().forEach((c) => (c.hp = 0)), {
-      wait: 0.5,
-      ok: () => mine().length > 0,
-      good: () => mine().filter((c) => enemies(u).some((e) => dist3(c, e) < 5)).length > 2,
-    });
     return true;
   },
 };
@@ -18685,31 +18786,379 @@ const jetMat = once(
       side: THREE.DoubleSide,
     }),
 );
-/* Rows of ice bricks with a doorway on every side. The studs are the zone's own size. */
-const iglooGeo = once(() => {
+/* ---------- the igloo ----------
+   Every block is its own piece with its own health. How many there are in each row, from the ground up. */
+const ICE_ROWS = [16, 16, 16, 12, 8, 1];
+const _ice = {};
+/* stage is how broken it is: 0 whole, 1 cracked, 2 nearly gone */
+function iceGeo(row, stage, r) {
+  const key = row + '|' + stage;
+  if (_ice[key]) return _ice[key];
   const g = new Geo(),
-    r = HEROES.penguin.E.r;
-  for (let row = 0; row < 7; row++) {
-    const up = row * 13.5 + 6,
-      wide = Math.cos(rad(up)) * r,
-      n = Math.max(3, Math.round((wide * 6.28) / 2.1));
-    for (let i = 0; i < n; i++) {
-      const turn = ((i + (row % 2) / 2) / n) * 360,
-        door = Math.abs(((turn + 45) % 90) - 45) * (wide / r);
-      if (row < 3 && door < 16) continue;
-      g.stack = new THREE.Matrix4().makeRotationY(rad(turn));
+    top = row === ICE_ROWS.length - 1,
+    up = row * 15 + 7.5,
+    wide = ((Math.cos(rad(up)) * 6.2832) / ICE_ROWS[row]) * r,
+    tall = rad(15) * r;
+  if (top) {
+    g.cyl('#e6f8ff', 0, r, 0, Math.sin(rad(16)) * r, 0.55);
+    g.sph('#f7fdff', 0, r + 0.35, 0, 0.7, 0.4, 0.7);
+    if (stage) for (let i = 0; i < 2 + stage * 2; i++) g.box('#4d93b5', 0, r + 0.29, 0, 0.08, 0.04, 3.6, 0, i * 47);
+    return (_ice[key] = g.build());
+  }
+  g.stack = new THREE.Matrix4()
+    .makeTranslation(0, Math.sin(rad(up)) * r, Math.cos(rad(up)) * r)
+    .multiply(new THREE.Matrix4().makeRotationX(-rad(up)));
+  /* two courses of bricks, broken up differently in every row */
+  for (const s of [-1, 1]) {
+    const split = (row + (s > 0)) % 2 ? 0.62 : 0.38;
+    for (const [a, b] of [
+      [0, split],
+      [split, 1],
+    ])
       g.box(
-        ['#e6f8ff', '#cdeefa', '#b7e3f4', '#f7fdff'][Math.floor(hash3(row, i, 4) * 4)],
-        ...[0, Math.sin(rad(up)) * r, wide],
-        ...[(wide * 6.28) / n - 0.14, 1.62, 0.5],
-        -up,
+        ['#e6f8ff', '#cdeefa', '#b7e3f4', '#f7fdff'][Math.floor(hash3(row, s, a) * 4)],
+        ((a + b) / 2 - 0.5) * wide,
+        (s * tall) / 4,
+        0,
+        (b - a) * wide - 0.1,
+        tall / 2 - 0.1,
+        0.5,
       );
+  }
+  if (stage)
+    for (let i = 0; i < 3 + stage * 3; i++)
+      for (const f of [-0.27, 0.27])
+        g.box('#4d93b5', (hash3(i, row, 1) - 0.5) * wide * 0.5, (hash3(i, row, 2) - 0.5) * tall * 0.5, f, 0.07, 0.5 + hash3(i, row, 3) * 0.9, 0.03, 0, 0, hash3(i, row, 4) * 180);
+  g.stack = null;
+  return (_ice[key] = g.build());
+}
+const iceMat = once(
+  () => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.62, roughness: 0.25, side: THREE.DoubleSide }),
+);
+function iceBits(b, n) {
+  FX.burst(b.x, b.y, b.z, '#dff6ff', n, 15, 0.7, 30);
+  FX.burst(b.x, b.y, b.z, '#9fdcf2', Math.ceil(n / 2), 12, 0.7, 30);
+}
+/* The block that is still standing at this spot on an igloo, if any. */
+function iceAt(c, px, py, pz) {
+  if (py < 0) return null;
+  const flat = Math.hypot(px, pz),
+    row = Math.min(5, Math.floor((Math.atan2(py, flat) * 180) / Math.PI / 15)),
+    n = ICE_ROWS[row],
+    col = ((Math.round((Math.atan2(px, pz) / 6.2832) * n) % n) + n) % n;
+  return c.ice.find((b) => b.row === row && b.col === col && b.hp > 0) || null;
+}
+/* Where a line first runs into enemy ice. */
+function rayIce(ox, oy, oz, dx, dy, dz, max, team) {
+  let best = max,
+    block = null;
+  for (const c of G.zones) {
+    if (!c.ice || c.gone || c.team === team) continue;
+    const x = ox - c.x,
+      y = oy - c.y,
+      z = oz - c.z,
+      b = x * dx + y * dy + z * dz,
+      q = b * b - (x * x + y * y + z * z - c.r * c.r);
+    if (q < 0) continue;
+    for (const s of [-b - Math.sqrt(q), -b + Math.sqrt(q)]) {
+      if (s < 0 || s >= best) continue;
+      const hit = iceAt(c, x + dx * s, y + dy * s, z + dz * s);
+      if (!hit) continue;
+      best = s;
+      block = hit;
+      break;
     }
   }
-  g.stack = null;
-  g.sph('#f7fdff', 0, r + 0.1, 0, 0.7, 0.4, 0.7);
-  return g.build();
-});
+  return [best, block];
+}
+function hurtIce(b, n) {
+  if (Net.guest || b.hp <= 0 || b.home.gone) return;
+  b.hp -= n;
+  showIce(b, b.hp <= 0 ? 3 : b.hp < b.home.max * 0.4 ? 2 : b.hp < b.home.max * 0.85 ? 1 : 0);
+}
+function showIce(b, stage) {
+  if (stage <= b.stage) return;
+  b.stage = stage;
+  if (Net.host) Net.tell('i', Net.id(b.home.u), b.row, b.col, stage);
+  if (stage < 3) {
+    b.m.geometry = iceGeo(b.row, stage, b.home.r);
+    iceBits(b, 3);
+    SND.play('crackle', b.x, b.z, 0.8, { pitch: 1.5 });
+    return;
+  }
+  b.hp = 0;
+  b.m.visible = false;
+  iceBits(b, 14);
+  SND.play('shatter', b.x, b.z, 0.55, { pitch: rnd(1.2, 1.6) });
+}
+
+/* ---------- the fish cannon ---------- */
+/* Points along positive Z. */
+const fishGeo = once(() => {
+    const g = new Geo();
+    g.sph('#7fa9c4', 0, 0, 0.1, 0.5, 0.62, 1.35);
+    g.sph('#e6f0f4', 0, -0.16, 0.18, 0.42, 0.46, 1.2);
+    g.sph('#6f9ab8', 0, 0.02, 1.15, 0.36, 0.42, 0.42);
+    for (const s of [-1, 1]) {
+      g.box('#4f7f9e', 0, s * 0.42, -1.6, 0.1, 0.95, 0.55, s * -38);
+      g.sph('#ffffff', s * 0.31, 0.2, 1.12, 0.2);
+      g.sph('#0c0908', s * 0.44, 0.2, 1.18, 0.1);
+      g.box('#4f7f9e', s * 0.52, -0.1, 0.25, 0.5, 0.06, 0.42, 0, s * 24, s * -24);
+    }
+    g.box('#4f7f9e', 0, 0.62, -0.1, 0.08, 0.5, 0.9, -14);
+    g.sph('#c9604f', 0, -0.1, 1.52, 0.17, 0.13, 0.1);
+    return g.build();
+  }),
+  /* and this one points along negative Z, like the guns */
+  cannonGeo = once(() => {
+    const g = new Geo();
+    g.cyl('#2c4a66', 0, 0, -0.5, 0.62, 2.9, 90, 0, 0);
+    g.sph('#2c4a66', 0, 0, 0.98, 0.62, 0.62, 0.5);
+    for (const z of [-1.95, -1.1, 0.1, 0.85]) g.cyl('#e8b64c', 0, 0, z, 0.7, 0.18, 90);
+    g.cyl('#0b1016', 0, 0, -2.06, 0.5, 0.04, 90);
+    g.sph('#e8b64c', 0, 0, 1.5, 0.17);
+    g.cyl('#e9dcc0', 0.12, 0.72, 0.8, 0.04, 0.4, 20);
+    for (const s of [-1, 1]) {
+      g.box('#8f5c30', s * 0.66, -0.5, 0.1, 0.16, 0.6, 1.6);
+      g.sph('#ffffff', s * 0.36, 0.5, -1.5, 0.24);
+      g.sph('#0c0908', s * 0.36, 0.54, -1.7, 0.12);
+    }
+    return g.build();
+  });
+function fishSplat(p, color) {
+  FX.burst(p.x, p.y, p.z, color, 16, 14, 0.5, 20);
+  FX.burst(p.x, p.y, p.z, '#7fa9c4', 8, 11, 0.5, 30);
+  SND.play('splat', p.x, p.z, 0.7, { pitch: 1.2 });
+}
+
+/* ---------- the children ----------
+   They start as eggs. Once hatched they look for a head to sit on. */
+const babyEggGeo = once(() => {
+    const g = new Geo();
+    g.sph('#f7f1e2', 0, 0.85, 0, 0.62, 0.85, 0.62);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        k = Math.sin(((i + 1) / 10) * Math.PI);
+      g.sph('#8fb6c9', Math.cos(a) * 0.55 * k, 0.2 + i * 0.15, Math.sin(a) * 0.55 * k, 0.13);
+    }
+    return g.build();
+  }),
+  birdGeo = once(() => {
+    const g = new Geo();
+    g.sph('#8d97a6', 0, 0.62, 0, 0.5, 0.62, 0.5);
+    g.sph('#f4f2ea', 0, 0.58, -0.12, 0.4, 0.5, 0.42);
+    g.sph('#20242c', 0, 1.36, -0.08, 0.38);
+    g.sph('#f4f2ea', 0, 1.34, -0.2, 0.31, 0.27, 0.28);
+    g.cone('#f08a24', 0, 1.27, -0.62, 0.12, 0.5, -90);
+    for (const s of [-1, 1]) {
+      g.sph('#ffffff', s * 0.17, 1.48, -0.36, s > 0 ? 0.18 : 0.14);
+      g.sph('#0c0908', s * 0.17 + 0.03, 1.48, -0.5, 0.075);
+      g.box('#1c1512', s * 0.18, 1.68, -0.4, 0.26, 0.07, 0.07, 0, 0, s * 26);
+      g.sph('#7a8493', s * 0.54, 0.72, 0.05, 0.12, 0.34, 0.26, 0, 0, s * 38);
+      g.cyl('#f08a24', s * 0.18, 0.1, 0, 0.05, 0.24);
+      g.box('#f08a24', s * 0.18, 0.02, -0.08, 0.22, 0.05, 0.3);
+    }
+    /* a piece of shell still on his head */
+    g.add('dome', '#f7f1e2', 0.02, 1.62, 0, 0.36, 0.26, 0.36, 0, 0, -9);
+    return g.build();
+  });
+const BIRD_SIZE = 1.25;
+function addBird(u, a, slot, x, y, z, vx, vz) {
+  const m = new THREE.Group(),
+    egg = new THREE.Mesh(babyEggGeo(), critterMat()),
+    bird = new THREE.Mesh(birdGeo(), critterMat());
+  egg.castShadow = bird.castShadow = true;
+  bird.visible = false;
+  m.add(egg, bird);
+  m.rotation.order = 'YXZ';
+  m.position.set(x, y, z);
+  G.scene.add(m);
+  G.props.push({
+    bird: 1,
+    u,
+    a,
+    slot,
+    team: u.team,
+    x,
+    y,
+    z,
+    vx,
+    vz,
+    vy: 16,
+    hp: a.hp,
+    max: a.hp,
+    mid: 1,
+    fat: 1.1,
+    m,
+    egg,
+    body: bird,
+    hatch: G.t + a.hatch + slot * 0.1,
+    until: G.t + a.hatch + a.dur,
+    on: null,
+    leap: null,
+    rest: 0,
+    plan: 0,
+    peck: 0,
+    hop: slot,
+    yaw: 0,
+  });
+}
+const birdsOn = (e) => G.props.filter((c) => c.bird && !c.gone && (c.on === e || c.leap?.e === e)).length;
+const canSitOn = (e) => !e.dead && !e.safe && !(e.under > G.t) && G.units.includes(e);
+function stepBird(c, dt) {
+  const t = G.t,
+    { a, m } = c;
+  if (c.hp <= 0 || t > c.until || c.y < MAP.def.killY) {
+    c.gone = 1;
+    G.scene.remove(m);
+    FX.puff(c.x, c.y + 0.8, c.z, 2.4, 0.4, '#ffffff', 0.5, 1);
+    FX.burst(c.x, c.y + 0.8, c.z, '#8d97a6', 12, 10, 0.6, 14);
+    if (c.hp <= 0) SND.play('chirp', c.x, c.z, 1.2, { pitch: 0.7 });
+    return;
+  }
+  const me = G.me;
+  if (me && t > (c.look || 0)) {
+    c.look = t + 0.2;
+    c.seen = dist3(c, me) < 55 && (c.team === me.team || los(me.x, me.eyeY, me.z, c.x, c.y + 1, c.z));
+  }
+  const fall = () => {
+    c.vy -= 60 * dt;
+    c.y += c.vy * dt;
+    const floor = groundY(c.x, c.y + 1, c.z);
+    if (c.y > floor) return false;
+    c.y = floor;
+    c.vy = 0;
+    return true;
+  };
+  /* ---- still an egg ---- */
+  if (t < c.hatch) {
+    const slow = fall() ? Math.exp(-7 * dt) : 1;
+    for (const k of ['x', 'z']) {
+      const to = c[k] + c['v' + k] * dt,
+        [x, z] = k === 'x' ? [to, c.z] : [c.x, to];
+      if (!hitBox(x, c.y + 1.1, z, 0.5, 0.8, c.team)) c[k] = to;
+      c['v' + k] *= slow;
+    }
+    const near = 1 - clamp((c.hatch - t) / 1, 0, 1);
+    m.position.set(c.x, c.y, c.z);
+    m.rotation.set(Math.sin(t * 27 + c.slot) * 0.3 * near, c.slot, Math.cos(t * 31 + c.slot) * 0.3 * near);
+    m.scale.setScalar(1 + near * 0.15);
+    return;
+  }
+  if (c.egg.visible) {
+    c.egg.visible = false;
+    c.body.visible = true;
+    c.vy = 15;
+    FX.burst(c.x, c.y + 1, c.z, '#f7f1e2', 16, 13, 0.6, 30);
+    SND.play('crackle', c.x, c.z, 1.1);
+    SND.play('chirp', c.x, c.z, 1.2);
+  }
+  c.hop += dt * 13;
+  let bite = 0;
+  /* ---- on somebody's head ---- */
+  if (c.on) {
+    const e = c.on;
+    if (!canSitOn(e)) {
+      c.on = null;
+      c.vy = 20;
+      c.rest = t + 0.4;
+    } else {
+      const side = (c.slot % 2 ? 1 : -1) * (birdsOn(e) > 1 ? 0.55 : 0),
+        cx = Math.cos(e.yaw),
+        sx = Math.sin(e.yaw);
+      /* on your own head it leans over the edge, so you can see who is doing this */
+      c.x = e.x + cx * side - (e.me ? sx * 1.35 : 0);
+      c.z = e.z - sx * side - (e.me ? cx * 1.35 : 0);
+      c.y = e.me ? e.eyeY + 0.42 : e.y + e.h1 * (e.h.role === 'Tank' ? 1 : 0.98);
+      c.yaw = e.me ? e.yaw + Math.PI : e.yaw + side;
+      bite = Math.pow(Math.max(0, Math.sin(((c.peck - t) / a.every) * 6.283 + 1.6)), 3);
+      if (t > c.peck) {
+        c.peck = t + a.every;
+        FX.burst(e.x, e.y + e.h1, e.z, '#ffd65a', 3, 8, 0.3);
+        SND.play('chirp', e.me ? undefined : e.x, e.z, 0.7, { pitch: 1.2 });
+        damage(e, a.dmg, c.u, { kind: 'ability', gun: a.name, dir: [0, 0, 0] });
+      }
+    }
+  } else if (c.leap) {
+    /* ---- jumping up there ---- */
+    const { e, from } = c.leap,
+      k = clamp((t - c.leap.t) / 0.4, 0, 1);
+    if (!canSitOn(e)) c.leap = null;
+    else {
+      c.x = lerp(from[0], e.x, k);
+      c.z = lerp(from[2], e.z, k);
+      c.y = lerp(from[1], e.y + e.h1, k) + Math.sin(k * Math.PI) * 3;
+      if (k >= 1) {
+        c.leap = null;
+        c.on = e;
+        c.peck = t + 0.25;
+        birdNews = -1;
+        SND.play('thud', e.me ? undefined : e.x, e.z, 0.6, { pitch: 1.4 });
+        if (e.me) ev('toast', 'A baby penguin is on your head! Look up and shoot it, or melee it');
+      }
+    }
+  } else {
+    /* ---- running at the closest head with room on it ---- */
+    if (t > c.plan) {
+      c.plan = t + rnd(0.2, 0.3);
+      const prey = enemies(c.u)
+        .filter((e) => canSitOn(e) && !hidden(e, c) && birdsOn(e) < a.most)
+        .sort((p, q) => dist3(c, p) - dist3(c, q))[0];
+      c.prey = c.goal = prey || null;
+      if (prey && !los(c.x, c.y + 1, c.z, prey.x, prey.y + 1.5, prey.z)) {
+        const n = nodeAt(c.x, c.y, c.z),
+          spot = coarse(prey) /* nothing, if they are far off the map */,
+        f = n && spot && field(spot, 0, true),
+          next = f ? f.next[n.id] : -1;
+        if (next >= 0) c.goal = NAV.nodes[f.next[next] >= 0 ? f.next[next] : next];
+      }
+    }
+    if (c.fix) {
+      const k = Math.min(1, dt * 5);
+      c.x += c.fix[0] * k;
+      c.z += c.fix[1] * k;
+      c.fix = c.fix.map((v) => v * (1 - k));
+    }
+    const e = c.prey;
+    if (e && canSitOn(e) && t > c.rest && Math.hypot(e.x - c.x, e.z - c.z) < 7 + e.r && Math.abs(e.y - c.y) < 8 && birdsOn(e) < a.most) {
+      c.leap = { e, t, from: [c.x, c.y, c.z] };
+      SND.play('leap', c.x, c.z, 0.5, { pitch: 1.8 });
+    } else if (c.goal) {
+      const dx = c.goal.x - c.x,
+        dz = c.goal.z - c.z,
+        l = Math.hypot(dx, dz) || 1,
+        x = c.x + (dx / l) * a.speed * dt,
+        z = c.z + (dz / l) * a.speed * dt,
+        was = [c.x, c.z];
+      if (!hitBox(x, c.y + 1.2, c.z, 0.4, 0.8, c.team)) c.x = x;
+      if (!hitBox(c.x, c.y + 1.2, z, 0.4, 0.8, c.team)) c.z = z;
+      c.yaw = Math.atan2(-dx, -dz);
+      c.stuck = Math.hypot(c.x - was[0], c.z - was[1]) < a.speed * dt * 0.3 ? (c.stuck || 0) + dt : 0;
+      if (c.stuck > 0.25 && !c.vy) {
+        c.stuck = 0;
+        c.vy = 30;
+      }
+    }
+    fall();
+  }
+  const sits = !!c.on,
+    small = sits && c.on.me ? 0.62 : 1;
+  m.position.set(c.x, c.y + (sits ? 0 : Math.abs(Math.sin(c.hop)) * 0.4), c.z);
+  m.rotation.set(sits ? -bite * 1.1 : 0, c.yaw, sits ? 0 : Math.sin(c.hop) * 0.28);
+  m.scale.setScalar(BIRD_SIZE * small);
+}
+/* The host says where its birds are and whose head they are on. */
+let birdNews = 0;
+function shareBirds() {
+  if (!Net.host || Math.abs(birdNews - G.t) < 0.5) return;
+  birdNews = G.t;
+  for (const u of G.units) {
+    const list = G.props.filter((c) => c.bird && c.u === u && !c.gone);
+    if (!list.length && !u.nestOut) continue;
+    u.nestOut = list.length;
+    Net.tell('n', Net.id(u), ...list.map((c) => [c.slot, Math.ceil(c.hp), c.on ? Net.id(c.on) : -1, ...Net.spot(c.x, c.y, c.z)]));
+  }
+}
 /* A flattened animal makes a good frisbee. */
 function throwPancake(u, e, a) {
   shootBall(u, {
@@ -18731,10 +19180,9 @@ function throwPancake(u, e, a) {
 </script>
 <script>
 /* ==================== CRITTERS ====================
-   Small animals that run at the enemy and blow up. They can be shot. */
+   Small animals that run at the enemy and blow up. (The penguin's children are further up.) They can be shot. */
 const CRITTER = {
   chick: { hp: 25, speed: 17, dmg: 32, r: 6, life: 7, size: 1, color: '#ffd93b' },
-  baby: { hp: 30, speed: 15, dmg: 42, r: 7, life: 10, size: 1.35, color: '#8d97a6' },
 };
 const _critterGeo = {};
 function critterGeo(kind) {
@@ -18796,8 +19244,10 @@ function popCritter(c) {
 }
 function stepCritters(dt) {
   shareSquads();
+  shareBirds();
   for (const c of G.props) {
     if (c.soldier) stepSoldier(c, dt);
+    if (c.bird) stepBird(c, dt);
     if (!c.critter) continue;
     const k = CRITTER[c.critter],
       foe = enemies(c.u)
@@ -18814,7 +19264,8 @@ function stepCritters(dt) {
       /* straight at them if the way is clear, otherwise around the corner like the bots do */
       if (!los(c.x, c.y + 1, c.z, foe.x, foe.y + 1.5, foe.z)) {
         const n = nodeAt(c.x, c.y, c.z),
-          f = n && field(coarse(foe), 0, true),
+          spot = coarse(foe) /* nothing, if they are far off the map */,
+        f = n && spot && field(spot, 0, true),
           next = f ? f.next[n.id] : -1;
         if (next >= 0) c.goal = NAV.nodes[f.next[next] >= 0 ? f.next[next] : next];
       }
@@ -18883,12 +19334,6 @@ const Passive = {
     if (t.h.P.k === 'armor' && src && src !== t && direct(o) && isBehind(src, t)) {
       k *= 1 - t.h.P.cut;
       if (Math.random() < 0.4) SND.play('ricochet', t.me ? undefined : t.x, t.z, 0.5);
-    }
-    /* ice walls only help against someone on the other side of them */
-    const home = t.igloo;
-    if (home && !home.gone && G.t < home.until && src && src !== t && within(home, t) && !within(home, src)) {
-      k *= 1 - home.cut;
-      FX.burst(t.x, t.cy + 1.5, t.z, '#dff6ff', 3, 10, 0.4);
     }
     return k;
   },
@@ -19812,7 +20257,8 @@ function stepSoldier(c, dt) {
     c.way = null;
     if (prey && !foe) {
       const n = nodeAt(c.x, c.y, c.z),
-        f = n && field(coarse(prey), 0, true),
+        spot = coarse(prey) /* nothing, if they are far off the map */,
+        f = n && spot && field(spot, 0, true),
         next = f ? f.next[n.id] : -1;
       c.way = next >= 0 ? NAV.nodes[f.next[next] >= 0 ? f.next[next] : next] : prey;
     }
@@ -20832,7 +21278,7 @@ function botThink(u) {
   ai.pest = best
     ? null
     : G.props
-        .filter((c) => c.soldier && c.team !== u.team && c.hp > 0 && dist3(c, u) < 55 && los(u.x, u.eyeY, u.z, c.x, c.y + 1.25, c.z))
+        .filter((c) => (c.soldier || c.bird) && c.team !== u.team && c.hp > 0 && dist3(c, u) < 55 && los(u.x, u.eyeY, u.z, c.x, c.y + 1.25, c.z))
         .sort((p, q) => dist3(p, u) - dist3(q, u))[0];
   if (live()) botAbilities(u, best);
 }
@@ -20870,12 +21316,12 @@ const BOT_RULES = {
   plant: { want: (s) => (s.pain(13) > 35 ? 0.8 : s.onPoint && s.e ? 0.3 : 0), pitch: -1.1 },
   hook: { want: (s) => (s.d > 9 && s.d < 58 ? 0.75 : 0), aim: (s) => lead(s, 105) },
   copter: { close: 1, want: (s) => (s.d < 18 ? 0.85 : s.pain(24) > 200 ? 0.6 : 0) },
-  toss: {
-    want: (s) => ((s.friend = s.ally(0, 65, 40)) ? 1 : s.u.max - s.u.hp > 40 ? 0.8 : 0),
-    aim: (s) => s.friend && [s.friend.x + s.friend.vx * 0.3, s.friend.cy + 1, s.friend.z + s.friend.vz * 0.3],
+  fishCannon: {
+    want: (s) => ((s.friend = s.ally(0, 70, 35)) ? 1 : s.d < 40 ? 0.5 : 0),
+    aim: (s) => (s.friend ? [s.friend.x + s.friend.vx * 0.3, s.friend.cy + 0.5, s.friend.z + s.friend.vz * 0.3] : lead(s, 120)),
   },
   igloo: { want: (s) => (s.hurt && s.low ? 0.9 : s.hurt && s.pain(8) > 60 ? 0.6 : s.onPoint && s.d < 40 ? 0.3 : 0) },
-  army: { want: (s) => (s.d < 60 ? 0.8 : 0) },
+  nest: { want: (s) => (s.d < 60 ? 0.8 : 0) },
   deathRoll: { leap: 17, close: 1, want: (s) => (s.d < 17 ? 0.9 : 0), aim: (s) => s.chest },
   submerge: { want: (s) => (s.hurt && s.low ? 0.8 : s.e && s.d > 10 && s.d < 45 ? 0.45 : 0) },
   jaws: { want: (s) => (s.d < 80 ? 0.8 : 0), aim: (s) => s.chest },
@@ -21019,6 +21465,7 @@ function botStep(u, dt) {
     i.mx = i.mz = 0;
     return;
   }
+  if (G.props.some((c) => c.bird && c.on === u) && Math.random() < dt * 1.3) melee(u);
   const e = ai.tgt && !ai.tgt.dead && ai.seen ? ai.tgt : null,
     g = u.gun,
     rush = rushing(u);
@@ -22286,6 +22733,7 @@ const TIMED =
 const GUN_NAMES = once(() => Object.values(GUNS).map((g) => g.name));
 
 /* ---------- things a friend's computer says to the host ---------- */
+const wallGap = (w, at) => Math.hypot(w.x - at[0], w.home ? w.y - at[1] : 0, w.z - at[2]);
 const FROM_GUEST = {
   /* used an ability */
   c: (u, who, k, again, yaw, pitch, ...at) => Net.playCast(u, k, again, yaw, pitch, at),
@@ -22323,9 +22771,9 @@ const FROM_GUEST = {
         const h = G.units[-10 - who];
         if (h) lidBlock(h, u, Math.min(dmg / 10, 420), at, Math.min(20, n));
       } else if (who === -2) {
-        const w = G.walls
-          .filter((q) => q.team !== u.team)
-          .sort((a, b) => Math.hypot(a.x - at[0], a.z - at[2]) - Math.hypot(b.x - at[0], b.z - at[2]))[0];
+        const w = [...G.walls, ...G.zones.flatMap((c) => (c.ice && !c.gone && c.team !== u.team ? c.ice.filter((b) => b.hp > 0) : []))]
+          .filter((q) => (q.home || q).team !== u.team)
+          .sort((a, b) => wallGap(a, at) - wallGap(b, at))[0];
         if (w) hurtWall(w, dmg / 10);
       } else if (who === -3) {
         const p = G.props
@@ -22368,6 +22816,33 @@ const FROM_GUEST = {
 };
 /* ---------- things the host says to everyone ---------- */
 const FROM_HOST = {
+  /* a block of ice cracked or broke */
+  i(_, who, row, col, stage) {
+    const n = ICE_ROWS[row],
+      /* the other side sees it turned halfway around */
+      mine = Net.team ? (col + n / 2) % n : col,
+      c = G.zones.filter((q) => q.ice && q.u === G.units[who] && !q.gone).pop(),
+      b = c?.ice.find((q) => q.row === row && (n === 1 || q.col === mine));
+    if (b) showIce(b, stage);
+  },
+  /* the baby penguins */
+  n(_, who, ...list) {
+    for (const c of G.props) {
+      if (!c.bird || c.u !== G.units[who] || c.gone) continue;
+      const now = list.find((q) => q[0] === c.slot);
+      c.hp = now ? now[1] : 0;
+      if (!now) continue;
+      const on = G.units[now[2]] || null,
+        [x, y, z] = Net.place(now.slice(3));
+      if (on !== c.on && !c.leap) {
+        c.on = on;
+        if (!on) c.rest = G.t + 0.4;
+      }
+      if (c.on) continue;
+      c.fix = [x - c.x, z - c.z];
+      if (Math.abs(y - c.y) > 5) c.y = y;
+    }
+  },
   j(_, who, ...list) {
     for (const c of G.props) {
       if (!c.soldier || c.u !== G.units[who] || c.gone) continue;
@@ -24107,9 +24582,9 @@ const IC = {
   plant: 'M12 21v-9M12 12c0-5 3-8 8-8 0 5-3 8-8 8M12 16c0-4-3-6-8-6 0 4 3 6 8 6',
   hook: 'M3 7h8c5 0 9 2 9 6a4 4 0 01-8 0M3 11h7M16 9l4 4',
   copter: 'M2 6h20M12 6v5M12 11a5 5 0 100 10 5 5 0 000-10M5 3l14 6',
-  toss: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0M17 12l4-4v8zM7 11h.01',
+  fishCannon: 'M2 10l10-4 3 7-10 4zM6 17a3 3 0 100 5 3 3 0 000-5M15 8c3-3 5-3 7-1-2 3-4 4-7 3M20 4l2 3-3 1M8 9l2 5',
   igloo: 'M2 20a10 10 0 0120 0zM9 20v-3a3 3 0 016 0v3M4 14h5M15 14h5M12 10v4M8 10h8',
-  army: 'M6 9a2 2 0 100-4 2 2 0 000 4M3 20v-6a3 3 0 016 0v6M18 9a2 2 0 100-4 2 2 0 000 4M15 20v-6a3 3 0 016 0v6M12 7a2 2 0 100-4 2 2 0 000 4M12 10v5',
+  nest: 'M12 3c4 0 6 5 6 9a6 6 0 01-12 0c0-4 2-9 6-9M7 11l3 2 2-3 2 3 3-2M4 21h16M9 6l1 1M14 6l1 1',
   deathRoll: 'M3 12a9 9 0 0115-6.500M21 12a9 9 0 01-15 6.500M18 2v4h-4M6 22v-4h4M8 12l2-2 2 2 2-2 2 2',
   submerge: 'M2 15c3-2 5-2 7 0s4 2 7 0 4-2 6 0M2 20c3-2 5-2 7 0s4 2 7 0 4-2 6 0M7 11a2 2 0 114 0M13 11a2 2 0 114 0',
   jaws: 'M4 21C3 12 5 6 11 3v5l-3 1 3 2-3 2 3 2-3 2 3 4M20 21c1-9-1-15-7-18v5l3 1-3 2 3 2-3 2 3 2-3 4',
@@ -25123,7 +25598,8 @@ function warmUp() {
   show(batGeo(), makeGunMat());
   show(BALL, pmat('#ffffff'));
   show(jetGeo(), jetMat());
-  show(iglooGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }));
+  show(iceGeo(1, 0, HEROES.penguin.E.r), iceMat());
+  for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo()]) show(g, critterMat());
   const clear = animalMat();
   clear.transparent = true;
   show(BALL, clear);
@@ -30205,7 +30681,7 @@ Object.assign(UI, {
   cast(u, a, again) {
     Characters.cast(u);
     Callouts.used(u, a, again);
-    if (u.me && ['bomb', 'puddle', 'toss', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang', 'poop', 'mouseTrap'].includes(a.k))
+    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang', 'poop', 'mouseTrap'].includes(a.k))
       GunView.toss = 1;
   },
   ulted(u, a) {
@@ -31046,7 +31522,7 @@ const Overlay = {
   },
   wallBars(u) {
     for (const c of G.props) {
-      const p = c.soldier && c.seen && proj(c.x, c.y + 3, c.z);
+      const p = (c.soldier || (c.bird && !(c.on && c.on.me))) && c.seen && proj(c.x, c.y + (c.soldier ? 3 : 2.7), c.z);
       if (p) leanBar(p[0] - 14, p[1], 28, 4, clamp(c.hp / c.max, 0, 1), teamCol(c.team));
     }
     for (const w of G.walls) {

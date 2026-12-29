@@ -1889,55 +1889,63 @@ const HEROES = {
       d: 'Turns red with rage, heals all the way up to 300 health, grabs a bat and goes wild for 6 seconds. He also runs faster. One hit flattens anyone into a pancake, and the pancake flies off like a frisbee for 100 damage.',
     },
   },
-  horse: {
-    step: 'stepHoof',
-    name: 'Wild Horse',
-    short: 'Horse',
+  squirrel: {
+    step: 'stepClaw',
+    name: 'Red Squirrel',
+    short: 'Squirrel',
     role: 'Support',
     hp: 200,
-    speed: 17,
-    look: 'Looks after the herd',
-    c1: '#7a431f',
-    c2: '#e8cf7a',
+    speed: 18,
+    size: 0.85,
+    look: 'Went to medical school in a tree',
+    c1: '#b5562a',
+    c2: '#6fe07a',
     guns: ['P90', 'UMP45', 'M4A1', 'Winchester'],
     sides: ['Magnum44', 'Luger'],
     P: {
-      k: 'doubleJump',
-      name: 'Show Jumper',
-      dmg: 45,
-      d: "Can jump again in the air. Landing on someone's head stomps them for 45 and bounces him back up.",
+      k: 'climb',
+      name: 'Treetop Medic',
+      time: 3,
+      leap: 34,
+      buddy: 55 /* how far away a teammate can be for the big jump */,
+      rest: 1.5,
+      d: 'Hold jump against a wall to climb for up to 3 seconds. Look at a teammate within 55 studs and press jump in the air to leap right to them.',
     },
     Q: {
-      k: 'hayBale',
-      name: 'Hay Bale',
-      cd: 12,
-      dmg: 60,
-      heal: 115,
-      r: 11,
-      again: 'Burst',
-      burst: 18,
-      burstHeal: 85,
-      d: 'Rolls a big hay bale. Teammates it passes heal for 115, enemies get run over for 60. Press again to burst it, healing everyone around it for 85.',
+      k: 'bandage',
+      name: 'Bandage',
+      cd: 7,
+      range: 14,
+      now: 45,
+      hps: 35,
+      dur: 3,
+      d: 'Tap a teammate to wrap them in bandages: heals 45 right away and 105 more over 3 seconds, and stops bleeding. With no hurt teammate in reach, he wraps himself.',
     },
     E: {
-      k: 'kick',
-      name: 'Mule Kick',
-      cd: 12,
-      dmg: 105,
-      range: 11,
-      kb: 105,
-      wall: 75,
-      d: 'Kicks with both back legs for 105 damage and sends them flying across the map. If they hit a wall they take 75 more. Water works too.',
+      k: 'sandbags',
+      name: 'Sandbags',
+      cd: 14,
+      n: 2,
+      hp: 600,
+      dur: 40,
+      w: 9.5,
+      h: 3.1,
+      d: 'Drops a wall of sandbags with 600 health that blocks bullets and enemies. Your team can shoot and walk through it, so patch them up behind it. He carries 2, and both can be up at once.',
     },
     X: {
-      k: 'dance',
-      name: 'Dance Party',
+      k: 'oak',
+      name: 'Mighty Oak',
       cost: 2000,
-      dur: 6,
-      hps: 120,
-      r: 25,
-      groove: 1.6,
-      d: 'Starts a party. Enemies nearby are forced to dance for 1.6 seconds. Teammates heal 120 per second and move and shoot faster for 6 seconds.',
+      dur: 9,
+      aim: 45,
+      r: 17,
+      tall: 13,
+      every: 0.14,
+      dmg: 60,
+      blast: 4,
+      heal: 45,
+      stay: 7,
+      d: 'An oak tree bursts out of the ground where he looks and rains acorns for 9 seconds. Each one dents the floor and hurts enemies for up to 60. Teammates who touch a fallen acorn eat it and heal 45.',
     },
   },
   giraffe: {
@@ -4623,61 +4631,59 @@ const ANIMAL = {
     };
   },
 
-  horse() {
-    const B = '#7a431f',
-      M = '#1d1412',
+  squirrel() {
+    const F = '#b5562a',
+      W = '#f3e6d0',
       c = new Clay(),
       h = new Clay(),
       d = new Geo();
-    torso(c, { col: B, hip: 2, top: 3.3, w: 1.02, deep: 1 });
+    torso(c, { col: F, belly: W, hip: 1.6, top: 2.85, w: 0.84, deep: 0.82 });
+    c.ball(F, 0, 1.75, 0.12, 0.92, 0.72, 0.88);
+    c.ball(W, 0, 1.95, -0.42, 0.62, 0.72, 0.46, { k: 0.1 });
+    /* the tail is half of him: up his back and curling over at the top */
     c.chain(
-      M,
+      F,
       [
-        [0, 2.1, 0.85, 0.16],
-        [0, 1.6, 1.25, 0.24],
-        [0, 0.8, 1.3, 0.2],
-        [0, 0.35, 1.25, 0.06],
+        [0, 1.5, 0.8, 0.26],
+        [0, 1.35, 1.4, 0.44],
+        [0, 1.95, 1.95, 0.62],
+        [0, 2.85, 2.05, 0.76],
+        [0, 3.75, 1.85, 0.8],
+        [0, 4.55, 1.75, 0.7],
+        [0, 5.05, 2.15, 0.5],
+        [0, 4.95, 2.6, 0.26],
       ],
-      0.12,
+      0.28,
     );
-    h.chain(
-      B,
-      [
-        [0, 3.3, 0.1, 0.72],
-        [0, 3.95, 0, 0.52],
-        [0, 4.6, -0.15, 0.42],
-      ],
-      0.3,
-    );
-    h.limb(B, [0, 4.72, -0.3], 0.42, [0, 4.32, -1.05], 0.28, 0.2);
-    h.limb(B, [0, 4.32, -1.05], 0.28, [0, 4.02, -1.6], 0.23, 0.12);
-    h.ball('#4a2a18', 0, 3.95, -1.68, 0.25, 0.24, 0.22, { k: 0.1 });
+    h.limb(F, [0, 2.95, 0], 0.5, [0, 3.6, -0.15], 0.56, 0.3);
+    h.ball(F, 0, 3.98, -0.25, 0.72, 0.68, 0.72);
+    /* cheeks full of nuts */
+    h.pair((s) => h.ball(F, s * 0.44, 3.66, -0.55, 0.38, 0.34, 0.36, { k: 0.16 }));
+    h.limb(F, [0, 3.85, -0.75], 0.36, [0, 3.76, -1.18], 0.2, 0.2);
+    h.ball(W, 0, 3.6, -0.92, 0.3, 0.2, 0.3, { k: 0.1 });
+    h.ball('#3a2018', 0, 3.86, -1.36, 0.12, 0.1, 0.09, { k: 0.02 });
     h.pair((s) => {
-      h.ball(B, s * 0.27, 4.5, -0.6, 0.2, 0.32, 0.36, { k: 0.12 });
-      h.limb(B, [s * 0.22, 5, -0.2], 0.13, [s * 0.27, 5.42, -0.24], 0.04, 0.08);
-      d.eye('#2e1a0e', s * 0.37, 4.68, -0.72, 0.125, s, 0, -0.35);
-      d.sph('#120b08', s * 0.14, 4.08, -1.83, 0.055, 0.08, 0.04);
+      h.limb(F, [s * 0.4, 4.45, -0.1], 0.22, [s * 0.52, 5.05, -0.06], 0.1, 0.12);
+      h.limb('#e0a184', [s * 0.42, 4.55, -0.27], 0.11, [s * 0.5, 4.9, -0.17], 0.05, 0.03);
+      d.eye('#1c100a', s * 0.34, 4.14, -0.8, 0.13, s * 0.45, 0.1, -1);
+      for (let i = 0; i < 3; i++)
+        d.cyl('#f5f2ea', s * 0.42, 3.72 - i * 0.06, -1.1, 0.01, 0.65, 0, s * 16, 90 + s * (i - 1) * 13);
     });
-    /* mane */
-    for (let i = 0; i < 9; i++)
-      h.limb(M, [0, 5.1 - i * 0.22, 0.12 + i * 0.045], 0.13, [0.36, 4.75 - i * 0.22, 0.22 + i * 0.05], 0.06, 0.05);
-    h.limb(M, [0, 5.12, -0.2], 0.14, [0.06, 4.78, -0.72], 0.05, 0.05);
     return {
       body: c,
       head: h,
       detail: d,
-      hip: [0.48, 2, 0.05],
-      hand: '#241a16',
-      coat: 0.55,
-      portrait: [5.6, 0.8],
-      leg: { hip: 2, thigh: 0.5, shin: 0.2, col: B, foot: 'hoof', sole: '#3a2e28' },
-      arm: { at: [0.88, 3.25, -0.05], upper: 0.3, fore: 0.2, paw: 'hoof' },
-      paint(col, x, y, z, n) {
-        /* white blaze down the face */
-        if (z < -0.45 && n[1] > 0.1 && Math.abs(x) < 0.11 + noise3(y * 5, z * 5, 1) * 0.06)
-          return void mixTo(col, rgb('#f5efe6'), 0.95);
-        if (col[0] < 0.2) return 1.3;
-        mixTo(col, rgb('#4f2810'), noise3(x, y, z) * 0.4);
+      hip: [0.44, 1.6, 0.05],
+      hand: '#4a2a1c',
+      coat: 1.1,
+      portrait: [5.3, 1.0],
+      leg: { hip: 1.6, thigh: 0.46, shin: 0.2, col: F, foot: 'paw', long: 1.25, sole: '#4a2a1c' },
+      arm: { at: [0.76, 2.75, -0.05], upper: 0.25, fore: 0.19, paw: 'paw' },
+      paint(col, x, y, z) {
+        if (col[0] > 0.7) return 0.4; /* belly and ears */
+        /* darker stripes along the tail, and a pale edge */
+        if (z > 1) mixTo(col, rgb(noise3(x * 3, y * 2.2, z * 2.2) > 0.55 ? '#7a3416' : '#d9804a'), 0.45);
+        else mixTo(col, rgb('#7d3a1c'), noise3(x * 2, y * 1.6, z * 2) * 0.45);
       },
     };
   },
@@ -5546,26 +5552,29 @@ const FINE = {
     ]);
     c.ball('#6a4a3a', 0, 2.35, -0.72, 0.42, 0.5, 0.16, { k: 0.12 });
   },
-  horse(c, h, d, b) {
-    const M = '#1d1412',
-      L = '#4a2a16',
-      IRON = '#aab3bb';
-    /* thicker mane, lying to one side, and a forelock */
-    for (let i = 0; i < 14; i++)
-      h.limb(i % 3 ? M : '#33231e', [0.04, 5.08 - i * 0.14, 0.12 + i * 0.03], 0.1, [0.44 + (i % 2) * 0.08, 4.62 - i * 0.14, 0.12 + i * 0.035], 0.035, 0.03);
-    for (const x of [-0.1, 0, 0.12]) h.limb(M, [x * 0.5, 5.08, -0.3], 0.09, [x * 1.6, 4.68, -0.78], 0.03, 0.03);
-    /* a leather bridle with rings */
-    d.tor(L, 0, 4.26, -1.14, 0.31, 0.13, 32);
-    d.tor(L, 0, 4.74, -0.42, 0.47, 0.09, 62);
+  squirrel(c, h, d, b) {
+    const F = '#b5562a',
+      D = '#8a3f1d';
     h.pair((s) => {
-      d.box(L, s * 0.4, 4.5, -0.82, 0.035, 0.09, 0.78, -34, s * 6, 0);
-      d.tor(IRON, s * 0.33, 4.24, -1.12, 0.1, 0.24, 0, 90);
-      d.sph(IRON, s * 0.45, 4.72, -0.5, 0.045);
-      h.ball('#7a431f', s * 0.16, 4.12, -1.7, 0.13, 0.13, 0.13, { k: 0.06 });
-      h.ball('#4a2a18', s * 0.24, 5.2, -0.3, 0.06, 0.14, 0.04, { k: 0.02 });
-      /* chest muscles, and feathery hair above the hooves */
-      c.ball('#7a431f', s * 0.4, 3, -0.72, 0.42, 0.42, 0.32, { k: 0.12 });
+      /* tall tufts on the ears, and fluffy cheeks */
+      locks(h, D, 0.07, [
+        [s * 0.5, 5.0, -0.06, s * 0.05, 0.42, 0.02],
+        [s * 0.55, 4.96, -0.02, s * 0.16, 0.34, 0.06],
+        [s * 0.46, 4.98, -0.08, s * -0.05, 0.32, -0.03],
+      ]);
+      locks(h, F, 0.13, [
+        [s * 0.7, 3.72, -0.45, s * 0.24, -0.1, 0.08],
+        [s * 0.66, 3.52, -0.45, s * 0.2, -0.2, 0.05],
+      ]);
     });
+    /* loose hair all over the tail */
+    for (let i = 0; i < 16; i++) {
+      const s = i % 2 ? 1 : -1,
+        y = 1.9 + i * 0.18;
+      locks(c, i % 3 ? F : '#d9804a', 0.2, [[s * 0.55, y, 2 - Math.max(0, y - 3) * 0.12, s * 0.38, 0.3, 0.22]]);
+    }
+    for (let i = 0; i < 6; i++) locks(c, i % 2 ? D : F, 0.2, [[(i - 2.5) * 0.14, 2.3 + i * 0.4, 2.6, 0, 0.26, 0.32]]);
+    freckles(d, h, 0.15, 3.74);
   },
   giraffe(c, h, d) {
     const T = '#e3b873';
@@ -5686,7 +5695,7 @@ const GROW = {
   tiger: [1.13, 3.5],
   skunk: [1.15, 3.4],
   monkey: [1.13, 3.45],
-  horse: [1.08, 3.35],
+  squirrel: [1.05, 3],
   giraffe: [1.07, 4.1],
   penguin: [1.12, 3.4],
   crocodile: [1.03, 4],
@@ -5804,18 +5813,24 @@ const SILLY = {
     d.sph('#ff4fa3', x, y, z - 0.05, 0.13, 0.15, 0.14);
     d.box('#e0489a', x, y, z - 0.18, 0.03, 0.2, 0.02);
   },
-  /* cowboy hat and giant teeth */
-  horse(d, b) {
-    d.cyl('#8a5a2e', 0, 5.16, -0.22, 0.95, 0.07);
-    d.add('cyl:0.72', '#8a5a2e', 0, 5.5, -0.22, 0.48, 0.65, 0.52);
-    d.cyl('#3a2413', 0, 5.27, -0.22, 0.5, 0.12);
-    for (const s of [-1, 1]) {
-      d.sph('#8a5a2e', s * 0.85, 5.27, -0.22, 0.17, 0.09, 0.6);
-      d.box('#fffbe8', s * 0.085, 3.78, -1.78, 0.155, 0.3, 0.07, 8);
-    }
-    d.sph('#e79aa8', 0, 3.8, -1.7, 0.2, 0.08, 0.14);
-    for (let i = 0; i < 12; i++) d.add('low', '#c9b08a', Math.sin(i * 0.5236) * 0.505, 5.27, -0.22 + Math.cos(i * 0.5236) * 0.505, 0.03, 0.03, 0.03);
-    d.box('#d9a93c', 0, 5.28, -0.72, 0.16, 0.12, 0.03);
+  /* a field medic's helmet, a bag of supplies, and two front teeth */
+  squirrel(d, b) {
+    const G = '#2fa85a';
+    d.add('dome', '#f4f4ee', 0, 4.42, -0.18, 0.72, 0.56, 0.74);
+    d.cyl('#dcdcd2', 0, 4.43, -0.2, 0.82, 0.07);
+    /* a green cross on the front */
+    d.box(G, 0, 4.68, -0.84, 0.34, 0.11, 0.07, 24);
+    d.box(G, 0, 4.68, -0.84, 0.11, 0.34, 0.07, 24);
+    for (const s of [-1, 1]) d.box('#fffbe8', s * 0.085, 3.44, -1.14, 0.155, 0.32, 0.06, 6);
+    /* the bag on his hip, with a strap */
+    b.box('#f4f4ee', 0.98, 1.75, 0.1, 0.3, 0.62, 0.78);
+    b.box('#dcdcd2', 1.0, 2.0, 0.1, 0.34, 0.2, 0.82);
+    b.box(G, 1.15, 1.7, 0.1, 0.03, 0.1, 0.32);
+    b.box(G, 1.15, 1.7, 0.1, 0.03, 0.32, 0.1);
+    b.tor('#5a4632', 0.05, 2.3, 0, 0.98, 0.06, 90, 0, 42);
+    /* a roll of bandage on the other side */
+    b.cyl('#fbf7ec', -0.95, 1.7, -0.1, 0.24, 0.26, 0, 0, 90);
+    b.cyl('#c9b79a', -1.0, 1.7, -0.1, 0.08, 0.28, 0, 0, 90);
   },
   /* tongue hanging out and a neck brace of scarves */
   giraffe(d, b) {
@@ -5915,7 +5930,7 @@ const GOOGLY = {
   tiger: { size: 1.78, cross: 0.34, lid: 0.16, tint: '#d9772b' },
   skunk: { size: 2.21, cross: -0.2, lid: 0.42, tint: '#2b2527' },
   monkey: { size: 1.89, cross: -0.3, lid: 0, tint: '#b98a6b' },
-  horse: { size: 1.84, cross: 0, lid: 0.12, tint: '#7a431f' },
+  squirrel: { size: 2.2, odd: [1.08, 0.92], cross: 0.28, lid: 0, tint: '#b5562a' },
   giraffe: { size: 1.84, cross: 0.1, lid: 0.45, tint: '#e3b873' },
   penguin: { size: 2.10, cross: 0.15, lid: 0, tint: '#20242c' },
   crocodile: { size: 1.89, cross: -0.3, lid: 0.2, tint: '#5c7a3c' },
@@ -5969,7 +5984,7 @@ const DEAD_FACE = {
   tiger: [0.12, 3.98, 1.2],
   skunk: [0.12, 3.95, 1],
   monkey: [0.14, 4.02, 1.2],
-  horse: [0.14, 3.78, 1.25],
+  squirrel: [0.1, 3.55, 1.05],
   giraffe: [-0.12, 4.12, 1.4],
   penguin: [0.08, 4.12, 0.9],
   crocodile: [0.16, 4.68, 1.3],
@@ -12805,68 +12820,27 @@ const VOICES = {
     ],
     talk: again(3, 0.24, { d: 0.17, pitch: [0, 230, 0.5, 300, 1, 220], mouth: [[430, 390, 3, 1.4]], bright: 5, breath: 0.3 }),
   },
-  horse: {
-    cry: [
+  squirrel: {
+    cry: again(
+      6,
+      0.11,
       {
-        ...{ d: 1.5, pitch: [0, 700, 0.1, 1250, 0.4, 1000, 0.8, 640, 1, 380], loud: [0, 0.05, 0.08, 1, 0.6, 0.8, 1, 0.03] },
-        ...{
-          mouth: [
-            [1100, 700, 2, 1],
-            [2300, 1700, 2.6, 0.9],
-            [3600, 3000, 3, 0.4],
-          ],
-          bright: 12,
-          breath: 0.28,
-          vib: [11.5, 0.085],
-          rough: [12, 0.45],
-          sub: 0.2,
-          drive: 1.8,
-        },
-      },
-      { at: 1.42, d: 0.5, pitch: [0, 60, 1, 45], mouth: [[420, 300, 1.6]], bright: 5, breath: 1.4, flap: [24, 0.9], g: 0.5 },
-    ],
-    hurt: [
-      {
-        d: 0.4,
-        pitch: [0, 750, 0.25, 1300, 1, 720],
+        d: 0.1,
+        pitch: [0, 900, 0.3, 1750, 1, 760],
         mouth: [
-          [1200, 900, 2],
-          [2400, 2000, 3],
+          [1700, 1200, 2],
+          [3300, 2700, 2.6, 0.7],
         ],
-        bright: 12,
-        breath: 0.3,
-        vib: [14, 0.06],
-        drive: 1.6,
+        bright: 10,
+        breath: 0.5,
+        rough: [60, 0.4],
+        drive: 2,
       },
-    ],
-    die: [
-      {
-        d: 1.5,
-        pitch: [0, 1300, 0.3, 980, 1, 240],
-        mouth: [
-          [1300, 480, 2],
-          [2500, 1200, 3],
-        ],
-        bright: 12,
-        breath: 0.4,
-        vib: [9, 0.09],
-        rough: [20, 0.4],
-      },
-    ],
-    talk: [
-      {
-        d: 0.75,
-        pitch: [0, 52, 1, 40],
-        loud: [0, 0.1, 0.1, 1, 0.6, 0.7, 1, 0.02],
-        mouth: [
-          [380, 280, 1.5],
-          [1400, 1000, 1.5, 0.6],
-        ],
-        bright: 4,
-        breath: 1.5,
-        flap: [21, 0.92],
-      },
-    ],
+      (k) => ({ g: 0.7 + k * 0.08 }),
+    ),
+    hurt: [{ d: 0.22, pitch: [0, 1300, 0.25, 2300, 1, 1100], mouth: [[2200, 1700, 2], [3900, 3300, 2.6, 0.7]], bright: 10, breath: 0.4, drive: 1.8 }],
+    die: [{ d: 0.9, pitch: [0, 1900, 0.2, 1500, 1, 380], loud: [0, 0.2, 0.05, 1, 1, 0.01], mouth: [[1900, 900, 2], [3500, 2200, 2.6, 0.6]], bright: 9, breath: 0.4, vib: [14, 0.07], drive: 1.8 }],
+    talk: again(3, 0.13, { d: 0.09, pitch: [0, 800, 0.4, 1300, 1, 800], mouth: [[1700, 1300, 2]], bright: 8, breath: 0.45, drive: 1.5 }),
   },
   giraffe: {
     cry: [
@@ -15940,7 +15914,7 @@ function hurtWall(w, n) {
   w.flash = 1;
   if (w.hp <= 0) w.until = 0;
   /* friends see the same cracks */
-  if (Net.host && Math.ceil((was / w.max) * 12) !== Math.ceil((w.hp / w.max) * 12)) Net.tell('wh', Net.id(w.u), Math.max(0, Math.round(w.hp)));
+  if (Net.host && Math.ceil((was / w.max) * 12) !== Math.ceil((w.hp / w.max) * 12)) Net.tell('wh', Net.id(w.u), Math.max(0, Math.round(w.hp)), w.bags || 0);
 }
 </script>
 <script>
@@ -18467,68 +18441,23 @@ const AB = {
     SND.play('cry_elephant', u.x, u.z, 1.2);
     return true;
   },
-  hayBale(u, a) {
-    const fed = new Set();
-    heal(u, a.heal * 0.6, u);
-    const bale = rollBall(u, a, {
-      color: '#e2bd55',
-      size: 2,
-      life: 2.4,
-      flat: 1,
-      dust: '#f1d684',
-      each(b) {
-        for (const e of allies(u))
-          if (e !== u && !fed.has(e) && dist3(b, e) < a.r) {
-            fed.add(e);
-            heal(e, a.heal, u);
-            FX.burst(e.x, e.cy, e.z, '#7dff9a', 14, 8, 0.6, -4);
-            SND.play('munch', e.x, e.z);
-          }
-      },
-      onFoe(e, b) {
-        damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
-        if (!e.dead) push(e, b.dx, b.dz, 24, 48);
-        SND.play('thwack', e.x, e.z);
-        ev('shakeAt', b.x, b.z, 0.4);
-      },
-    });
-    offer(
-      u,
-      a,
-      2.4,
-      () => {
-        bale.gone = 1;
-        for (let i = 0; i < 3; i++)
-          FX.burst(bale.x, bale.y + 1, bale.z, pick(['#f1d684', '#e2bd55', '#7dff9a']), 34, 26, 0.9, 12);
-        FX.ring(bale.x, bale.y - 1.6, bale.z, a.burst, '#7dff9a', 0.5);
-        SND.play('munch', bale.x, bale.z, 1.2);
-        for (const e of allies(u)) if (dist3(bale, e) < a.burst) heal(e, a.burstHeal, u);
-        area(u, bale.x, bale.y, bale.z, a.burst * 0.7, a.dmg, { name: a.name, kb: 34, up: 18 });
-      },
-      {
-        ok: () => !bale.gone,
-        good: () =>
-          allies(u).some((e) => e !== u && e.max - e.hp > 40 && dist3(bale, e) < a.burst * 0.7) ||
-          enemies(u).some((e) => dist3(bale, e) < a.burst * 0.5),
-      },
-    );
+  bandage(u, a) {
+    const hurt = (e) => e.max - e.hp > 1 || LIMBS.some((l) => e.gone[l]) || e.burn?.bleed,
+      e = aimTarget(u, allies(u).filter((q) => q !== u && hurt(q)), a.range, 0.8) || u;
+    if (u.me && !hurt(e)) {
+      ev('toast', 'Nobody close needs a bandage');
+      SND.play('no');
+      return false;
+    }
+    Medic.wrap(u, a, e);
     return true;
   },
-  kick(u, a) {
-    const fx = -Math.sin(u.yaw),
-      fz = -Math.cos(u.yaw);
-    u.swing = 1;
-    if (u.me) ev('swing', 'fist', 0.4);
-    SND.play('heavySwing', u.x, u.z, 1.2);
-    for (const e of enemies(u))
-      if (!e.safe && inFront(u, e, a.range, 50) && canSee(u, e)) {
-        damage(e, a.dmg, u, { kind: 'melee', gun: a.name });
-        SND.play('batCrack', e.x, e.z);
-        FX.boom(e.x, e.cy, e.z, 4, '#fff3dc', 0.25);
-        ev('shakeAt', u.x, u.z, 0.9);
-        if (!e.dead) push(e, fx, fz, 28, a.kb);
-        e.flung = { until: G.t + 0.9, by: u, dmg: a.wall };
-      }
+  sandbags(u, a) {
+    Medic.sandbags(u, a);
+    return true;
+  },
+  oak(u, a) {
+    Medic.oak(u, a);
     return true;
   },
 
@@ -18992,12 +18921,6 @@ const AB = {
     return true;
   },
 
-  dance(u, a) {
-    u.dance = G.t + a.dur;
-    u.reload = 0;
-    for (const e of enemies(u)) if (!e.safe && dist3(u, e) < 18 && canSee(u, e)) setStat(e, 'groove', a.groove);
-    return true;
-  },
   plant(u, a) {
     const land = (p) => {
       const y = groundY(p.x, p.y, p.z);
@@ -21430,6 +21353,8 @@ function moveUnit(u, dt) {
         u.tiredT = t;
         SND.play('no');
       }
+    } else if (u.h.P.buddy && !u.bot && Medic.leap(u)) {
+      /* off to a teammate */
     } else if (u.h.P.k === 'climb' && u.wall > t) {
       /* off the wall, the way you are looking */
       u.vx = -Math.sin(u.yaw) * u.h.P.leap;
@@ -22042,12 +21967,12 @@ const BOT_RULES = {
   slugger: { close: 1, want: (s) => (s.d < 32 ? 0.9 : s.low && s.hurt && s.d < 60 ? 0.7 : 0) },
   banana: { want: (s) => (s.e && s.d < 60 ? 0.6 : 0) },
   poop: { want: (s) => (s.d > 5 && s.d < 60 ? 0.6 : 0), aim: (s) => lob(s, 100, 7, 55) },
-  hayBale: {
-    want: (s) => ((s.friend = s.ally(4, 60, 30)) ? 0.85 : s.d < 40 ? 0.35 : s.low ? 0.7 : 0),
-    aim: (s) => (s.friend ? [s.friend.x, s.friend.cy, s.friend.z] : s.chest),
+  bandage: {
+    want: (s) => ((s.friend = s.ally(0, 13, 40)) ? 1 : s.u.max - s.u.hp > 55 ? 0.85 : 0),
+    aim: (s) => (s.friend ? [s.friend.x, s.friend.cy, s.friend.z] : null),
   },
-  kick: { close: 1, want: (s) => (s.d < 11 ? 0.95 : 0), aim: (s) => s.chest },
-  dance: { want: (s) => (s.pain(24) > 170 ? 0.9 : s.foes(17) >= 2 ? 0.7 : 0) },
+  sandbags: { want: (s) => (s.e && s.d > 9 && s.d < 85 && (s.hurt || s.onPoint) ? 0.6 : 0), aim: (s) => s.chest },
+  oak: { want: (s) => (s.pain(24) > 170 ? 0.9 : s.foes(30) >= 2 ? 0.75 : 0), aim: (s) => s.feet },
   plant: { want: (s) => (s.pain(13) > 35 ? 0.8 : s.onPoint && s.e ? 0.3 : 0), pitch: -1.1 },
   hook: { want: (s) => (s.d > 9 && s.d < 58 ? 0.75 : 0), aim: (s) => lead(s, 105) },
   copter: { close: 1, want: (s) => (s.d < 18 ? 0.85 : s.pain(24) > 200 ? 0.6 : 0) },
@@ -22363,6 +22288,13 @@ function botStep(u, dt) {
     i.jump = true;
     /* bots beat their wings a few times to shoot from above */
     if (e && u.vy < -4 && u.y < e.y + 16 && t - (u.flapT || 0) > 0.28 && Math.random() < 0.3) i.jumpP = true;
+  }
+  if (u.h.P.buddy && !u.off && !u.dash && Math.random() < dt * 0.8) {
+    /* somebody on his team is hurt and too far away to reach */
+    const pal = allies(u)
+      .filter((q) => q !== u && q.hp < q.max * 0.65 && dist3(u, q) > 16 && dist3(u, q) < u.h.P.buddy && canSee(u, q))
+      .sort((p, q) => p.hp / p.max - q.hp / q.max)[0];
+    if (pal) Medic.leap(u, pal);
   }
   if (u.h.P.k === 'hops' && i.mz < -0.3 && (!e || dist3(u, e) > 35)) i.jump = true;
 }
@@ -23609,8 +23541,8 @@ const FROM_HOST = {
       startDrag(u, u.h.E, e);
     }
   },
-  wh(_, who, hp) {
-    const w = G.walls.find((q) => q.u === G.units[who] && !q.gone);
+  wh(_, who, hp, bags) {
+    const w = G.walls.find((q) => q.u === G.units[who] && !q.gone && (q.bags || 0) === (bags || 0));
     if (!w) return;
     w.hp = hp;
     w.flash = 1;
@@ -24038,7 +23970,7 @@ function bolt(a, b) {
 const ZOMBIES = {
   walker: {
     name: 'Walker',
-    animals: ['tiger', 'monkey', 'horse', 'raccoon', 'giraffe', 'eagle', 'crocodile', 'monkey'],
+    animals: ['tiger', 'monkey', 'squirrel', 'raccoon', 'giraffe', 'eagle', 'crocodile', 'monkey'],
     ...{ hp: 105, speed: 10.5, dmg: 24, every: 1.2, smash: 34, pay: 7, from: 1, often: 10 },
   },
   runner: {
@@ -25378,9 +25310,9 @@ const IC = {
   slugger: 'M4 20l4-4M7 13l8-9c2-2 6 2 4 4l-9 8zM3 17l4 4',
   banana: 'M5 3c-1 9 4 16 14 17 2 0 2-2 1-3C13 16 9 11 8 4 8 2 5 2 5 3M9 6c1 6 5 10 11 11',
   poop: 'M12 3c0 2 4 2 3 5 3 0 3 4 1 5 4 0 5 7 0 7H8c-5 0-4-7 0-7-2-1-2-5 1-5 0-3 3-2 3-5M9.500 15.500h.01M14.500 15.500h.01',
-  hayBale: 'M12 4a8 8 0 100 16 8 8 0 000-16M12 8a4 4 0 100 8 4 4 0 000-8M12 12h.01',
-  kick: 'M5 3v8l4 3h5M14 14l5 4M14 14l2-5M19 18l2-2M3 21h8',
-  dance: 'M9 18V5l10-2v13M6.500 21a2.500 2.500 0 100-5 2.500 2.500 0 000 5M16.500 19a2.500 2.500 0 100-5 2.500 2.500 0 000 5',
+  bandage: 'M4 14L14 4a4 4 0 016 6L10 20a4 4 0 01-6-6M9 9l6 6M12 9h.01M12 12h.01M12 15h.01M9 12h.01M15 12h.01',
+  sandbags: 'M3 19h8v-4H3zM13 19h8v-4h-8zM8 13h8V9H8zM2 13h4V9H2M22 13h-4V9h4M10 7h5V4h-5z',
+  oak: 'M12 21v-9M12 16l4-3M12 14l-3-2M7 12a4 4 0 01-1-8 5 5 0 0111-1 4.500 4.500 0 012 9zM5 17v2M19 16v3M8 19v2',
   plant: 'M12 21v-9M12 12c0-5 3-8 8-8 0 5-3 8-8 8M12 16c0-4-3-6-8-6 0 4 3 6 8 6',
   hook: 'M3 7h8c5 0 9 2 9 6a4 4 0 01-8 0M3 11h7M16 9l4 4',
   copter: 'M2 6h20M12 6v5M12 11a5 5 0 100 10 5 5 0 000-10M5 3l14 6',
@@ -29449,6 +29381,7 @@ const IceWall = {
   },
   /* Every frame: it shoots up out of the ground, and the cracks follow its health. */
   look(w) {
+    if (w.bags) return Medic.bagLook(w);
     const { broken, flash, see } = w.m.ice.extra,
       age = G.t - w.born;
     broken.value = clamp(1 - w.hp / w.max, 0, 1);
@@ -29483,6 +29416,7 @@ const IceWall = {
   },
   /* Smashed: everything flies apart. Out of time: it sinks back into the ground. */
   end(w) {
+    if (w.bags) return Medic.bagEnd(w);
     if (w.hp > 0 && !w.shattered) {
       this.melting.push({ m: w.m, t: G.t });
       SND.play('crackle', w.x, w.z, 0.7, { pitch: 0.7 });
@@ -30955,6 +30889,336 @@ const PawSwipe = {
     t.scale.x = side;
     view.scene.add(t);
     return t;
+  },
+};
+</script>
+<script>
+/* ==================== THE SQUIRREL ====================
+   Bandages that wrap around you, walls of sandbags, and an oak that rains acorns. */
+const bandageGeo = once(() =>
+  /* one strip per part, so they can go on one after the other. Made for a body one stud wide */
+  [
+    [1.75, 12, 1.0],
+    [2.05, -10, 1.02],
+    [2.35, 9, 1.02],
+    [2.65, -13, 0.98],
+    [2.92, 8, 0.9],
+  ].map(([y, tilt, r], i) => {
+    const g = new Geo();
+    for (let k = 0; k < 26; k++) {
+      const a = (k / 26) * 6.283,
+        up = Math.sin(a) * Math.tan(rad(tilt)) * r;
+      g.box(k % 2 ? '#fbf7ec' : '#efe6d2', Math.cos(a) * r, y + up, Math.sin(a) * r, 0.05, 0.25, 0.27, 0, -(a * 180) / Math.PI, 0);
+    }
+    /* a loose end, and a green cross on the middle one */
+    if (i === 1) g.box('#fbf7ec', 0.75, 1.72, 0.78, 0.2, 0.62, 0.05, 14, 40, 12);
+    if (i === 2) {
+      g.box('#ffffff', 0, 2.38, -1.09, 0.5, 0.5, 0.06);
+      g.box('#2fa85a', 0, 2.38, -1.13, 0.36, 0.12, 0.05);
+      g.box('#2fa85a', 0, 2.38, -1.13, 0.12, 0.36, 0.05);
+    }
+    return g.build();
+  }),
+);
+const sandbagGeo = once((w) => {
+  const g = new Geo(),
+    h = HEROES.squirrel.E.h,
+    rows = 3,
+    tall = h / rows,
+    C = ['#c2a36b', '#b3935c', '#cdb07a', '#a88a55'];
+  for (let r = 0; r < rows; r++) {
+    const n = r % 2 ? 4 : 5,
+      long = w / 5;
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * long + (hash3(i, r, 3) - 0.5) * 0.14,
+        y = tall * (r + 0.5),
+        z = (hash3(i, r, 5) - 0.5) * 0.22,
+        turn = (hash3(i, r, 7) - 0.5) * 9,
+        col = C[(i * 3 + r) % 4];
+      g.sph(col, x, y, z, long * 0.56, tall * 0.62, 0.88, 0, turn, (hash3(i, r, 9) - 0.5) * 5);
+      g.box(col, x, y, z, long * 0.7, tall * 0.84, 1.2, 0, turn, 0);
+      /* the seam, and the tied end */
+      g.box('#7d6337', x, y, z - 0.66, long * 0.74, 0.04, 0.12, 0, turn, 0);
+      g.sph('#8f7344', x + long * 0.5, y, z, 0.12, 0.17, 0.17);
+    }
+  }
+  return g.build();
+});
+const acornGeo = once(() => {
+  const g = new Geo();
+  g.sph('#c98a3c', 0, 0, 0, 0.42, 0.56, 0.42);
+  g.cone('#a86c28', 0, -0.6, 0, 0.12, 0.24, 180);
+  g.sph('#e3ae62', -0.14, 0.02, -0.3, 0.12, 0.26, 0.1);
+  g.add('dome', '#6b4522', 0, 0.12, 0, 0.5, 0.42, 0.5);
+  for (let i = 0; i < 14; i++) g.add('low', i % 2 ? '#7d5530' : '#59381a', Math.cos(i * 2.4) * 0.44, 0.2 + (i % 3) * 0.1, Math.sin(i * 2.4) * 0.44, 0.08, 0.07, 0.08);
+  g.cyl('#4a2f16', 0.03, 0.62, 0, 0.055, 0.26, 0, 0, -12);
+  return g.build();
+});
+/* a shallow hole with dirt pushed up around it */
+const dentGeo = once(() => {
+  const g = new Geo();
+  g.sph('#2e241b', 0, 0.02, 0, 0.72, 0.05, 0.72);
+  g.sph('#17110c', 0, 0.045, 0, 0.42, 0.045, 0.42);
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * 6.283,
+      r = 0.78 + hash3(i, 1, 4) * 0.16;
+    g.add('low', i % 3 ? '#7a6248' : '#54432f', Math.cos(a) * r, 0.05, Math.sin(a) * r, 0.2, 0.09 + hash3(i, 2, 4) * 0.08, 0.17, 0, i * 40);
+  }
+  for (let i = 0; i < 5; i++) g.box('#2e241b', Math.cos(i * 1.3) * 1.15, 0.03, Math.sin(i * 1.3) * 1.15, 0.6, 0.02, 0.06, 0, -i * 74.5);
+  return g.build();
+});
+const oakGeo = once((tall) => {
+  const g = new Geo(),
+    B = ['#6b4a2c', '#5a3d23', '#7a5733'],
+    L = ['#3f8a35', '#57a344', '#2f7230', '#6db450'];
+  /* roots, a fat trunk with bark, and branches */
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9;
+    g.sph(B[i % 3], Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5, 1.25, 0.42, 0.42, 0, (-a * 180) / Math.PI, 0);
+  }
+  g.add('cyl:0.62', B[0], 0, tall * 0.33, 0, 1.25, tall * 0.68, 1.25);
+  for (let i = 0; i < 16; i++) {
+    const a = i * 0.393,
+      r = 1.12 - (i % 4) * 0.05;
+    g.box(B[1 + (i % 2)], Math.cos(a) * r, tall * (0.2 + (i % 4) * 0.08), Math.sin(a) * r, 0.16, tall * 0.26, 0.2, 0, (-a * 180) / Math.PI, 3);
+  }
+  g.sph('#24170d', 0, tall * 0.34, -1.02, 0.34, 0.5, 0.2); /* somebody lives in there */
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257;
+    g.cyl(B[i % 3], Math.cos(a) * 1.5, tall * 0.66, Math.sin(a) * 1.5, 0.3, 4, Math.sin(a) * 52, 0, -Math.cos(a) * 52);
+  }
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.4,
+      q = Math.sqrt((i + 0.5) / 34),
+      y = tall * 0.8 + (1 - q * q) * 3.2 + (hash3(i, 1, 8) - 0.5) * 1.4,
+      r = 1.7 + hash3(i, 2, 8) * 0.8;
+    g.add('low', L[i % 4], Math.cos(a) * q * 5.6, y, Math.sin(a) * q * 5.6, r, r * 0.78, r, i * 31, i * 57);
+  }
+  for (let i = 0; i < 12; i++) g.sph('#c98a3c', Math.cos(i * 2.4) * (2 + (i % 4)), tall * 0.72 + (i % 3) * 0.3, Math.sin(i * 2.4) * (2 + (i % 4)), 0.24, 0.32, 0.24);
+  return g.build();
+});
+const Medic = {
+  /* A big jump that ends right next to a teammate. Yours goes to whoever you are looking at. */
+  leap(u, pal) {
+    const a = u.h.P;
+    if (G.t < (u.palT || 0) || u.snared > G.t || !legsLeft(u)) return false;
+    const e = pal || aimTarget(u, allies(u).filter((q) => q !== u && dist3(u, q) > 7), a.buddy, 0.93);
+    if (!e) return false;
+    u.palT = G.t + a.rest;
+    u.climb = u.grip = 0;
+    leapTo(u, e, clamp(dist3(u, e) / 62, 0.3, 0.85));
+    SND.play('leap', u.me ? undefined : u.x, u.z, 1, { pitch: 1.3 });
+    FX.ring(u.x, u.y + 0.3, u.z, 3.5, '#6fe07a', 0.35);
+    dustRing(u.x, u.y, u.z, 2.5, '#d8c3a2', 9);
+    return true;
+  },
+  wrap(u, a, e) {
+    SND.play('swipe', e.me ? undefined : e.x, e.z, 0.7, { pitch: 1.5 });
+    SND.play('babies', e.me ? undefined : e.x, e.z, 0.35, { pitch: 1.4 });
+    FX.burst(e.x, e.cy, e.z, '#7dff9a', 14, 8, 0.6, -4);
+    FX.burst(e.x, e.cy, e.z, '#fbf7ec', 10, 7, 0.5, 12);
+    if (e.me && e !== u) ev('toast', 'You are getting patched up');
+    if (e.burn?.bleed) e.burn = null;
+    heal(e, a.now, u);
+    for (const z of G.zones) if (z.wraps === e) z.gone = 1; /* a fresh one replaces the old one */
+    const m = new THREE.Group(),
+      fat = (e.big ? 1.34 : 0.97) * e.size;
+    for (const geo of bandageGeo()) m.add(new THREE.Mesh(geo, critterMat()));
+    m.scale.set(fat, e.size, fat);
+    addZone(u, {
+      shape: m,
+      wraps: e,
+      x: e.x,
+      y: e.y,
+      z: e.z,
+      r: 0,
+      dur: a.dur,
+      step(z, dt) {
+        if (e.dead || !G.units.includes(e)) {
+          z.gone = 1;
+          return;
+        }
+        const age = G.t - z.born;
+        m.position.set(e.x, e.y - e.crouch * 0.5 * e.size, e.z);
+        m.rotation.y = e.yaw;
+        m.visible = !e.me && !(e.invis > G.t) && !(e.under > G.t) && !onFours(e);
+        /* each strip spins on, a moment after the one below it */
+        m.children.forEach((q, i) => {
+          const k = clamp((age - i * 0.09) / 0.2, 0, 1);
+          q.visible = k > 0;
+          q.rotation.y = (1 - k) * 5;
+          q.scale.set(1 + (1 - k) * 0.5, 1, 1 + (1 - k) * 0.5);
+        });
+        heal(e, a.hps * dt, u);
+        if (Math.random() < dt * 7) FX.burst(e.x + rnd(-1, 1), e.y + rnd(1, 4), e.z + rnd(-1, 1), '#7dff9a', 1, 2, 0.7, -5);
+      },
+      end: () => !e.dead && FX.burst(e.x, e.cy, e.z, '#fbf7ec', 8, 6, 0.5, 14),
+    });
+  },
+  /* ---------- sandbags ---------- */
+  sandbags(u, a) {
+    const fx = -Math.sin(u.yaw),
+      fz = -Math.cos(u.yaw),
+      far = clamp(rayWorld(u.x, u.y + 1.5, u.z, fx, 0, fz, 5) - 1, 1.2, 4),
+      x = u.x + fx * far,
+      z = u.z + fz * far,
+      floor = groundY(x, u.y + 1, z),
+      y = u.y - floor > 5 ? u.y : floor,
+      m = new THREE.Group(),
+      mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+      pile = new THREE.Mesh(sandbagGeo(a.w), mat);
+    pile.castShadow = pile.receiveShadow = true;
+    m.add(pile);
+    m.bag = mat;
+    m.position.set(x, y, z);
+    m.rotation.y = u.yaw;
+    m.scale.y = 0.01;
+    G.scene.add(m);
+    /* two at most: the third one takes the place of the oldest */
+    const mine = G.walls.filter((w) => w.u === u && w.bags && !w.gone);
+    if (mine.length >= a.n) mine[0].until = 0;
+    u.bagN = ((u.bagN || 0) % 9) + 1;
+    G.walls.push({ u, bags: u.bagN, born: G.t, team: u.team, x, y: y - 0.3, z, nx: fx, nz: fz, w: a.w, h: a.h + 0.3, hp: a.hp, max: a.hp, until: G.t + a.dur, m });
+    SND.play('slam', u.me ? undefined : x, z, 0.5, { pitch: 1.3 });
+    for (let i = 0; i < 6; i++) FX.puff(x + fz * (i - 2.5) * 1.7, y + 0.5, z - fx * (i - 2.5) * 1.7, 3, 0.6, '#d8c08c', 0.5, 1);
+  },
+  bagLook(w) {
+    const age = G.t - w.born,
+      k = clamp(age / 0.18, 0, 1),
+      left = clamp(w.hp / w.max, 0, 1),
+      { bag } = w.m;
+    /* it sags and gets darker as the sand runs out */
+    w.m.scale.set(1 + (1 - left) * 0.05, Math.max(0.01, k * (1 + 0.16 * Math.sin(Math.min(1, age / 0.4) * 3.14))) * (0.86 + left * 0.14), 1 + (1 - left) * 0.25);
+    bag.color.setScalar(0.62 + left * 0.38);
+    bag.emissive.set('#a07c3c');
+    bag.emissiveIntensity = (w.flash || 0) * 0.35;
+    if (w.flash > 0.85 && Math.random() < 0.5) this.spill(w, 2);
+    const stage = Math.floor((1 - left) * 5);
+    if (stage > (w.stage || 0) && w.hp > 0) {
+      w.stage = stage;
+      this.spill(w, 14);
+      SND.play('thwack', w.x, w.z, 0.6, { pitch: 0.7 });
+    }
+  },
+  spill(w, n) {
+    const k = rnd(-0.45, 0.45) * w.w;
+    FX.burst(w.x + w.nz * k, w.y + rnd(1, w.h), w.z - w.nx * k, pick(['#e0c88f', '#c9ac6c']), n, 6, 0.6, 34);
+  },
+  bagEnd(w) {
+    G.scene.remove(w.m);
+    w.m.bag.dispose();
+    const broke = w.hp <= 0;
+    for (let i = 0; i < (broke ? 9 : 4); i++) this.spill(w, broke ? 12 : 6);
+    for (let i = 0; i < 5; i++) FX.puff(w.x + w.nz * (i - 2) * 1.9, w.y + 1.4, w.z - w.nx * (i - 2) * 1.9, broke ? 4.5 : 3, 0.7, '#d8c08c', 0.5, 1);
+    SND.play(broke ? 'slam' : 'land', w.x, w.z, broke ? 0.8 : 0.5);
+  },
+  /* ---------- the oak ---------- */
+  oak(u, a) {
+    const p = linePoint(u, a),
+      /* a step back from whatever he hit, so it does not grow inside a wall */
+      back = Math.min(2.5, Math.hypot(p.x - u.x, p.z - u.z) * 0.5),
+      x = p.x + Math.sin(u.yaw) * back,
+      z = p.z + Math.cos(u.yaw) * back,
+      y = Math.max(groundY(x, p.y + 1.5, z), MAP.def.killY),
+      m = new THREE.Group(),
+      tree = new THREE.Mesh(oakGeo(a.tall), critterMat()),
+      nuts = [];
+    tree.castShadow = true;
+    tree.scale.setScalar(0.01);
+    m.add(tree);
+    u.oakN = (u.oakN || 0) + 1;
+    let n = 0,
+      next = G.t + 0.7;
+    const turn = u.oakN;
+    SND.play('sprout', x, z, 1.6, { pitch: 0.6 });
+    SND.play('slam', x, z, 1.2);
+    ev('shakeAt', x, z, 0.9);
+    FX.ring(x, y + 0.3, z, 9, '#8a6a42', 0.6);
+    dustRing(x, y, z, 5, '#8a6a42', 18);
+    FX.burst(x, y + 1, z, '#5a4632', 40, 24, 0.9, 40);
+    /* it throws whoever stood there */
+    area(u, x, y + 1, z, 6, 40, { name: a.name, kb: 30, up: 40 });
+    addZone(u, {
+      shape: m,
+      x,
+      y,
+      z,
+      r: a.r,
+      dur: a.dur + a.stay,
+      step: (zone, dt) => {
+        const age = G.t - zone.born,
+          grow = clamp(age / 0.45, 0, 1),
+          sink = clamp((age - a.dur) / 0.8, 0, 1);
+        /* up with a bounce, shaking while it drops them, and back into the ground */
+        tree.visible = sink < 1;
+        tree.scale.setScalar(Math.max(0.01, grow < 1 ? grow * grow * 1.15 : 1 + 0.15 * Math.exp(-(age - 0.45) * 7) * Math.cos((age - 0.45) * 16)));
+        tree.position.y = -sink * sink * (a.tall + 6);
+        tree.rotation.set(Math.sin(age * 19) * 0.018, 0, Math.cos(age * 23) * 0.018);
+        if (sink > 0) zone.r = 0; /* safe to walk here again */
+        while (G.t > next && age < a.dur) {
+          next += a.every;
+          this.drop(u, a, zone, nuts, n++, turn);
+        }
+        for (const q of nuts) this.acorn(u, a, zone, q, dt);
+        if (nuts.some((q) => q.gone)) nuts.splice(0, nuts.length, ...nuts.filter((q) => !q.gone));
+      },
+      end: () => FX.puff(x, y + 1, z, 5, 0.6, '#8a6a42', 0.5, 1),
+    });
+  },
+  drop(u, a, zone, nuts, i, turn) {
+    /* everybody's screen picks the same spots. Every third one comes down on an enemy */
+    const way = Net.turn(hash3(i, turn, 1) * 6.283),
+      far = 2 + Math.sqrt(hash3(i, turn, 2)) * (a.r - 2),
+      foes = i % 3 ? [] : enemies(u).filter((e) => !e.safe && Math.hypot(e.x - zone.x, e.z - zone.z) < a.r),
+      e = foes[(i / 3) % foes.length | 0],
+      x = e ? e.x + e.vx * 0.3 : zone.x + Math.cos(way) * far,
+      z = e ? e.z + e.vz * 0.3 : zone.z + Math.sin(way) * far,
+      floor = groundY(x, (e ? e.y : zone.y) + 3, z);
+    if (floor < zone.y - 12) return; /* over an edge */
+    const m = new THREE.Mesh(acornGeo(), critterMat());
+    m.scale.setScalar(1.5);
+    m.castShadow = true;
+    m.position.set(x - zone.x, a.tall - 2, z - zone.z);
+    zone.m.add(m);
+    nuts.push({ m, x, z, y: zone.y + a.tall - 2, vy: -6, floor, age: 0, spin: rnd(-9, 9) });
+    if (Math.random() < 0.4) FX.burst(x, zone.y + a.tall - 2, z, pick(['#57a344', '#3f8a35', '#6db450']), 3, 4, 1.1, 9);
+  },
+  acorn(u, a, zone, q, dt) {
+    q.age += dt;
+    if (!q.down) {
+      q.vy -= 75 * dt;
+      q.y += q.vy * dt;
+      q.m.rotation.x += q.spin * dt;
+      if (q.y <= q.floor + 0.6) {
+        q.down = 1;
+        q.age = 0;
+        q.y = q.floor + 0.55;
+        q.m.rotation.set(rnd(-0.5, 0.5), rnd(6), rnd(-0.5, 0.5));
+        const dent = new THREE.Mesh(dentGeo(), critterMat());
+        dent.position.set(q.x - zone.x, q.floor - zone.y + 0.03, q.z - zone.z);
+        dent.rotation.y = rnd(6);
+        dent.scale.setScalar(rnd(1.1, 1.5));
+        zone.m.add(dent);
+        SND.play('thwack', q.x, q.z, 0.45, { pitch: rnd(0.8, 1.2) });
+        FX.burst(q.x, q.floor + 0.3, q.z, '#8a6a42', 7, 10, 0.45, 34);
+        FX.puff(q.x, q.floor + 0.4, q.z, 2, 0.4, '#d8c3a2', 0.4, 0.8);
+        area(u, q.x, q.floor + 0.6, q.z, a.blast, a.dmg, { name: a.name, through: 1, kb: 8, up: 12 });
+      }
+      q.m.position.y = q.y - zone.y;
+      return;
+    }
+    /* lying there with a little bob, waiting for somebody hungry */
+    q.m.position.y = q.y - zone.y + Math.abs(Math.sin(G.t * 3 + q.x)) * 0.16;
+    q.m.rotation.y += dt * 1.4;
+    const e = allies(u).find((p) => p.max - p.hp > 1 && Math.hypot(p.x - q.x, p.z - q.z) < p.r + 1.6 && Math.abs(p.y - q.floor) < 4);
+    if (!e && q.age < a.stay) return;
+    q.gone = 1;
+    zone.m.remove(q.m);
+    if (!e) return;
+    heal(e, a.heal, u);
+    SND.play('munch', e.me ? undefined : e.x, e.z, 0.9, { pitch: 1.2 });
+    FX.burst(q.x, q.y + 0.6, q.z, '#7dff9a', 9, 7, 0.6, -4);
+    FX.burst(q.x, q.y + 0.4, q.z, '#c98a3c', 7, 7, 0.5, 30);
   },
 };
 </script>
@@ -34196,7 +34460,7 @@ Object.assign(UI, {
   cast(u, a, again) {
     Characters.cast(u);
     Callouts.used(u, a, again);
-    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'hayBale', 'pizza', 'boomerang', 'poop', 'cheeseBazooka'].includes(a.k))
+    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'bandage', 'sandbags', 'oak', 'pizza', 'boomerang', 'poop', 'cheeseBazooka'].includes(a.k))
       GunView.toss = 1;
   },
   ulted(u, a) {
@@ -36693,7 +36957,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 9,
+const PARTY_VERSION = 10,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

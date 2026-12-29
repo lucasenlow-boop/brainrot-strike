@@ -22194,7 +22194,8 @@ function prowlWhy(u, e, starting) {
   }
   if (!seen || seen.dead || !(u.cds.E.n > 0)) return null;
   const d = dist3(u, seen);
-  return d < 50 && (!starting || d > 12) ? 'to' : null;
+  /* only worth putting the gun away to rush somebody who is already hurt */
+  return d < 50 && (!starting || (d > 16 && seen.hp < seen.max * 0.65)) ? 'to' : null;
 }
 /* Somewhere that puts distance between him and whoever is after him: a health pack on the far side, or home. */
 function escapeSpot(u, foe) {

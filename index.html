@@ -1764,7 +1764,7 @@ const HEROES = {
       every: 0.4,
       drop: 120,
       cut: 0.25,
-      slow: 0.8,
+      slow: 1.04 /* how fast he moves while hauling somebody, next to a normal walk */,
       again: 'Let go',
       d: 'Lunges and bites someone by the neck, then drags them wherever he goes for 2 seconds while biting for 130 in total. He takes 25% less damage while he does it, but 120 damage makes him let go. If the bites kill them, he tears their throat out.',
     },
@@ -37690,7 +37690,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 14,
+const PARTY_VERSION = 15,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

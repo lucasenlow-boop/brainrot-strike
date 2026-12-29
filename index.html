@@ -1555,8 +1555,8 @@ const HEROES = {
     X: {
       k: 'headhunt',
       name: 'Head Hunter',
-      cost: 1800,
-      dur: 10,
+      cost: 2600,
+      dur: 7,
       tool: 'paws' /* she needs all four, so lost limbs grow back */,
       fast: 1.85,
       see: 60,
@@ -1567,7 +1567,7 @@ const HEROES = {
       tough: 0.3,
       boss: 1500,
       wave: { r: 8.5, dmg: 45, kb: 34, up: 15 },
-      d: 'Runs on all fours for 10 seconds and takes 30% less damage. Look at an enemy to lock on, then shoot to pounce. She bites their head clean off, and a shock wave rolls down the path she took for 45 damage.',
+      d: 'Runs on all fours for 7 seconds and takes 30% less damage. Look at an enemy to lock on, then shoot to pounce. She bites their head clean off, and a shock wave rolls down the path she took for 45 damage.',
     },
   },
   eagle: {
@@ -2093,13 +2093,16 @@ const HEROES = {
       d: 'Throws 5 slices. Each one heals a teammate for 80, or hits an enemy in the face for 28. He eats one himself for 45.',
     },
     E: {
-      k: 'steal',
-      name: 'Sticky Fingers',
-      cd: 17,
-      range: 30,
-      dur: 2.5,
-      dmg: 45,
-      d: "Steals an enemy's gun out of their hands for 2.5 seconds and hits them with it for 45. His own gun gets filled up, and he runs and shoots faster until they get it back.",
+      k: 'lid',
+      name: 'Lid Shield',
+      cd: 0.4,
+      hp: 250,
+      wait: 2.5,
+      regen: 60,
+      broke: 6,
+      refill: 50,
+      spread: 11,
+      d: 'Press to pull out a trash can lid, press again to put it away. It has 250 health and sprays bullets back toward whoever shot them. He cannot shoot while holding it. It slowly heals after a few seconds without a hit. If it breaks, it takes longer and has to fill all the way back up.',
     },
     X: {
       k: 'truck',
@@ -13796,6 +13799,11 @@ class Unit {
       sunk: 0 /* and this is how deep, from 0 to 1 */,
       rolled: 0,
       disarmed: 0 /* somebody has their gun */,
+      lidUp: false,
+      lidHp: this.h.E.k === 'lid' ? this.h.E.hp : 0,
+      lidBroken: 0,
+      lidHit: -99,
+      lidFlash: 0,
       hops: 0,
       landT: -99,
       charge: null,
@@ -14191,7 +14199,8 @@ function shootRay(u, ox, oy, oz, dx, dy, dz, max, skip) {
     head = false,
     part = null,
     wall = null,
-    prop = null;
+    prop = null,
+    shield = null;
   const [wd, w] = rayWalls(ox, oy, oz, dx, dy, dz, d, u.team);
   if (w) {
     d = wd;
@@ -14208,6 +14217,15 @@ function shootRay(u, ox, oy, oz, dx, dy, dz, max, skip) {
       wall = null;
     }
   }
+  for (const e of G.units) {
+    if (e.team === u.team || !e.lidUp) continue;
+    const s = lidDist(e, ox, oy, oz, dx, dy, dz, d);
+    if (s === null) continue;
+    d = s;
+    shield = e;
+    hit = wall = part = null;
+    head = false;
+  }
   for (const p of G.props) {
     if (p.team === u.team) continue;
     const px = p.x - ox,
@@ -14217,10 +14235,10 @@ function shootRay(u, ox, oy, oz, dx, dy, dz, max, skip) {
     if (s > 0 && s < d && px * px + py * py + pz * pz - s * s < 1.9) {
       d = s;
       prop = p;
-      hit = wall = null;
+      hit = wall = shield = null;
     }
   }
-  return { d, hit, head, part, wall, prop };
+  return { d, hit, head, part, wall, prop, shield };
 }
 function hurtWall(w, n) {
   w.hp -= n;
@@ -14243,6 +14261,7 @@ const canFire = (u) =>
   !u.charge &&
   u.under <= G.t &&
   u.disarmed <= G.t &&
+  !u.lidUp &&
   !u.cast &&
   armsLeft(u) > 0;
 
@@ -14295,7 +14314,8 @@ function applyBullets(u, g, bullets) {
       sum.full = b.full;
       sum.part = sum.part || b.part;
       totals.set(b.hit, sum);
-    } else if (b.wall) hurtWall(b.wall, b.dmg);
+    } else if (b.shield) lidBlock(b.shield, u, b.dmg, b.at, 1);
+    else if (b.wall) hurtWall(b.wall, b.dmg);
     else if (b.prop) {
       b.prop.hp -= b.dmg;
       if (u.me) ev('hit', null, b.dmg);
@@ -14547,7 +14567,7 @@ function drill(u, g, b) {
 /* A bullet that hit a thin enough wall comes out of the other side. */
 const WALL_MAX = 6;
 function breach(u, g, b) {
-  if (g.trait.k !== 'breach' || b.hit || b.wall || b.prop || b.d >= g.range - 1) return [];
+  if (g.trait.k !== 'breach' || b.hit || b.wall || b.prop || b.shield || b.d >= g.range - 1) return [];
   for (let k = 0.5; k <= WALL_MAX; k += 0.5) {
     const out = b.at.map((v, i) => v + b.dir[i] * k),
       inside = hitBox(...out, 0.05, 0.1);
@@ -14699,7 +14719,7 @@ const BURN_TIME = 3,
 /* A bouncy bullet that hits a wall leaves it again, and bends toward an enemy if one is close to its new path. */
 function bounce(u, g, b) {
   b.legs = [];
-  for (let left = g.does.bounce || 0; left > 0 && !b.hit && !b.wall && !b.prop && b.d < g.range - 1; left--) {
+  for (let left = g.does.bounce || 0; left > 0 && !b.hit && !b.wall && !b.prop && !b.shield && b.d < g.range - 1; left--) {
     const n = wallNormal(b.at),
       into = b.dir[0] * n[0] + b.dir[1] * n[1] + b.dir[2] * n[2],
       from = b.at.map((v, i) => v + n[i] * 0.1),
@@ -15085,7 +15105,17 @@ function stepProjs(dt) {
       what = 'wall';
     }
     let hit = null,
-      spot = null;
+      spot = null,
+      shield = null;
+    if (p.onFoe)
+      for (const e of G.units) {
+        if (e.team === p.u.team || !e.lidUp) continue;
+        const s = lidDist(e, p.x, p.y, p.z, dx, dy, dz, d);
+        if (s === null) continue;
+        d = s;
+        shield = e;
+        what = 'lid';
+      }
     for (const e of G.units) {
       if (e.dead || e === p.u || p.skip?.has(e)) continue;
       const foe = e.team !== p.u.team;
@@ -15104,10 +15134,17 @@ function stepProjs(dt) {
     p.life -= dt;
     p.m.position.set(p.x, p.y, p.z);
     if (p.face) faceAhead(p);
-    else p.m.rotation.x += dt * 9;
+    else if (p.frisbee) {
+      p.age = (p.age || 0) + dt;
+      p.m.rotation.set(Math.sin(p.age * 18 + p.frisbee) * 0.3, p.age * 26 + p.frisbee, Math.cos(p.age * 18 + p.frisbee) * 0.3);
+      p.m.scale.setScalar(1.45 * Math.min(1, 0.4 + p.age * 8));
+    } else p.m.rotation.x += dt * 9;
     if (p.rope) ev('ropeTo', p.u, p.x, p.y, p.z);
     if (p.trail && Math.random() < 0.6) FX.burst(p.x, p.y, p.z, p.trail, 1, 2, 0.35, 2);
-    if (what === 'unit') {
+    if (what === 'lid') {
+      lidBlock(shield, p.u, p.wallDmg || 40, [p.x, p.y, p.z], p.face ? 1 : 0);
+      p.gone = 1;
+    } else if (what === 'unit') {
       (hit.team !== p.u.team ? p.onFoe : p.onAlly)(hit, p, spot);
       p.gone = 1;
     } else if (what || p.life <= 0) {
@@ -18204,45 +18241,36 @@ Object.assign(AB, {
         g: 24,
         life: 0.62,
         trail: '#ffcf4a',
-        onAlly(e) {
+        frisbee: i + 1,
+        onAlly(e, p) {
+          cheeseSplat(p.x, p.y, p.z, 8);
+          FX.ring(e.x, e.y + 0.3, e.z, 3.5, '#7dff9a', 0.4);
           heal(e, a.heal, u);
           FX.burst(e.x, e.cy, e.z, '#7dff9a', 12, 8, 0.6, -4);
           SND.play('munch', e.x, e.z);
         },
-        onFoe(e) {
+        onFoe(e, p) {
+          cheeseSplat(p.x, p.y, p.z, 18);
           damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
           e.wash = Math.max(e.wash, G.t + a.blind);
           SND.play('splat', e.x, e.z);
         },
-        end: (p) => FX.burst(p.x, p.y, p.z, '#ffcf4a', 6, 8, 0.4),
+        end: (p) => cheeseSplat(p.x, p.y, p.z, 10),
       });
     }
+    FX.ring(u.x, u.y + 0.3, u.z, 4, '#ffcf4a', 0.35);
     return true;
   },
-  steal(u, a) {
-    const e = aimTarget(
-      u,
-      enemies(u).filter((x) => !(x.disarmed > G.t) && !hidden(x, u)),
-      a.range,
-      0.95,
-    );
-    if (!e) {
-      if (u.me) ev('toast', 'Nobody close enough to rob');
+  lid(u, a) {
+    if (!u.lidUp && (u.lidBroken || u.lidHp <= 0)) {
+      if (u.me) {
+        ev('toast', 'Your lid is still recharging');
+        SND.play('no');
+      }
       return false;
     }
-    e.disarmed = G.t + a.dur;
-    e.reload = 0;
-    if (e.ai) e.ai.hide = G.t + a.dur;
-    damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
-    u.ammo[u.slot] = u.gun.mag;
-    u.reload = 0;
-    u.wired = Math.max(u.wired, G.t + a.dur);
-    ev('rope', u, e, 0.3, '#2a2627');
-    FX.fly(e.x, e.cy, e.z, u.x, u.cy, u.z, '#fff3dc', 0.3);
-    SND.play('zap', u.x, u.z, 0.6, { pitch: 1.8 });
-    SND.play('gunUp', u.me ? undefined : u.x, u.z, 0.9);
-    if (u.me) ev('toast', `You stole ${e.h.short}'s gun`);
-    if (e.me) ev('toast', 'Your gun got stolen!');
+    u.lidUp = !u.lidUp;
+    SND.play(u.lidUp ? 'clunk' : 'throw', u.me ? undefined : u.x, u.z, 0.8);
     return true;
   },
   truck(u, a) {
@@ -18322,6 +18350,153 @@ Object.assign(AB, {
   },
 });
 
+/* ---------- the trash can lid ---------- */
+/* How far along this line the lid is, or nothing. It only stops things coming at its front. */
+function lidDist(e, ox, oy, oz, dx, dy, dz, max) {
+  if (!e.lidUp || e.dead || e.off) return null;
+  const fx = -Math.sin(e.yaw),
+    fz = -Math.cos(e.yaw),
+    into = dx * fx + dz * fz;
+  if (into > -0.15) return null;
+  const x = e.x + fx * 2.2,
+    y = e.y + e.h1 * 0.55,
+    z = e.z + fz * 2.2,
+    d = ((x - ox) * fx + (z - oz) * fz) / into;
+  if (d < 0 || d >= max) return null;
+  const side = (ox + dx * d - x) * fz - (oz + dz * d - z) * fx;
+  return Math.abs(side) <= 2.1 && Math.abs(oy + dy * d - y) <= e.h1 * 0.55 + 0.4 ? d : null;
+}
+function lidSparks(t, at, end) {
+  FX.burst(...at, '#fff3dc', 8, 14, 0.3);
+  SND.play('clunk', at[0], at[2], 0.7, { pitch: rnd(1.4, 1.9) });
+  if (end) FX.tracer(at, end, '#ffd76a', 0.5, 0.14);
+}
+/* Something hit the lid. It takes the damage and sprays that many shots back at whoever fired. */
+function lidBlock(t, src, dmg, at, shots) {
+  if (Net.guest || !t.lidUp || !src || src.team === t.team || !live()) return;
+  const a = t.h.E;
+  t.lidHp -= dmg;
+  t.lidHit = G.t;
+  t.lidFlash = G.t + 0.12;
+  const n = Math.min(shots, 8);
+  if (!n) lidTell(t, at);
+  for (let i = 0; i < n; i++) {
+    const to = [src.x - at[0], src.cy - at[1], src.z - at[2]],
+      yaw = Math.atan2(to[0], to[2]) + rad(rnd(-a.spread, a.spread)),
+      pitch = Math.atan2(to[1], Math.hypot(to[0], to[2])) + rad(rnd(-a.spread, a.spread) * 0.6),
+      dir = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)],
+      from = at.map((v, j) => v + dir[j] * 0.6),
+      r = shootRay(t, ...from, ...dir, 150),
+      end = from.map((v, j) => v + dir[j] * r.d);
+    lidTell(t, at, end);
+    if (r.hit) damage(r.hit, dmg / n, t, { kind: 'ability', gun: a.name, dir, at: [end] });
+    else if (r.wall) hurtWall(r.wall, dmg / n);
+  }
+  if (t.lidHp <= 0) {
+    t.lidHp = 0;
+    t.lidUp = false;
+    t.lidBroken = 1;
+    SND.play('shatter', t.me ? undefined : t.x, t.z);
+    FX.burst(t.x, t.cy, t.z, '#c9d2d8', 30, 22, 0.8);
+    if (t.me) ev('toast', 'Your lid broke!');
+  }
+}
+function lidTell(t, at, end) {
+  lidSparks(t, at, end);
+  if (Net.host) Net.tell('y', Net.id(t), ...Net.spot(...at), ...(end ? Net.spot(...end) : []));
+}
+function stepLid(u, dt) {
+  const a = u.h.E,
+    calm = G.t - u.lidHit;
+  if (u.lidBroken) {
+    u.lidUp = false;
+    if (calm < a.broke) return;
+    u.lidHp = Math.min(a.hp, u.lidHp + a.refill * dt);
+    if (u.lidHp >= a.hp) {
+      u.lidBroken = 0;
+      if (u.me) {
+        ev('toast', 'Your lid is ready');
+        SND.play('ready');
+      }
+    }
+  } else if (calm > a.wait) u.lidHp = Math.min(a.hp, u.lidHp + a.regen * dt);
+}
+/* The lid other players see in front of him, with its health bar on top. */
+function makeLid() {
+  const g = new THREE.Group(),
+    metal = new THREE.MeshStandardMaterial({ color: '#aeb8bf', metalness: 0.4, roughness: 0.45 }),
+    dark = new THREE.MeshStandardMaterial({ color: '#6d767d', metalness: 0.4, roughness: 0.5 }),
+    disc = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 0.22, 28), metal);
+  disc.rotation.x = Math.PI / 2;
+  g.add(disc);
+  for (const r of [1.95, 1.25, 0.55]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.1, 8, 32), dark);
+    ring.position.z = -0.14;
+    g.add(ring);
+  }
+  const knob = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.28, 0.4), dark);
+  knob.position.z = -0.34;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.3, 0.06), new THREE.MeshBasicMaterial({ color: '#1d1a1a' })),
+    bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 0.1), new THREE.MeshBasicMaterial({ color: '#7dff9a' }));
+  back.position.y = bar.position.y = 2.5;
+  g.add(knob, back, bar);
+  g.userData = { metal, bar, pop: 0 };
+  return g;
+}
+function drawLid(u, m, dt) {
+  const up = u.h.E.k === 'lid' && u.lidUp && !u.dead && !u.zombie;
+  if (!m.lid) {
+    if (!up) return;
+    m.lid = makeLid();
+    m.root.add(m.lid);
+  }
+  const l = m.lid,
+    d = l.userData;
+  l.visible = up;
+  d.pop = up ? Math.min(1, d.pop + dt * 7) : 0;
+  if (!up) return;
+  const k = clamp(u.lidHp / u.h.E.hp, 0, 1),
+    hit = u.lidFlash > G.t;
+  l.position.set(0, u.h1 * 0.55, -2.2 + (hit ? 0.25 : 0));
+  l.scale.setScalar(d.pop * (1 + Math.sin(d.pop * Math.PI) * 0.25));
+  d.metal.color.set(hit ? '#ffffff' : k > 0.5 ? '#aeb8bf' : k > 0.25 ? '#a09388' : '#9c6a5c');
+  d.bar.scale.x = Math.max(0.01, k);
+  d.bar.material.color.set(k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff5a3c');
+}
+/* Your own view of the lid: it swings up from the bottom of the screen, above its health bar. */
+function lidHud(u) {
+  let box = document.getElementById('lidhud');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'lidhud';
+    box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden';
+    box.innerHTML =
+      '<div style="position:absolute;left:50%;bottom:-24vmin;width:46vmin;height:46vmin;margin-left:-23vmin;border-radius:50%;box-sizing:border-box;border:2vmin solid rgba(95,104,112,.85);background:radial-gradient(circle,rgba(80,88,95,.8) 0 9%,rgba(190,200,208,.3) 10% 34%,rgba(110,120,128,.55) 35% 39%,rgba(190,200,208,.3) 40%);transition:transform .14s ease-out"></div>' +
+      '<div style="position:absolute;left:50%;bottom:15vh;width:200px;margin-left:-100px;text-align:center;color:#fff;font:bold 13px sans-serif;text-shadow:0 1px 3px #000"><span></span><div style="height:9px;margin-top:3px;background:rgba(0,0,0,.6);border-radius:5px;overflow:hidden"><i style="display:block;height:100%"></i></div></div>';
+    document.body.appendChild(box);
+    setInterval(() => {
+      const me = G.me;
+      if (!me || me.h.E.k !== 'lid' || !playing() || me.dead) box.style.display = 'none';
+    }, 200);
+  }
+  const on = u && u.h.E.k === 'lid' && !u.dead && playing();
+  box.style.display = on ? '' : 'none';
+  if (!on) return;
+  const [disc, info] = box.children,
+    k = clamp(u.lidHp / u.h.E.hp, 0, 1),
+    fill = info.lastChild.firstChild;
+  disc.style.transform = u.lidUp ? 'none' : 'translateY(110%)';
+  disc.style.filter = u.lidFlash > G.t ? 'brightness(2)' : '';
+  setText(info.firstChild, u.lidBroken ? 'Lid broken, recharging' : 'Lid ' + Math.ceil(u.lidHp));
+  fill.style.width = k * 100 + '%';
+  fill.style.background = u.lidBroken ? '#ff5a3c' : k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff8a3d';
+}
+/* Cheese and pepperoni everywhere. */
+function cheeseSplat(x, y, z, n) {
+  FX.burst(x, y, z, '#ffcf4a', n, 14, 0.5, 30);
+  FX.burst(x, y, z, '#c8342a', Math.ceil(n / 2), 11, 0.55, 30);
+  FX.burst(x, y, z, '#fff3dc', Math.ceil(n / 3), 8, 0.35, 10);
+}
 /* Holds on with his teeth and spins. The last turn usually takes something with it. */
 function rollWith(u, a, e) {
   let n = 0;
@@ -18385,12 +18560,23 @@ function dropSnack(u, x, y, z, amount, dur) {
     r: 2.4,
     dur,
     step(c) {
-      m.position.y = floor + 1.2 + Math.sin(G.t * 3 + x) * 0.2;
-      m.rotation.set(0.5, G.t * 2.5, 0);
+      const born = (c.born = c.born ?? G.t),
+        age = G.t - born,
+        hop = age < 0.5 ? Math.sin((age / 0.5) * Math.PI) * 2.6 : 0;
+      m.position.y = floor + 1.2 + hop + (age < 0.5 ? 0 : Math.sin(G.t * 3 + x) * 0.25);
+      m.rotation.set(age < 0.5 ? age * Math.PI * 4 : 0.5, G.t * 2.5, 0);
+      m.scale.setScalar(1.25 * Math.min(1, 0.2 + age * 3) + (age > 0.5 ? Math.sin(G.t * 6) * 0.06 : 0));
+      if (age > 0.5 && !(c.glint > G.t)) {
+        c.glint = G.t + 0.45;
+        FX.burst(x + rnd(-0.8, 0.8), floor + 0.5, z + rnd(-0.8, 0.8), '#ffe27a', 1, 3, 0.6, -6);
+      }
       const e = allies(u).find((q) => q.hp < q.max - 1 && within(c, q));
       if (!e) return;
       c.gone = 1;
       heal(e, amount, u);
+      FX.fly(x, floor + 1.5, z, e.x, e.cy + 1, e.z, '#ffcf4a', 0.25);
+      cheeseSplat(x, floor + 1.5, z, 6);
+      FX.ring(x, floor + 0.2, z, 3, '#7dff9a', 0.4);
       FX.burst(x, floor + 1.5, z, '#7dff9a', 14, 8, 0.6, -4);
       SND.play('munch', e.me ? undefined : x, z);
     },
@@ -18826,6 +19012,7 @@ function stepUnit(u, dt) {
       if (u.me) ev('cdReady', k);
     }
   }
+  if (u.h.E.k === 'lid') stepLid(u, dt);
   if (live()) {
     addUlt(u, CFG.ult.perSec * dt);
     if (u.dummy !== 'target' && !(u.rotten > t) && t - u.lastHurt > CFG.regenDelay && u.hp < u.max)
@@ -19242,7 +19429,15 @@ const BOT_RULES = {
     want: (s) => ((s.friend = s.ally(0, 42, 35)) ? 1 : s.u.max - s.u.hp > 45 ? 0.8 : s.d < 30 ? 0.3 : 0),
     aim: (s) => (s.friend ? [s.friend.x + s.friend.vx * 0.3, s.friend.cy + 0.6, s.friend.z + s.friend.vz * 0.3] : s.chest),
   },
-  steal: { want: (s) => (s.d < 28 ? 0.85 : 0), aim: (s) => s.chest },
+  lid: {
+    want: (s) => {
+      const u = s.u,
+        calm = G.t - u.lastHurt > 1.5 && G.t - u.lidHit > 1.5;
+      if (u.lidUp) return calm ? 1 : 0;
+      return !u.lidBroken && u.lidHp > 80 && s.hurt ? 0.9 : 0;
+    },
+    aim: (s) => s.chest,
+  },
   truck: { want: (s) => (s.d < 75 ? 0.7 : s.pain(30) > 220 ? 0.6 : 0), aim: (s) => s.chest },
 };
 /* Where to aim so a straight throw meets a moving enemy. */
@@ -19910,7 +20105,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 /* and these switch */
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
-  ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed'],
+  ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed', 'lidUp'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -20189,12 +20384,16 @@ const Net = {
       const left = u[k] - G.t;
       if (left > 0.05) list.push(i, Math.round(Math.min(99, left) * 10));
     });
+    if (u.h.E.k === 'lid') list.push(99, Math.ceil(u.lidHp), 98, (u.lidUp ? 1 : 0) + (u.lidBroken ? 2 : 0));
     return list;
   },
   read(list) {
     const [x, y, z, yaw, pitch, hp, flags, shots, ...rest] = list,
       s = { at: this.place([x, y, z]), yaw: this.turn(yaw / 100), pitch: pitch / 100, hp, flags, shots, timed: {} };
-    for (let i = 0; i < rest.length; i += 2) s.timed[TIMED[rest[i]]] = rest[i + 1] / 10;
+    for (let i = 0; i < rest.length; i += 2)
+      if (rest[i] === 99) s.lidHp = rest[i + 1];
+      else if (rest[i] === 98) s.lid = rest[i + 1];
+      else s.timed[TIMED[rest[i]]] = rest[i + 1] / 10;
     return s;
   },
   has: (s, i) => !!(s.flags & (1 << i)),
@@ -20343,6 +20542,11 @@ const Net = {
     }
     if (s.timed.slow) u.slowK = 0.35;
     u.bleeding = this.has(s, 13);
+    if (s.lid !== undefined && G.t > (u.lidSent || 0)) {
+      u.lidHp = s.lidHp;
+      u.lidUp = !!(s.lid & 1);
+      u.lidBroken = s.lid & 2 ? 1 : 0;
+    }
     this.limbs(u, s);
     if (ult !== undefined && G.t > (u.ultSent || 0)) {
       if (ult >= u.h.X.cost && u.ult < u.h.X.cost) SND.play('ready');
@@ -20355,6 +20559,11 @@ const Net = {
     if (u.dead) return;
     if (was && s.hp < u.hp - 1) Characters.struck(u, u.hp - s.hp, {});
     u.hp = s.hp;
+    if (s.lid !== undefined) {
+      u.lidHp = s.lidHp;
+      u.lidUp = !!(s.lid & 1);
+      u.lidBroken = s.lid & 2 ? 1 : 0;
+    }
     for (const k of TIMED) {
       const left = s.timed[k] || 0;
       u[k] = left ? G.t + left : Math.min(u[k], G.t);
@@ -20472,6 +20681,7 @@ const Net = {
       ...(power == null ? [] : [Math.round(power * 100)]),
     );
     if (u.me && k === 'X') u.ultSent = G.t + 1.5;
+    if (u.me && u.h[k].k === 'lid') u.lidSent = G.t + 0.6;
   },
   playCast(u, k, again, yaw, pitch, at) {
     if (!u || u.me || u.dead) return;
@@ -20510,7 +20720,7 @@ const Net = {
   hits(u, g, bullets) {
     const found = new Map();
     for (const b of bullets) {
-      const who = b.hit ? this.id(b.hit) : b.wall ? -2 : b.prop ? -3 : null;
+      const who = b.hit ? this.id(b.hit) : b.shield ? -10 - this.id(b.shield) : b.wall ? -2 : b.prop ? -3 : null;
       if (who === null) continue;
       const h = found.get(who) || { dmg: 0, crit: 0, part: b.part, d: b.d, at: b.at, n: 0, full: b.full };
       h.dmg += b.dmg;
@@ -20643,7 +20853,10 @@ const FROM_GUEST = {
     for (const [who, dmg, crit, part, d, n, full, ...spot] of list) {
       const at = Net.place(spot),
         t = G.units[who];
-      if (who === -2) {
+      if (who <= -10) {
+        const h = G.units[-10 - who];
+        if (h) lidBlock(h, u, Math.min(dmg / 10, 420), at, Math.min(20, n));
+      } else if (who === -2) {
         const w = G.walls
           .filter((q) => q.team !== u.team)
           .sort((a, b) => Math.hypot(a.x - at[0], a.z - at[2]) - Math.hypot(b.x - at[0], b.z - at[2]))[0];
@@ -20689,6 +20902,12 @@ const FROM_GUEST = {
 };
 /* ---------- things the host says to everyone ---------- */
 const FROM_HOST = {
+  y(_, who, ax, ay, az, ...end) {
+    const t = G.units[who];
+    if (!t) return;
+    t.lidFlash = G.t + 0.12;
+    lidSparks(t, Net.place([ax, ay, az]), end.length ? Net.place(end) : null);
+  },
   c: (_, who, k, again, yaw, pitch, ...at) => Net.playCast(G.units[who], k, again, yaw, pitch, at),
   d(_, who, by, dealt, flags, kind, gun, part, dx, dy, dz, ...spot) {
     const t = G.units[who],
@@ -22416,8 +22635,7 @@ const IC = {
   boomerang: 'M4 20C4 10 10 4 20 4c1 0 1 3 0 3C12 8 8 12 7 20c0 1-3 1-3 0M14 14a5 5 0 01-3 6M17 12a9 9 0 01-3 9',
   knockout: 'M12 2l2.500 6 6-1.500-3 5.500 4.500 4.500-6.500.500L14 23l-4-5-6 2 2-6-4-4 6-1-1-6 4 3z',
   pizza: 'M3 5c6-3 12-3 18 0L12 22zM5 8c5-2 9-2 14 0M10 12h.01M14 11h.01M12 16h.01',
-  steal:
-    'M8 13V5a1.500 1.500 0 013 0v5V3a1.500 1.500 0 013 0v7V5a1.500 1.500 0 013 0v10c0 4-2 7-6 7-3 0-5-2-6-4l-3-5c1-1 2-1 3 0z',
+  lid: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7a5 5 0 100 10 5 5 0 000-10M10 12h4',
   truck: 'M2 6h12v11H2zM14 9h4l4 4v4h-8M6 17a2 2 0 100 4 2 2 0 000-4M17 17a2 2 0 100 4 2 2 0 000-4M5 6V3h6v3',
 };
 const icon = (k) =>
@@ -24621,7 +24839,7 @@ const GunView = {
     if (moving > 0.1) this.walk += dt * (5 + speed * 0.42);
     this.lower = Math.max(0, this.lower - dt * 3.6);
     const busy = u.frenzy > G.t || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36);
-    this.robbed = clamp(this.robbed + (busy ? 9 : u.disarmed > G.t ? 6 : -4) * dt, 0, 1);
+    this.robbed = clamp(this.robbed + (busy ? 9 : u.disarmed > G.t || u.lidUp ? 6 : -4) * dt, 0, 1);
     this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
     this.monkeyHands(u, dt);
     this.eagleTips(u, dt);
@@ -25546,6 +25764,7 @@ const Characters = {
     const m = u.model,
       a = animOf(u);
     AllFours.carry(u, m);
+    drawLid(u, m, dt);
     if (u.me) m.root.visible = false;
     else if (u.dead) this.drawDeath(u, m, a);
     else this.drawAlive(u, m, a, dt);
@@ -25687,7 +25906,7 @@ const Characters = {
     for (const x of m.arms) x.upper.visible = x.fore.visible = on;
   },
   drawAlive(u, m, a, dt) {
-    m.gun.visible = armsLeft(u) > 0 && !(u.disarmed > G.t) && !u.zombie;
+    m.gun.visible = armsLeft(u) > 0 && !(u.disarmed > G.t) && !u.lidUp && !u.zombie;
     this.limbs(u, m);
     if (m.arrows?.length && !u.arrows) this.pullArrows(m);
     if (m.butter) m.butter.visible = false;
@@ -28961,6 +29180,7 @@ function hud(dt) {
   const u = G.me,
     t = G.t;
   if (!u) return;
+  lidHud(u);
   Screen.hurt = Math.max(0, Screen.hurt - dt * 1.4);
   /* blood builds up on your eyes as you get hurt and only clears when you heal */
   const eye = Picture.eyes,

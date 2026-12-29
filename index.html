@@ -5945,7 +5945,8 @@ const GOOGLY = {
 /* Turns each eye spot into a googly eye: a white ball on the face and a loose pupil that can slide around. */
 function googlyEyes(id, spots, detail) {
   const g = GOOGLY[id],
-    pupils = new Geo();
+    pupils = new Geo(),
+    balls = [];
   let r0 = 0.1;
   for (const { iris, x, y, z, r, dx, dy, dz } of spots) {
     const l = Math.hypot(dx, dy, dz),
@@ -5954,6 +5955,7 @@ function googlyEyes(id, spots, detail) {
       yaw = (Math.atan2(-n[0], -n[2]) * 180) / Math.PI,
       at = (k, sx = 0, sy = 0) => [x + n[0] * k + n[2] * -sx, y + n[1] * k + sy, z + n[2] * k + n[0] * sx];
     r0 = Math.max(r0, R1);
+    balls.push({ at: at(R1 * 0.12), n, r: R1 });
     detail.sph('#fbf8f0', ...at(R1 * 0.12), R1);
     detail.tor('#1d1614', ...at(R1 * 0.12), R1 * 0.99, 0.045, 0, yaw, 0);
     const slide = Math.sign(x || 1) * g.cross * R1;
@@ -5974,7 +5976,7 @@ function googlyEyes(id, spots, detail) {
         0,
       );
   }
-  return { geo: fuse([], pupils), room: r0 * 0.34 };
+  return { geo: fuse([], pupils), room: r0 * 0.34, balls };
 }
 
 /* ---------- how they look when they are dead ---------- */
@@ -26519,7 +26521,7 @@ function warmUp() {
   show(iceBitGeo(), iceBitMat());
   s.add(pawTrail());
   show(funnelGeo(), funnelMat(1));
-  for (const map of [RedEyes.dot(), RedEyes.art()]) s.add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
+  for (const map of [RedEyes.dot()]) s.add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
   s.add(snowLook(5, 5));
   /* the oak and the sandbags take a moment to build, so do it now and not in the middle of a fight */
   show(sandbagGeo(HEROES.squirrel.E.w), oakMats().bags());
@@ -30630,129 +30632,111 @@ function paintRedDot(c, n) {
   c.fillStyle = g;
   c.fillRect(0, 0, n, n);
 }
+const _eyeAt = new THREE.Vector3(),
+  _eyeWay = new THREE.Vector3(),
+  _camWay = new THREE.Vector3();
 const RedEyes = {
   dark: 0,
-  art: once(() =>
-    paintTexture(64, (c, s) => {
-      const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-      g.addColorStop(0, 'rgba(255,40,16,.9)');
-      g.addColorStop(0.3, 'rgba(255,8,0,.4)');
-      g.addColorStop(1, 'rgba(255,0,0,0)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, s, s);
-    }),
-  ),
   dot: once(() => paintTexture(128, paintRedDot)),
   /* on the animal itself, for everybody */
   wear(u, m) {
-    const on = u.eater > G.t && !u.dead;
+    const on = u.eater > G.t && !u.dead && m.headIs !== 'off';
     if (!on) {
-      if (m.redEyes) m.redEyes.visible = false;
+      u.eyeAt = null;
+      if (m.redEyes?.visible) {
+        m.redEyes.visible = false;
+        m.pupils.visible = m.headIs !== 'off';
+      }
       return;
     }
     if (!m.redEyes) {
       m.redEyes = new THREE.Group();
       m.redEyes.at = [];
-      /* the googly eyes sink into two black holes */
+      /* both googly eyes turn into black holes, each with one red dot in the middle that never wobbles */
       const hole = new THREE.MeshBasicMaterial({ color: '#080101', fog: false }),
-        P = animalGeo(u.hero).eyes.geo.attributes.position;
-      for (const s of [1, -1]) {
-        const lo = [9, 9, 9],
-          hi = [-9, -9, -9];
-        for (let i = 0; i < P.count; i++) {
-          const p = [P.getX(i), P.getY(i), P.getZ(i)];
-          if (p[0] * s > 0) p.forEach((v, k) => ((lo[k] = Math.min(lo[k], v)), (hi[k] = Math.max(hi[k], v))));
-        }
-        const [x, y, z] = lo.map((v, k) => (v + hi[k]) / 2),
-          r = (hi[1] - lo[1]) / 2,
+        { balls } = animalGeo(u.hero).eyes,
+        R1 = Math.min(...balls.map((q) => q.r));
+      for (const { at, n, r } of balls) {
+        const way = new THREE.Vector3(n[0] * 0.6, n[1] * 0.6, n[2] * 0.6 - 0.5).normalize(),
           socket = new THREE.Mesh(prim('sph'), hole),
-          look = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot(), transparent: true, depthWrite: false, fog: false })),
-          glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.art(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-        socket.position.set(x, y, z + r * 1.05);
-        socket.scale.setScalar(r * 2.05);
-        look.position.set(x, y, z - r * 1.5);
-        look.scale.setScalar(r * 4.5);
-        glow.position.set(x, y, z - r * 1.9);
-        glow.scale.setScalar(r * 4.5);
-        glow.material.opacity = 0.35;
-        m.redEyes.add(socket, look, glow);
-        m.redEyes.at.push(look);
+          look = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot(), transparent: true, depthWrite: false, fog: false }));
+        socket.position.set(...at);
+        socket.scale.setScalar(r * 1.06);
+        look.position.set(...at).addScaledVector(way, r * 1.12);
+        look.scale.setScalar(R1 * 2.4);
+        m.redEyes.add(socket, look);
+        m.redEyes.at.push({ look, way, wide: R1 * 1.2, seen: 0 });
       }
-      m.pupils.add(m.redEyes);
     }
+    if (m.redEyes.parent !== m.pupils.parent) m.pupils.parent.add(m.redEyes);
     m.redEyes.visible = true;
-    if (u.me || !m.root.visible) return;
-    /* where they are right now */
-    m.root.updateMatrixWorld(true);
-    u.eyeAt = m.redEyes.at.map((q) => q.getWorldPosition(new THREE.Vector3()));
+    m.pupils.visible = false;
+    u.eyeAt = u.me || !m.root.visible ? null : m.redEyes.at;
   },
-  /* one pair on the flat screen. x, y is the middle between them */
-  pair(x, y, size, alpha, tilt = 0) {
-    if (alpha <= 0.01 || size < 1) return;
-    X.save();
-    X.translate(x, y);
-    X.rotate(tilt);
-    X.globalAlpha = alpha;
-    const half = Math.max(size * 0.65, H * 0.014); /* never too small to see */
-    for (const s of [-1, 1]) X.drawImage(this.dot().image, s * size * 0.86 - half, -half, half * 2, half * 2);
-    X.restore();
+  /* One dot on the flat screen, on top of the black and white picture so it stays red. It sits exactly on the eye on his face. */
+  dotOn(eye, u, me, dark) {
+    const at = eye.look.getWorldPosition(_eyeAt),
+      c = cam.position,
+      d = c.distanceTo(at) || 1,
+      x = (at.x - c.x) / d,
+      y = (at.y - c.y) / d,
+      z = (at.z - c.z) / d,
+      /* which way this eye is pointing. The far one is hidden behind his head when he turns */
+      way = _eyeWay.copy(eye.way).transformDirection(eye.look.parent.matrixWorld),
+      facing = clamp((0.1 - (way.x * x + way.y * y + way.z * z)) / 0.2, 0, 1),
+      blocked =
+        !facing ||
+        rayWorld(c.x, c.y, c.z, x, y, z, d) < d - 0.6 ||
+        rayWalls(c.x, c.y, c.z, x, y, z, d, me.team)[0] < d - 0.6 ||
+        G.units.some((q) => q !== u && q !== me && !q.dead && rayUnit(q, c.x, c.y, c.z, x, y, z, d - 0.6));
+    eye.seen = clamp(eye.seen + (blocked ? -0.34 : 0.34), 0, 1);
+    const p = eye.seen && proj(at.x, at.y, at.z);
+    if (!p) return;
+    const grow = eye.look.getWorldScale(_eyeWay).x / (eye.wide * 2) || 1,
+      deep = d * Math.max(0.2, x * _camWay.x + y * _camWay.y + z * _camWay.z),
+      size = (eye.wide * grow * H) / (2 * Math.tan(rad(cam.fov) / 2) * deep),
+      half = Math.max(size, H * 0.011); /* a pinprick when he is far away, but still there */
+    X.globalAlpha = dark * eye.seen * Math.max(facing, 0.01);
+    X.drawImage(this.dot().image, p[0] - half, p[1] - half, half * 2, half * 2);
+    X.globalAlpha = 1;
   },
-  /* on top of the black and white picture, so they stay red */
   draw(me) {
     if (this.dark < 0.03) return;
-    const c = cam.position;
-    let near = 99;
-    for (const u of hunters(me)) {
-      const now = u.eyeAt;
-      if (!now) continue;
-      const mid = now[0].clone().add(now[1]).multiplyScalar(0.5),
-        d = c.distanceTo(mid);
-      near = Math.min(near, d);
-      if (rayWorld(c.x, c.y, c.z, (mid.x - c.x) / d, (mid.y - c.y) / d, (mid.z - c.z) / d, d) < d - 0.6) continue;
-      /* only from the front, like real eyes */
-      const front = (-Math.sin(u.yaw) * (c.x - u.x) - Math.cos(u.yaw) * (c.z - u.z)) / d;
-      if (front < -0.1) continue;
-      const a = proj(now[0].x, now[0].y, now[0].z),
-        b = proj(now[1].x, now[1].y, now[1].z);
-      if (!a || !b) continue;
-      const wide = Math.hypot(a[0] - b[0], a[1] - b[1]),
-        /* far away they stay big enough to see, and always two of them */
-        size = Math.max(wide / 1.72 /* right on his eyes */, H * 0.022);
-      this.pair((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, size, this.dark, Math.atan2(a[1] - b[1], a[0] - b[0]) + (a[0] < b[0] ? Math.PI : 0));
-    }
-    this.creep(me, near);
+    this.blink();
+    cam.getWorldDirection(_camWay);
+    for (const u of hunters(me)) for (const eye of u.eyeAt || []) this.dotOn(eye, u, me, this.dark);
   },
-  /* The first moment, when he has you, and things at the edge of your view that are not there. */
-  creep(me, near) {
-    const t = performance.now() / 1000;
-    if (this.scare && t - this.scare < 1.6) {
-      const age = t - this.scare;
-      X.fillStyle = `rgba(0,0,0,${1 - part(age, 1.35, 1.6)})`;
-      X.fillRect(0, 0, W, H);
-      if (age > 0.75 && age < 1.35) {
-        if (this.growled !== this.scare) {
-          this.growled = this.scare;
-          SND.play('growl', undefined, undefined, 1.8, { pitch: 0.4 });
-        }
-        this.pair(W / 2, H * 0.46, H * 0.07, 1);
-      }
-      return;
+  /* The first moment: everything goes black and he growls. If he is looking at you, his eyes are all that is left. */
+  blink() {
+    const age = performance.now() / 1000 - (this.scare || -9);
+    if (age > 1.25) return;
+    X.fillStyle = `rgba(0,0,0,${1 - part(age, 0.85, 1.25)})`;
+    X.fillRect(0, 0, W, H);
+    if (age > 0.4 && this.growled !== this.scare) {
+      this.growled = this.scare;
+      SND.play('growl', undefined, undefined, 1.8, { pitch: 0.4 });
     }
-    const holder = G.units.find((u) => u.cast?.drag === me && u.eater > G.t);
-    if (holder) {
-      /* right above you while he eats, not moving at all */
-      this.pair(W / 2, H * 0.2, H * 0.1, this.dark);
-      return;
-    }
-    if (!(this.ghostT > t && this.ghostT < t + 6)) {
-      this.ghostT = t + rnd(1.8, 3.6);
-      const side = Math.random() < 0.5 ? -1 : 1;
-      this.ghost = { t: t + 0.05, x: W * (0.5 + side * rnd(0.3, 0.45)), y: H * rnd(0.3, 0.66), size: H * rnd(0.018, 0.035) };
-    }
-    const g = this.ghost,
-      age = t - g.t;
-    /* there, then gone */
-    if (near > 14 && age > 0 && age < 0.3) this.pair(g.x, g.y, g.size, 0.75 * this.dark);
+  },
+  /* who is eating you right now */
+  holder: (me) => G.units.find((u) => u.cast?.drag === me && u.eater > G.t),
+  /* Held in his jaws, you are looking up into his face. */
+  held(me, dt) {
+    const u = !me.dead && this.holder(me),
+      eyes = u && u.eyeAt;
+    this.heldK = eyes ? Math.min(1, (this.heldK || 0) + dt * 6) : 0;
+    if (!eyes) return;
+    const [a, b] = eyes.map((q) => q.look.getWorldPosition(new THREE.Vector3())),
+      k = smooth(this.heldK),
+      was = cam.quaternion.clone(),
+      mid = a.add(b).multiplyScalar(0.5),
+      fx = -Math.sin(u.yaw),
+      fz = -Math.cos(u.yaw);
+    /* right under his chin, a little in front, wherever he drags you */
+    cam.position.lerp(_eyeAt.set(mid.x + fx * 3.4, Math.max(u.y + 0.9, mid.y - 1.3), mid.z + fz * 3.4), k);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(mid.x, mid.y - 0.35, mid.z);
+    cam.quaternion.copy(was.slerp(cam.quaternion.clone(), k));
+    cam.rotateZ(CamFeel.wobble(33, 9) * 0.05 + 0.1 * k);
   },
   /* fades the dark in and out, and hides everything on the screen */
   step(me, dt) {
@@ -35661,7 +35645,7 @@ function hud(dt) {
     ease = (k, to, rate) => (eye[k] = lerp(eye[k], to, 1 - Math.exp(-rate * dt)));
   eye.hurt = Screen.hurt;
   ease('low', hurt > 0.62 ? (hurt - 0.62) / 0.38 : 0, 4);
-  ease('dizzy', u.down > t || u.stun > t ? 1 : 0, u.down > t ? 9 : 3);
+  ease('dizzy', RedEyes.holder(u) ? 0 : u.down > t || u.stun > t ? 1 : 0, u.down > t ? 9 : 3);
   eye.dark = RedEyes.dark;
   eye.heat = Owl.heat || 0;
   eye.sharp = Owl.zoom || 0;
@@ -38377,6 +38361,7 @@ function gameCam(dt) {
     u.yaw + CamFeel.turn.x + CamFeel.wobble(37, 5) * 0.045,
     slip - u.input.mx * 0.012 + CamFeel.lean.x + CamFeel.wobble(33, 9) * 0.05 + Math.cos(w) * 0.0035 * stride,
   );
+  RedEyes.held(u, dt);
 }
 
 /* ---------- loop ---------- */

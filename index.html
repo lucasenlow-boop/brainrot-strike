@@ -1544,12 +1544,12 @@ const HEROES = {
     guns: ['MP5', 'SCARL', 'M870', 'Vector'],
     sides: ['Glock17', 'Luger'],
     /* her melee attack */
-    claws: { tear: 2.2, bleed: 10, bleedTime: 3 },
+    claws: { tear: 2.2, bleed: 10, bleedTime: 3, combo: [35, 35, 60], gap: [0.34, 0.34, 0.8], range: 8.5, arc: 110 },
     P: {
       k: 'killHeal',
       name: 'Fresh Meat',
       heal: 40,
-      d: 'Every kill heals her for 40 and gets Pounce ready again right away. Her melee is a claw swipe that takes off the arm or leg she looks at and makes them bleed.',
+      d: 'Every kill heals her for 40 and gets Pounce ready again right away. Her melee is three fast paw swipes: right, left, then both for 60. They hit everyone in front of her, rip off the arm or leg she looks at, and make them bleed.',
     },
     Q: {
       k: 'dash',
@@ -15406,6 +15406,9 @@ class Unit {
       jaws: null /* whose head is in her mouth */,
       bleeding: false,
       dashAt: -9,
+      swipeAt: -9,
+      swipeN: 0,
+      swipeHit: 0,
       storm: 0,
       prowl: 0,
       eater: 0,
@@ -16027,8 +16030,11 @@ function melee(u) {
   u.swing = 1;
   if (u.invis > G.t) u.invis = 0;
   if (Net.guest && u.me) Net.tell('m');
-  SND.play('swipe', u.x, u.z);
-  if (u.me) ev('swing', 'fist');
+  const cat = !!u.h.claws;
+  if (!cat) {
+    SND.play('swipe', u.x, u.z);
+    if (u.me) ev('swing', 'fist');
+  }
   let best = null,
     bd = 99;
   for (const e of enemies(u))
@@ -16045,23 +16051,17 @@ function melee(u) {
     if (!Net.guest) pest.hp -= 55;
     FX.burst(pest.x, pest.y + 1, pest.z, '#fff3dc', 8, 12, 0.3);
     SND.play('thwack', u.me ? undefined : u.x, u.z);
+    if (cat) PawSwipe.start(u, 0);
     return;
   }
+  if (cat && PawSwipe.attack(u)) return;
   if (!best) {
     const ice = rayIce(u.x, u.eyeY, u.z, ...u.dir(), CFG.melee.range, u.team)[1];
     if (ice) hurtIce(ice, CFG.melee.dmg * 1.5);
     return;
   }
-  const c = u.h.claws;
-  damage(best, CFG.melee.dmg + (u.gun.does.stab || 0), u, {
-    kind: 'melee',
-    gun: c ? 'Claws' : 'Melee',
-    ...(c && { tear: c.tear, part: clawPart(u, best), dir: [best.x - u.x, 0, best.z - u.z] }),
-  });
-  SND.play(c ? 'slash' : 'thud', best.x, best.z);
-  if (!c) return;
-  makeBleed(u, best, 'Claws', c);
-  clawMarks(best);
+  damage(best, CFG.melee.dmg + (u.gun.does.stab || 0), u, { kind: 'melee', gun: 'Melee' });
+  SND.play('thud', best.x, best.z);
 }
 /* ---------- claws ---------- */
 /* The arm or leg that is closest to where you are looking. */
@@ -18433,6 +18433,7 @@ const AB = {
       v = a.dist / a.time;
     u.dash = { t: G.t + a.time, vx: (x / l) * v, vz: (z / l) * v, cut: { dmg: a.dmg, name: a.name, bleed: a.bleed, bleedTime: a.bleedTime, hit: new Set() } };
     u.dashAt = G.t;
+    PawSwipe.start(u, 2);
     FX.burst(u.x, u.y + 1, u.z, u.h.c1, 14, 12, 0.45);
     FX.burst(u.x, u.y + 0.4, u.z, '#d8c3a2', 16, 14, 0.5, 30);
     for (let i = 0; i < 5; i++)
@@ -21410,9 +21411,8 @@ function scratch(u, c) {
     c.hit.add(e);
     damage(e, c.dmg, u, { kind: 'melee', gun: c.name, dir: [e.x - u.x, 0, e.z - u.z] });
     if (c.bleed) makeBleed(u, e, c.name, c);
-    clawMarks(e);
-    if (u.me) ev('shakeAt', u.x, u.z, 0.35);
-    SND.play('slash', e.x, e.z);
+    u.swipeHit = 1;
+    PawSwipe.cut(u, e, 2, [(e.x - u.x) / (dist3(u, e) || 1), 0, (e.z - u.z) / (dist3(u, e) || 1)]);
   }
 }
 function separate() {
@@ -22105,7 +22105,7 @@ function botStep(u, dt) {
     i.fire = Math.abs(dy) < Math.atan(2.2 / d) + 0.035 && t > ai.react && d < max && t < ai.burst + (d < 25 ? 0.5 : 0);
     i.aim = d > 28 && g.pel === 1;
     if (g.scoped && u.aimK < 0.95 && d > 25) i.fire = false;
-    if (d < 6.5 && Math.random() < dt * 1.6) melee(u);
+    if (d < (u.h.claws ? 8 : 6.5) && Math.random() < dt * (u.h.claws ? 3.5 : 1.6)) melee(u);
     if (u.reload && u.ammo[0] === 0 && u.slot === 0 && g.rel > 2.5 && d < 30 && Math.random() < dt) swapGun(u, 1);
     i.crouch = ai.duck && d > 20;
   } else {
@@ -22601,7 +22601,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
   ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed', 'lidUp', 'lidHp'],
-  ...['prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt'],
+  ...['swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -26263,6 +26263,7 @@ function warmUp() {
   show(iceGeo(1, 0, HEROES.penguin.E.r), iceMat());
   for (let i = 0; i < ICE_PARTS; i++) show(iceWallGeo(i, HEROES.bear.Q.w, HEROES.bear.Q.h).ice, iceWallMat('#ffffff'));
   show(iceBitGeo(), iceBitMat());
+  s.add(pawTrail());
   s.add(snowLook(5, 5));
   for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo(), cheeseRocketGeo(), bazookaGeo(), cheeseBitGeo()]) show(g, critterMat());
   /* splats, so the first one of each does not have to be painted in the middle of a fight */
@@ -27363,26 +27364,17 @@ const GunView = {
   frontPaws(u, dt) {
     const t = G.t,
       hunting = onFours(u),
-      age = t - (u.dashAt || -9),
-      dashing = u.hero === 'cheetah' && age >= 0 && age < 0.42;
-    this.pawK = clamp((this.pawK || 0) + (hunting || dashing ? 9 : -6) * dt, 0, 1);
+      swiping = PawSwipe.busy(u);
+    this.pawK = clamp((this.pawK || 0) + (hunting ? 9 : -6) * dt, 0, 1);
     if (this.paws?.hero !== u.hero) {
-      if (this.paws) this.scene.remove(...this.paws.sides);
+      if (this.paws) for (const p of this.paws.sides) this.scene.remove(p, ...(p.trail ? [p.trail] : []));
       this.paws = null;
-      if (!this.pawK || (u.hero !== 'cheetah' && u.hero !== 'tiger')) return;
-      const g = new GunGeo('');
-      for (let i = -1.5; i < 2; i++) {
-        g.add('cyl:0.55', '#efe6d2', i * 0.15, 0.03, -0.42, 0.055, 0.4, 0.055, -84);
-        g.add('cyl:0.05', '#fffaf0', i * 0.15, -0.02, -0.74, 0.032, 0.36, 0.032, -104);
-      }
-      const claws = g.build();
+      if ( (u.hero !== 'cheetah' && u.hero !== 'tiger')) return;
       this.paws = { hero: u.hero };
       this.paws.sides = [1, -1].map((side) => {
         const p = new THREE.Group();
-        const nails = new THREE.Mesh(claws, this.metal);
-        if (u.hero === 'tiger') nails.scale.set(0.8, 0.8, 0.62);
-        p.add(new THREE.Mesh(this.hand(0, 0, 0, side), this.skin), nails);
-        p.scale.setScalar(u.hero === 'tiger' ? 0.5 : 0.4);
+        p.add(new THREE.Mesh(PawSwipe.paw(this, side), this.skin));
+        p.scale.setScalar(0.52);
         p.side = side;
         this.scene.add(p);
         return p;
@@ -27394,8 +27386,9 @@ const GunView = {
       ph = (this.gallop = (this.gallop || 0) + dt * (3 + speed * 0.42));
     this.leap = lerp(this.leap || 0, hunting && (u.dash?.home || (u.dash && u.prowl > t) || u.cast?.drag) ? 1 : 0, 1 - Math.exp(-18 * dt));
     for (const p of this.paws.sides) {
-      p.visible = show;
-      if (!show) continue;
+      if (PawSwipe.place(this, u, p)) continue;
+      p.visible = show && !swiping;
+      if (!p.visible) continue;
       const s = p.side,
         k = smooth(this.pawK),
         step = ph + s * 0.35,
@@ -27405,16 +27398,6 @@ const GunView = {
         z = -0.76 - Math.cos(step) * 0.24 * go,
         rx = 0.35 - lift * 0.7,
         rz = 0;
-      if (dashing && !this.leap) {
-        /* one paw after the other rakes across the screen */
-        const q = clamp((age - (s < 0 ? 0.09 : 0)) / 0.27, 0, 1),
-          w = Math.sin(q * Math.PI);
-        x = lerp(0.62, -0.12, smooth(q));
-        y = lerp(-0.02, -0.42, q) + w * 0.06;
-        z = -0.62 - w * 0.4;
-        rx = 0.5 - w * 0.5;
-        rz = lerp(-0.7, 0.9, q);
-      }
       x = lerp(x, 0.3, this.leap);
       y = lerp(y, -0.2, this.leap);
       z = lerp(z, -1.05, this.leap);
@@ -27533,8 +27516,8 @@ const GunView = {
     if (moving > 0.1) this.walk += dt * (5 + speed * 0.42);
     this.lower = Math.max(0, this.lower - dt * 3.6);
     const climbing = Climbing.on(u) && !Climbing.busy(u),
-      busy = climbing || onFours(u) || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36) || Claws.busy(u);
-    this.robbed = clamp(this.robbed + (busy ? 9 : u.disarmed > G.t || u.lidUp ? 6 : -4) * dt, 0, 1);
+      busy = climbing || onFours(u) || PawSwipe.busy(u) || Claws.busy(u);
+    this.robbed = clamp(this.robbed + (busy ? (PawSwipe.busy(u) ? 16 : 9) : u.disarmed > G.t || u.lidUp ? 6 : -4) * dt, 0, 1);
     this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
     this.monkeyHands(u, dt);
     this.eagleTips(u, dt);
@@ -28758,6 +28741,7 @@ const Characters = {
     this.eyes(m, a, dt, forward, sideways, u);
     this.gun(u, m, a, dt);
     if (u.h.P.k === 'climb' && !u.zombie) Climbing.pose(u, m, a, dt);
+    if (u.h.claws && !u.zombie) PawSwipe.pose(u, m, a, dt);
     if (u.h.E.k === 'rake' && !u.zombie) Claws.pose(u, m, a, dt);
     if ((u.hero === 'cheetah' || u.hero === 'tiger') && !u.zombie) AllFours.pose(u, m, a, dt);
     if (u.h.X.k === 'manEater') RedEyes.wear(u, m);
@@ -30407,6 +30391,262 @@ const RedEyes = {
       this.beat = G.t + 0.85;
       SND.play('heartbeat', undefined, undefined, 0.9);
     }
+  },
+};
+</script>
+<script>
+/* ==================== PAW SWIPES ====================
+   Right paw, left paw, then both at once. Every swipe leaves the path of four claws hanging in the air. */
+const PAW_PATH = { from: [0.98, 0.46, -0.6], mid: [0.1, 0.02, -1.22], to: [-0.66, -0.62, -0.72] },
+  PAW_TIME = 0.3,
+  PAW_CLAWS = 4,
+  PAW_STEPS = 30;
+/* where the right paw is, from 0 to 1. The left one is the mirror image. */
+function pawAt(k) {
+  const { from, mid, to } = PAW_PATH;
+  return from.map((a, i) => {
+    const turn = 2 * mid[i] - (a + to[i]) / 2;
+    return (1 - k) * (1 - k) * a + 2 * k * (1 - k) * turn + k * k * to[i];
+  });
+}
+/* Pulls back a little, whips across, and slows down at the end. */
+const pawEase = (q) => (q < 0.14 ? -0.05 * Math.sin((q / 0.14) * Math.PI) : 1 - Math.pow(1 - clamp((q - 0.14) / 0.62, 0, 1), 2.6));
+/* Four thin curved ribbons. at: how far along the path, side: which edge, way: which direction is sideways. */
+const pawTrailGeo = once(() => {
+  const P = [],
+    W = [],
+    K = [],
+    I = [];
+  for (let s = 0; s <= PAW_STEPS; s++) {
+    const k = s / PAW_STEPS,
+      a = pawAt(Math.max(0, k - 0.01)),
+      b = pawAt(Math.min(1, k + 0.01)),
+      at = pawAt(k),
+      dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      l = Math.hypot(dx, dy) || 1,
+      nx = -dy / l,
+      ny = dx / l;
+    for (let c = 0; c < PAW_CLAWS; c++) {
+      const off = (c - 1.5) * 0.1 * (0.62 + 0.55 * Math.sin(k * Math.PI));
+      for (const e of [-1, 1]) {
+        P.push(at[0] + nx * off, at[1] + ny * off + 0.05, at[2] - 0.2);
+        W.push(nx, ny);
+        /* the outer claws are a little behind the middle ones */
+        K.push(k + (c % 3 ? 0 : 0.045), e, 0.75 + 0.5 * hash3(c, 3, 1));
+      }
+    }
+  }
+  for (let s = 0; s < PAW_STEPS; s++)
+    for (let c = 0; c < PAW_CLAWS; c++) {
+      const i = (s * PAW_CLAWS + c) * 2,
+        j = i + PAW_CLAWS * 2;
+      I.push(i, i + 1, j, j, i + 1, j + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('way', new THREE.Float32BufferAttribute(W, 2));
+  g.setAttribute('along', new THREE.Float32BufferAttribute(K, 3));
+  g.setIndex(I);
+  return g;
+});
+/* One trail of its own, so several can be in the air at the same time. Sharp at the claw, fading out behind it. */
+function pawTrail() {
+  const mat = new THREE.ShaderMaterial({
+      uniforms: { head: { value: 0 }, tail: { value: 0 }, fade: { value: 0 }, edge: { value: new THREE.Color('#ffd9a0') } },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `attribute vec2 way; attribute vec3 along; uniform float head, tail; varying float vK, vSide;
+void main() {
+  vK = (along.x - tail) / max(.001, head - tail);
+  vSide = along.y;
+  float k = clamp(vK, 0., 1.), w = .025 * along.z * pow(k, .55) * (1. - smoothstep(.8, 1., k));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(way * along.y * w, 0.), 1.);
+}`,
+      fragmentShader: `uniform float fade; uniform vec3 edge; varying float vK, vSide;
+void main() {
+  if (vK < 0. || vK > 1.) discard;
+  float core = 1. - smoothstep(.15, .6, abs(vSide));
+  gl_FragColor = vec4(mix(edge, vec3(1., .97, .9), core * smoothstep(.1, .8, vK)), fade * smoothstep(0., .5, vK) * (.55 + .45 * core));
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`,
+    }),
+    m = new THREE.Mesh(pawTrailGeo(), mat);
+  m.frustumCulled = false;
+  m.renderOrder = 6;
+  m.color = (c) => mat.uniforms.edge.value.set(c);
+  /* grows behind the claws, then gets eaten up from the back */
+  m.show = (q) => {
+    const u = mat.uniforms;
+    u.head.value = clamp(pawEase(q), 0, 1) * 1.05;
+    u.tail.value = clamp((q - 0.42) / 0.85, 0, 1) * 0.95;
+    u.fade.value = 1 - Math.pow(clamp((q - 0.5) / 0.75, 0, 1), 1.5);
+    m.visible = q > 0.1 && q < 1.25;
+  };
+  return m;
+}
+const PawSwipe = {
+  /* which: 0 right, 1 left, 2 both */
+  start(u, which) {
+    u.swipeAt = G.t;
+    u.swipeN = which;
+    u.swipeHit = 0;
+    SND.play('swipe', u.me ? undefined : u.x, u.z, which === 2 ? 1.7 : 1.25, { pitch: which === 2 ? 0.95 : 1.3 });
+    if (u.me) {
+      const side = which === 2 ? 0 : which ? -1 : 1;
+      CamFeel.lean.hit(side * -2.6);
+      CamFeel.up.hit(which === 2 ? -2.2 : -0.9);
+      return;
+    }
+    for (const s of which === 2 ? [1, -1] : [which ? -1 : 1]) this.arc(u, s);
+  },
+  /* the same trail, big and out in the world */
+  arc(u, side) {
+    const t = pawTrail(),
+      g = new THREE.Group();
+    g.add(t);
+    g.rotation.y = u.yaw;
+    g.scale.set(side * 4.3 * u.size, 4.3 * u.size, 4.3 * u.size);
+    addZone(null, {
+      shape: g,
+      x: u.x,
+      y: u.eyeY - 0.9,
+      z: u.z,
+      dur: PAW_TIME * 1.25,
+      end() {
+        t.material.dispose();
+      },
+      step(q) {
+        if (u.swipeHit) t.color('#e0140a');
+        t.show((G.t - q.born) / PAW_TIME);
+      },
+    });
+  },
+  /* how far this paw is through a swipe, or -1 */
+  at(u, side) {
+    const q = (G.t - (u.swipeAt ?? -9)) / PAW_TIME;
+    return q >= 0 && q < 1.25 && u.lastShot < u.swipeAt && (u.swipeN === 2 || (u.swipeN ? -1 : 1) === side) ? q : -1;
+  },
+  busy: (u) => !!u.h.claws && G.t - (u.swipeAt ?? -9) < PAW_TIME * 1.15 && G.t >= u.swipeAt && u.lastShot < u.swipeAt,
+  /* The whole attack. Hits everybody in front, the third one hits hardest. */
+  attack(u) {
+    const c = u.h.claws,
+      n = G.t - (u.swipeAt ?? -9) < 1.1 ? (u.swipeN + 1) % 3 : 0,
+      hit = enemies(u)
+        .filter((e) => !e.safe && inFront(u, e, c.range, c.arc / 2) && canSee(u, e))
+        .sort((a, b) => dist3(u, a) - dist3(u, b));
+    u.meleeT = G.t + c.gap[n];
+    this.start(u, n);
+    /* every swipe carries her forward a bit */
+    if (u.ground && !u.snared && (!hit[0] || dist3(u, hit[0]) > 3.5 + hit[0].r)) {
+      u.vx -= Math.sin(u.yaw) * (n === 2 ? 26 : 17);
+      u.vz -= Math.cos(u.yaw) * (n === 2 ? 26 : 17);
+    }
+    for (const e of hit) {
+      const l = Math.hypot(e.x - u.x, e.z - u.z) || 1,
+        dir = [(e.x - u.x) / l, 0, (e.z - u.z) / l];
+      u.swipeHit = 1;
+      damage(e, c.combo[n] + (u.gun.does.stab || 0), u, { kind: 'melee', gun: 'Claws', tear: c.tear, part: clawPart(u, e), dir });
+      makeBleed(u, e, 'Claws', c);
+      this.cut(u, e, n, dir);
+      if (n === 2 && !e.dead) push(e, dir[0], dir[2], 12, 22);
+    }
+    return hit.length;
+  },
+  /* what it looks like where the claws went in */
+  cut(u, e, n, dir) {
+    clawMarks(e);
+    SND.play('slash', e.me || u.me ? undefined : e.x, e.z, n === 2 ? 1.5 : 1.15, { pitch: n === 2 ? 0.85 : rnd(1, 1.2) });
+    SND.play('meat', e.x, e.z, 0.7, { pitch: 1.25 });
+    if (Gore.on()) {
+      const s = n === 2 ? 0 : n ? 1 : -1,
+        side = [Math.cos(u.yaw) * s + dir[0] * 0.5, 0.25, -Math.sin(u.yaw) * s + dir[2] * 0.5];
+      /* blood flies off the way the paw was going */
+      for (let i = -1; i < 2; i++) FX.spray([e.x, e.cy + i * 0.6, e.z], side, pick(BLOOD), n === 2 ? 14 : 8, 20, 0.6);
+      if (n === 2) for (let i = 0; i < 2; i++) Gore.fling(Gore.meat, e.x, e.cy, e.z, side[0] * 9 + rnd(-5, 5), rnd(7, 13), side[2] * 9 + rnd(-5, 5), rnd(0.4, 0.7));
+    }
+    if (!u.me && !e.me) return;
+    ev('shakeAt', G.me.x, G.me.z, n === 2 ? 0.55 : 0.28);
+    if (u.me) {
+      CamFeel.zoom.hit((n === 2 ? -11 : -5) * SV.set.shake);
+      CamFeel.slow = Math.max(CamFeel.slow, n === 2 ? 0.09 : 0.045);
+      if (n === 2 && Gore.on()) Smears.splash();
+    }
+  },
+  /* everybody else sees her arms do it */
+  pose(u, m, a, dt) {
+    const R0 = this.at(u, 1),
+      L0 = this.at(u, -1),
+      on = R0 >= 0 || L0 >= 0;
+    a.paw = clamp((a.paw || 0) + (on ? 16 : -7) * dt, 0, 1);
+    if (!a.paw || (a.quad || 0) > 0.3) return;
+    const hand = (side, q) => {
+        if (q < 0) return V3(side * 0.95, 3.1, -1.25);
+        const k = clamp(pawEase(q), -0.1, 1);
+        return V3(side * lerp(2.3, -1.1, k), lerp(5.1, 1.9, k), -0.9 - Math.sin(clamp(k, 0, 1) * Math.PI) * 2.3);
+      },
+      w = smooth(a.paw),
+      k = clamp(pawEase(Math.max(R0, L0, 0)), 0, 1),
+      side = u.swipeN === 2 ? 0 : u.swipeN ? -1 : 1;
+    m.tilt.rotation.y += side * lerp(-0.4, 0.55, k) * w;
+    m.tilt.rotation.x -= (0.12 + (side ? 0 : 0.2)) * Math.sin(k * Math.PI) * w;
+    m.tilt.position.y += (side ? 0 : 0.7) * Math.sin(k * Math.PI) * w;
+    poseArms(m, [hand(1, R0), hand(-1, L0), w]);
+    if (a.paw > 0.3) m.gun.visible = false;
+  },
+  /* ---------- in front of your own eyes ---------- */
+  /* A real cat paw from above: fur, four toes, pads underneath, and curved claws. */
+  paw(view, side) {
+    const { spec } = animalGeo(view.hero),
+      { col = spec.leg.col } = spec.arm,
+      c = new Clay(),
+      d = new Geo();
+    c.limb(col, [0, 0, 0.25], 0.21, [side * 0.42, -0.62, 2.5], 0.36, 0.16);
+    c.ball(col, 0, 0, 0, 0.31, 0.19, 0.33, { k: 0.14 });
+    c.ball('#3a2420', 0, -0.13, -0.02, 0.17, 0.09, 0.16, { k: 0.03 });
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * 0.165,
+        z = -0.3 - (i % 3 ? 0.08 : 0),
+        out = (i - 1.5) * 7;
+      c.ball(col, x, 0, z, 0.1, 0.1, 0.16, { k: 0.06 });
+      c.ball('#3a2420', x, -0.085, z - 0.03, 0.055, 0.04, 0.075, { k: 0.02 });
+      d.add('cyl:0.62', '#d9c79c', x * 1.03, 0.015, z - 0.19, 0.046, 0.18, 0.046, -78, 0, -out);
+      d.add('cyl:0.45', '#f3e8cc', x * 1.07, 0.0, z - 0.32, 0.03, 0.14, 0.03, -104, 0, -out);
+      d.add('cyl:0.05', '#fffaf0', x * 1.1, -0.055, z - 0.41, 0.0145, 0.13, 0.0145, -140, 0, -out);
+    }
+    c.ball(col, side * -0.25, -0.03, 0.14, 0.08, 0.08, 0.11, { k: 0.06 });
+    d.add('cyl:0.05', '#f3e8cc', side * -0.31, -0.06, 0.03, 0.035, 0.18, 0.035, -110, side * 30);
+    return fuse([c.mesh(0.042, (q, a, b, e, n) => spec.paint?.(q, a * 1.3 + 3.1, b * 1.3 + 1.4, e * 1.3 + 1.1, n), spec.coat)], d);
+  },
+  /* Puts one paw on its path. Returns false when it is not swiping. */
+  place(view, u, p) {
+    const q = this.at(u, p.side);
+    p.trail = p.trail || this.addTrail(view, p.side);
+    if (q < 0) {
+      p.trail.visible = false;
+      return false;
+    }
+    const k = pawEase(q),
+      [x, y, z] = pawAt(k),
+      both = u.swipeN === 2 ? 0.22 : 0;
+    p.trail.color(u.swipeHit && Gore.on() ? '#d8100a' : '#ffd9a0');
+    p.trail.position.x = p.side * both;
+    p.trail.show(q);
+    /* after the swipe the paw drops away below the screen */
+    const drop = clamp((q - 0.85) / 0.4, 0, 1);
+    p.visible = true;
+    p.position.set(p.side * (x + both), y - drop * 0.7, z + drop * 0.2);
+    p.rotation.set(lerp(0.75, -0.35, clamp(k, 0, 1)), p.side * lerp(0.25, 0.5, k), p.side * lerp(-0.75, 1.05, clamp(k, 0, 1)));
+    return true;
+  },
+  addTrail(view, side) {
+    const t = pawTrail();
+    t.material.depthTest = false;
+    t.scale.x = side;
+    view.scene.add(t);
+    return t;
   },
 };
 </script>
@@ -34428,7 +34668,7 @@ const Callouts = {
       FX.tracer([x, u.y, z], [x, u.y + (ult ? 22 : 13), z], team, ult ? 3 : 2, 0.3);
     }
   },
-  isPower: (o, src) => !o.trap && !src?.zombie && (o.kind === 'ability' || (o.kind === 'melee' && o.gun !== 'Melee')),
+  isPower: (o, src) => !o.trap && !src?.zombie && (o.kind === 'ability' || (o.kind === 'melee' && o.gun !== 'Melee' && o.gun !== 'Claws' && !o.neck && !o.eaten)),
   /* An ability landed on somebody. The big hits get a real bang. */
   landed(t, dealt, src, o) {
     if (dealt < CALLOUT.hard || !src || src === t || !this.isPower(o, src)) return;

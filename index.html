@@ -68,10 +68,10 @@ button:disabled{cursor:not-allowed}
 .who{text-align:right;filter:drop-shadow(0 .1rem .5rem #0009)}
 .who h2{font-size:4.6rem}.who p{font-size:1.15rem;font-weight:600;margin:.5rem 0 .9rem}.who .row{justify-content:flex-end}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.maps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem;width:min(72rem,100%)}
+.maps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;width:min(78rem,100%)}
 .maps button{position:relative;height:8.6rem;overflow:hidden;background:var(--ink);clip-path:polygon(1.1rem 0,100% 0,calc(100% - 1.1rem) 100%,0 100%)}
 .maps img{width:100%;height:100%;object-fit:cover;transition:transform .3s}:where(:root:not(.touch)) .maps button:hover img{transform:scale(1.07)}
-.maps span{position:absolute;inset:auto 0 0 0;padding:.5rem 1.5rem .5rem 1.1rem;background:var(--ink);font:800 1.25rem/1 var(--disp);text-transform:uppercase}
+.maps span{position:absolute;inset:auto 0 0 0;padding:.5rem 1.2rem .5rem 1rem;background:var(--ink);font:800 1.15rem/1 var(--disp);text-transform:uppercase}
 .maps .on span{background:#fff;color:var(--ink)}
 .maps em{position:absolute;inset:0 0 2rem;display:grid;place-items:center;font:italic 900 4.4rem/1 var(--disp);color:var(--sun)}
 
@@ -9250,6 +9250,784 @@ MAPS.supermercato = {
           }
       }
     });
+  },
+};
+</script>
+<script>
+/* ==================== MAP: THE WEDDING ==================== */
+/* A country wedding. The church stands in the middle with a door on every side, and the point is around the cake.
+   Outside there is a lunch tent on one side, a dance floor on the other, and hedges to sneak between. */
+MAPS.wedding = {
+  name: 'The Wedding',
+  about: 'A church wedding with the cake on the point',
+  half: 72,
+  gate: 84,
+  pointY: 1.2,
+  killY: -40,
+  stage: [30, 44],
+  water: 0,
+  photo: [
+    [-46, 27, -96],
+    [0, 9, -30],
+  ],
+  packs: [
+    [-50, 0, -59, 0],
+    [45, 0, -60, 1],
+    [12, 9, -32, 0],
+    [-58, 0, -14, 0],
+  ],
+  vantage: [
+    [-9, 9, -31],
+    [9, 9, -31],
+    [18, 9, -31],
+    [60, 2.4, -62],
+    [0, 0, -52],
+  ],
+  cover: [
+    ['cart', 34, -37],
+    ['barrels', -33, -44],
+    ['table', 63, -40, 1],
+    ['crates', -66, -44],
+  ],
+  look: {
+    stones: ['#f6efe2', '#e6d9c2', '#d8c8ad'],
+    /* freshly painted, no cracks */
+    clean: true,
+    spawn: '#f3e4cf',
+    roof: '#71839c',
+    corners: ['#f0cdb8', '#f3e0b8'],
+    tower: '#e6d9c2',
+    town: ['#f0cdb8', '#f3e0b8', '#e6d9c2', '#e8bfa8'],
+    trees: ['#4c7a4a', '#5d8d55'],
+    hills: ['#7fb06a', '#93c07a', '#a9cd8e'],
+    stone: { gap: '#b5a78f', hue: 36, sat: 22, light: 76 },
+    field: '#86b865',
+    sky: ['#3a8fd8', '#92cdef', '#fbe3dc', '#ffe6cf'],
+    sunGlow: '#fff3d6',
+    fog: '#f3e6e0',
+    ambient: ['#fffaf2', '#d3b49a', 0.92],
+    sun: ['#fff0cf', 0.6],
+  },
+  build(kit) {
+    kit.groundSlab(-130, -170, 130, 170);
+    this.garden(kit);
+    this.church(kit);
+    this.inside(kit);
+    this.glass(kit);
+    this.tent(kit);
+    this.party(kit);
+    this.lanes(kit);
+    this.villas(kit);
+  },
+  ROSES: ['#ffffff', '#ffb3c8', '#ff7fa3', '#ffe3ec'],
+  /* small round things, with far fewer triangles than a real ball */
+  dot(g, col, x, y, z, r, sy = r, sz = r, rx = 0, ry = 0, rz = 0) {
+    g.add('low', col, x, y, z, r, sy, sz, rx, ry, rz);
+  },
+  /* a ball of leaves with roses in it */
+  bunch(g, x, y, z, r, many = 9) {
+    const n = Math.ceil(many * 0.6);
+    g.add('low', '#4f8f45', x, y, z, r, r * 0.8, r, n * 31);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4,
+        up = (i + 0.5) / n;
+      this.dot(g, this.ROSES[i % 4], x + Math.cos(a) * r * (1.05 - up * 0.5), y + r * 0.8 * (up * 1.1 - 0.15), z + Math.sin(a) * r * (1.05 - up * 0.5), r * 0.33);
+    }
+  },
+
+  /* ---------- grass, paths, and the edges of the garden ---------- */
+  garden({ g, both, lamp }) {
+    both(() => {
+      for (const [x0, z0, x1, z1] of [
+        [-72, -83, -9, -51],
+        [9, -83, 72, -51],
+        [-72, -51, -32, 0],
+        [32, -51, 72, 0],
+      ])
+        g.box('#8cbf69', (x0 + x1) / 2, 0.02, (z0 + z1) / 2, x1 - x0, 0.06, z1 - z0);
+      /* the red carpet, all the way from the spawn doors */
+      g.box('#b3202c', 0, 0.04, -50.7, 7.4, 0.08, 66.4);
+      for (const s of [-1, 1]) g.box('#e8b64c', s * 3.5, 0.06, -50.7, 0.3, 0.08, 66.4);
+      for (let i = 0; i < 70; i++)
+        this.dot(g, this.ROSES[i % 4], (hash3(i, 1, 3) - 0.5) * 9, 0.12, -83 + hash3(i, 2, 3) * 64, 0.24, 0.05, 0.17, 0, i * 50);
+      /* tufts of grass and wild flowers */
+      for (let i = 0; i < 90; i++) {
+        const x = 34 + hash3(i, 4, 1) * 36,
+          s = i % 2 ? 1 : -1,
+          z = -82 + hash3(i, 5, 1) * 80;
+        g.add('low', ['#6aa64f', '#7fb85c', '#5a9444'][i % 3], x * s, 0.12, z, 0.9, 0.4, 0.9, i * 40);
+        if (i % 3 === 0) this.dot(g, ['#ffb3c8', '#ffe27a', '#ffffff'][(i / 3) % 3 | 0], x * s + 0.4, 0.6, z, 0.2);
+      }
+      /* a tall hedge full of roses closes in both long sides */
+      for (let i = 0; i < 24; i++) {
+        const z = -112 + i * 9.4;
+        g.box(i % 2 ? '#4f8f45' : '#5a9444', -75.6, 6.5, z, 7.6, 13 + (i % 3) * 0.7, 9.6);
+        for (let k = 0; k < 5; k++)
+          this.dot(g, this.ROSES[(i + k) % 4], -71.7, 1.6 + hash3(i, k, 2) * 10.5, z - 4 + hash3(i, k, 6) * 8, 0.42, 0.42, 0.3);
+      }
+      for (const [x, z] of [
+        [-11, -80],
+        [11, -80],
+        [-30, -50],
+        [30, -50],
+      ])
+        lamp(x, 0, z);
+    });
+  },
+
+  /* ---------- the church ---------- */
+  church(kit) {
+    const { g, bx, both, wall } = kit,
+      W = '#f6efe2',
+      TRIM = '#d8c8ad',
+      GOLD = '#e8b64c';
+    /* long walls, each with two wide side doors */
+    for (const x of [-27, 25]) {
+      bx(x, 0, -38, x + 2, 22, -11, W);
+      bx(x, 9, -11, x + 2, 22, -3, W);
+      bx(x, 0, -3, x + 2, 22, 3, W);
+    }
+    /* the front, with the big doorway */
+    bx(-25, 0, -38, -7, 22, -36, W);
+    bx(7, 0, -38, 25, 22, -36, W);
+    bx(-7, 10, -38, 7, 22, -36, W);
+    /* the bell tower stands over the doorway, and you walk in underneath */
+    bx(-10, 0, -47, -7, 24, -38, W);
+    bx(7, 0, -47, 10, 24, -38, W);
+    bx(-7, 10, -47, 7, 24, -38, W);
+    solid(-10, 24, -47, 10, 44, -38);
+    solid(-10, 24, 38, 10, 44, 47);
+    /* the gable steps up behind the roof line */
+    for (let i = 0; i < 5; i++) bx(-23 + i * 4.4, 22 + i * 2.3, -38, 23 - i * 4.4, 24.3 + i * 2.3, -36.6, W);
+    /* the roof is open along the top, so the sun falls right on the cake */
+    for (let i = 0; i < 5; i++)
+      for (const s of [-1, 1]) {
+        const a = 28.4 - i * 4.5,
+          b = a - 4.5;
+        solid(Math.min(s * a, s * b), 21.4 + i * 2.3, -39, Math.max(s * a, s * b), 23.4 + i * 2.3, 39);
+      }
+    g.stack = null;
+    for (const s of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const z = -32.5 + i * 13;
+        g.box('#71839c', s * 17.2, 27.9, z, 25.6, 0.8, 13.02, 0, 0, -s * 27);
+        g.box('#8f5c30', s * 17, 27.1, z, 24.6, 0.4, 13, 0, 0, -s * 27);
+      }
+    for (const s of [-1, 1]) g.box('#5a3018', s * 5.8, 33.4, 0, 0.8, 1, 78);
+    for (let z = -33; z <= 33; z += 11) {
+      g.box('#5a3018', 0, 33.4, z, 12, 0.6, 0.6);
+      g.box('#7a4a26', 0, 21.7, z, 50, 0.9, 0.9);
+      g.box('#7a4a26', 0, 27.6, z, 0.8, 11.4, 0.8);
+      for (const s of [-1, 1]) {
+        g.box('#7a4a26', s * 15, 27.3, z, 23, 0.7, 0.7, 0, 0, -s * 27);
+        g.box('#7a4a26', s * 6, 24.9, z, 12.6, 0.5, 0.5, 0, 0, s * 28);
+      }
+    }
+    both(() => {
+      /* belfry: four posts, a bell, and a pointed roof */
+      g.box(TRIM, 0, 24.3, -42.5, 21.4, 0.9, 10.4);
+      for (const x of [-8.6, 8.6]) for (const z of [-46, -39]) g.box(W, x, 29.5, z, 2.6, 10, 2);
+      g.box(W, 0, 35.3, -42.5, 20, 2, 9.4);
+      g.box(TRIM, 0, 36.5, -42.5, 21.4, 0.8, 10.6);
+      g.add('cyl:0.02:4', '#71839c', 0, 44.5, -42.5, 14.4, 16, 7.6, 0, 45);
+      g.box(GOLD, 0, 54.4, -42.5, 0.4, 4.6, 0.4);
+      g.box(GOLD, 0, 55.2, -42.5, 2.4, 0.4, 0.4);
+      g.cyl('#5a3018', 0, 33.6, -42.5, 0.3, 15, 0, 0, 90);
+      g.add('cyl:0.55', GOLD, 0, 30.4, -42.5, 2.6, 4.2, 2.6);
+      g.cyl(GOLD, 0, 28.2, -42.5, 2.9, 0.5);
+      g.sph('#5a3018', 0, 27.7, -42.5, 0.7);
+      /* buttresses and a stone foot all around */
+      for (const x of [-27.6, 27.6])
+        for (const z of [-37, -28, -20.5, -12.4]) {
+          g.box(TRIM, x, 7, z, 1.4, 14, 1.8);
+          g.box(TRIM, x - Math.sign(x) * 0.3, 14.6, z, 1, 1.6, 1.8);
+        }
+      for (const x of [-27.2, 27.2]) {
+        g.box(TRIM, x, 0.8, -24.5, 0.6, 1.6, 27);
+        g.box(TRIM, x, 21.6, -19, 1, 0.9, 38);
+        /* door frames with ribbons of roses */
+        for (const z of [-11.3, -2.7]) g.box(TRIM, x, 4.6, z, 1.2, 9.2, 0.8);
+        g.box(TRIM, x, 9.3, -7, 1.2, 0.9, 9.4);
+        for (let i = 0; i < 6; i++) this.bunch(g, x + Math.sign(x) * 0.5, 9.9 - Math.abs(i - 2.5) * 0.25, -11 + i * 1.6, 0.85, 5);
+      }
+      /* the arch over the big doorway */
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 10) * Math.PI;
+        this.bunch(g, Math.cos(a) * 6.8, 6.6 + Math.sin(a) * 4.4, -47.4, 1.15, 6);
+      }
+      for (const s of [-1, 1]) {
+        g.box('#7a4526', s * 6.6, 4.6, -48.9, 0.5, 9, 4, 0, s * 14);
+        g.box(GOLD, s * 6.3, 4.6, -50, 0.4, 0.9, 0.3, 0, s * 14);
+        for (let k = 0; k < 4; k++) this.bunch(g, s * 7.6, 1.2 + k * 1.6, -47.5, 1, 6);
+      }
+    });
+    /* a round window high on the tower */
+    wall(0, 17.5, -47, 180, () => {
+      g.cyl(TRIM, 0, 0, 0.1, 3.4, 0.4, 90);
+      g.cyl('#27424f', 0, 0, 0.2, 2.8, 0.4, 90);
+      for (let i = 0; i < 6; i++) {
+        g.box(TRIM, 0, 0, 0.42, 5.6, 0.22, 0.1, 0, 0, i * 30);
+        g.cyl(['#e5432d', '#ffcf4a', '#3f8fc9'][i % 3], Math.cos(i * 1.047) * 1.8, Math.sin(i * 1.047) * 1.8, 0.4, 0.6, 0.1, 90);
+      }
+      g.cyl('#ffb3c8', 0, 0, 0.45, 0.7, 0.14, 90);
+    });
+  },
+
+  /* ---------- pews, the balcony, and the cake ---------- */
+  inside(kit) {
+    const { g, bx, both } = kit,
+      WOOD = '#7a4a26',
+      DARK = '#5a3018',
+      GOLD = '#e8b64c',
+      CREAM = '#fffaf0';
+    /* floor tiles */
+    both(() => {
+      g.box('#f1e8da', 0, 0.02, -18, 49.6, 0.05, 36);
+      for (let i = 0; i < 10; i++)
+        for (let j = 0; j < 7; j++) if ((i + j) % 2) g.box('#cdb79c', -22.3 + i * 4.96, 0.04, -33.4 + j * 5.1, 4.96, 0.05, 5.1);
+    });
+    /* a low step up to the point */
+    solid(-17.5, 0, -17.5, 17.5, 1.2, 17.5);
+    g.stack = null;
+    g.box('#e6d9c2', 0, 0.6, 0, 35, 1.2, 35);
+    g.box(CREAM, 0, 1.18, 0, 33.6, 0.08, 33.6);
+    both(() => {
+      g.box('#b3202c', 0, 1.23, -10.7, 7.4, 0.06, 13.4);
+      for (const s of [-1, 1]) g.box(GOLD, s * 3.5, 1.24, -10.7, 0.3, 0.07, 13.4);
+      for (let i = 0; i < 26; i++)
+        this.dot(g, this.ROSES[i % 4], (hash3(i, 7, 3) - 0.5) * 28, 1.27, -hash3(i, 8, 3) * 16.5, 0.26, 0.05, 0.18, 0, i * 50);
+    });
+    /* columns on the corners of the point */
+    for (const x of [-13.5, 13.5]) {
+      bx(x - 1.1, 1.2, -14.6, x + 1.1, 22, -12.4, null);
+      both(() => {
+        g.box('#d8c8ad', x, 1.7, -13.5, 3, 1, 3);
+        g.cyl('#f6efe2', x, 11.6, -13.5, 1.05, 19);
+        g.box('#d8c8ad', x, 20.9, -13.5, 3, 1.2, 3);
+        /* roses winding up */
+        for (let i = 0; i < 13; i++) this.bunch(g, x + Math.cos(i * 0.9) * 1.05, 2.6 + i * 1.05, -13.5 + Math.sin(i * 0.9) * 1.05, 0.55, 4);
+      });
+    }
+    /* flower boxes to duck behind */
+    for (const x of [-8, 8]) {
+      bx(x - 3, 1.2, -16.6, x + 3, 3.9, -14.6, null);
+      both(() => {
+        g.box(CREAM, x, 2.2, -15.6, 6, 2, 2);
+        g.box(GOLD, x, 3.1, -15.6, 6.1, 0.2, 2.1);
+        for (let i = 0; i < 5; i++) this.bunch(g, x - 2.4 + i * 1.2, 3.6, -15.6, 0.85, 7);
+      });
+    }
+    /* pews, with a path up the middle */
+    for (const z of [-33.4, -28, -22.6])
+      for (const x of [-10.4, 10.4]) {
+        bx(x - 5, 0, z - 0.9, x + 5, 3.2, z + 0.9, null);
+        both(() => {
+          g.box(WOOD, x, 1.35, z + 0.1, 10, 0.3, 1.7);
+          g.box(WOOD, x, 2, z - 0.75, 10, 2.4, 0.3);
+          g.box('#b98a5a', x, 3.2, z - 0.75, 10.2, 0.2, 0.5);
+          for (const s of [-1, 1]) {
+            g.box(DARK, x + s * 4.9, 1.6, z, 0.35, 3.2, 1.9);
+            if (s * x < 0) this.bunch(g, x + s * 5.2, 2.9, z - 0.2, 0.55, 5);
+          }
+          for (let i = 0; i < 3; i++) g.box(['#b3202c', '#2c6f93'][i % 2], x - 3 + i * 3, 1.58, z + 0.2, 0.8, 0.16, 1, 0, i * 20);
+        });
+      }
+    /* stairs up to the choir balcony over the doorway */
+    kit.stairs(-25, -19.4, -12, 9, 1.6, -1, ['#a9713f', '#9a5a2c'].map(() => '#b98a5a'));
+    bx(-25, 7.8, -36, 25, 9, -26.4, '#8f5c30');
+    for (const [a, b] of [
+      [-17.4, -12],
+      [-6.5, 6.5],
+      [12, 25],
+    ])
+      bx(a, 9, -27, b, 11.3, -26.4, CREAM);
+    both(() => {
+      for (const [a, b] of [
+        [-17.4, -12],
+        [-6.5, 6.5],
+        [12, 25],
+      ])
+        g.box(GOLD, (a + b) / 2, 11.4, -26.7, b - a + 0.2, 0.25, 0.9);
+      for (let i = 0; i < 9; i++) if (i !== 4) this.dot(g, i % 2 ? '#ffffff' : '#ffb3c8', -18 + i * 4.6, 7.4, -26.2, 1, 0.7, 0.3);
+      for (const x of [-17.8, 17.8]) g.cyl(CREAM, x, 3.9, -27.2, 0.5, 7.8);
+      /* the organ */
+      g.box(DARK, 20.6, 11.4, -34.6, 6, 4.8, 2.6);
+      g.box('#fffdf2', 20.6, 11.6, -33, 5, 0.25, 0.9);
+      for (let i = 0; i < 9; i++) g.cyl(GOLD, 18 + i * 0.65, 16.4 - Math.abs(i - 4) * 0.5, -34.8, 0.27, 6 - Math.abs(i - 4));
+    });
+    bx(17.6, 9, -36, 23.6, 13.8, -33.3, null);
+    for (const x of [-17.8, 17.8]) bx(x - 0.5, 0, -27.7, x + 0.5, 7.8, -26.7, null);
+
+    /* the cake: three tiers you can climb around, with the happy couple on top */
+    solid(-4.3, 1.2, -4.3, 4.3, 4.6, 4.3);
+    solid(-3.1, 4.6, -3.1, 3.1, 7.8, 3.1);
+    solid(-2, 7.8, -2, 2, 13.4, 2);
+    g.stack = null;
+    g.cyl(GOLD, 0, 1.35, 0, 5, 0.3);
+    for (const [y, r, h] of [
+      [1.5, 4.5, 3],
+      [4.6, 3.3, 3],
+      [7.7, 2.1, 2.6],
+    ]) {
+      g.cyl(CREAM, 0, y + h / 2, 0, r, h);
+      g.cyl('#ffb3c8', 0, y + 0.3, 0, r + 0.08, 0.5);
+      const n = Math.round(r * 5);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283;
+        this.dot(g, '#ffffff', Math.cos(a) * r, y + h, Math.sin(a) * r, 0.38);
+        this.dot(g, '#ffe3ec', Math.cos(a) * (r + 0.05), y + h * 0.62 + (i % 2) * 0.35, Math.sin(a) * (r + 0.05), 0.2);
+        if (i % 4 === 0) this.bunch(g, Math.cos(a) * (r + 0.1), y + 0.6, Math.sin(a) * (r + 0.1), 0.5, 5);
+      }
+    }
+    /* she wears the veil and he wears the hat, and both are very nervous */
+    const face = (x, y, r) => {
+      for (const z of [-1, 1])
+        for (const s of [-1, 1]) {
+          g.sph('#ffffff', x + s * r * 0.42, y + r * 0.25, z * r * 0.82, r * 0.36);
+          g.sph('#15100e', x + s * r * 0.42 + r * 0.1, y + r * 0.2, z * r * 1.13, r * 0.17);
+        }
+    };
+    g.add('cyl:0.3', '#ffffff', -0.95, 11.3, 0, 1.15, 2, 1.15);
+    g.sph('#c98f4e', -0.95, 12.8, 0, 0.72);
+    for (const s of [-1, 1]) g.sph('#c98f4e', -0.95 + s * 0.55, 13.35, 0, 0.26);
+    g.add('dome', '#ffffff', -0.95, 13, 0, 0.86, 0.72, 0.86);
+    face(-0.95, 12.75, 0.72);
+    g.cyl('#23262b', 0.95, 11.3, 0, 0.62, 2);
+    g.box('#ffffff', 0.95, 11.7, 0, 0.5, 1, 1.28);
+    g.box('#e5432d', 0.95, 12.05, 0, 0.5, 0.22, 1.4);
+    g.sph('#8b8580', 0.95, 12.9, 0, 0.72);
+    g.cyl('#23262b', 0.95, 13.5, 0, 0.85, 0.12);
+    g.cyl('#23262b', 0.95, 14.1, 0, 0.55, 1.2);
+    face(0.95, 12.85, 0.72);
+
+    /* chandeliers */
+    const glow = new THREE.MeshBasicMaterial({ color: '#fff2c4' }),
+      flame = new Geo();
+    for (const [x, z] of [
+      [-11, -22],
+      [11, -22],
+      [-11, 0],
+      [11, 0],
+      [-11, 22],
+      [11, 22],
+    ]) {
+      g.cyl('#33383d', x, 19, z, 0.08, 6);
+      g.tor(GOLD, x, 16, z, 2.1, 0.1, 90);
+      for (let i = 0; i < 8; i++) {
+        const a = i * 0.785;
+        g.cyl(CREAM, x + Math.cos(a) * 2.1, 16.5, z + Math.sin(a) * 2.1, 0.13, 0.9);
+        this.dot(flame, '#ffffff', x + Math.cos(a) * 2.1, 17.15, z + Math.sin(a) * 2.1, 0.2, 0.34, 0.2);
+      }
+    }
+    kit.stretch(new THREE.Mesh(flame.build(), glow));
+    /* white cloth hanging from beam to beam, pulled up at every beam */
+    const drape = new Geo();
+    for (let row = 0; row < 6; row++)
+      for (const x of [-20, 20])
+        for (let i = 0; i < 8; i++) {
+          const k = (i + 0.5) / 8;
+          drape.box(i % 2 ? '#fff6f2' : '#ffe3ec', x, 21 - Math.sin(k * Math.PI) * 2.6, -33 + (row + k) * 11, 5, 0.1, 1.55, Math.cos(k * Math.PI) * 36);
+        }
+    kit.stretch(new THREE.Mesh(drape.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })));
+  },
+
+  /* ---------- stained glass ---------- */
+  glass({ g, both, stretch }) {
+    const paint = (kind) => {
+        const cv = document.createElement('canvas');
+        cv.width = 128;
+        cv.height = 256;
+        const c = cv.getContext('2d'),
+          C = ['#e5432d', '#ffb52e', '#2f8dc9', '#ff7fa3', '#7a5fc9', '#3f9f6a'];
+        c.beginPath();
+        c.moveTo(2, 254);
+        c.lineTo(2, 74);
+        c.quadraticCurveTo(8, 26, 64, 2);
+        c.quadraticCurveTo(120, 26, 126, 74);
+        c.lineTo(126, 254);
+        c.closePath();
+        c.clip();
+        c.lineWidth = 3;
+        c.strokeStyle = '#2b2430';
+        for (let y = 0; y < 9; y++)
+          for (let x = 0; x < 5; x++) {
+            c.fillStyle = C[(x * 2 + y * 3 + kind) % 6];
+            c.globalAlpha = 0.72 + ((x * 7 + y * 5) % 4) * 0.09;
+            c.beginPath();
+            c.moveTo(x * 26 - 2 + (y % 2) * 8, y * 30 - 6);
+            c.lineTo(x * 26 + 26, y * 30 + (x % 2) * 8 - 8);
+            c.lineTo(x * 26 + 24 + (y % 2) * 4, y * 30 + 26);
+            c.lineTo(x * 26 - 4, y * 30 + 24 + (x % 2) * 6);
+            c.closePath();
+            c.fill();
+            c.stroke();
+          }
+        c.globalAlpha = 1;
+        c.lineWidth = 6;
+        c.fillStyle = kind % 2 ? '#fff1d8' : '#ff5a7c';
+        c.beginPath();
+        if (kind % 2) {
+          /* two rings */
+          for (const x of [48, 80]) {
+            c.moveTo(x + 25, 138);
+            c.arc(x, 138, 25, 0, 6.3);
+          }
+          c.stroke();
+          c.strokeStyle = '#ffd65a';
+          c.lineWidth = 9;
+          c.stroke();
+        } else {
+          c.moveTo(64, 178);
+          c.bezierCurveTo(4, 128, 26, 84, 64, 116);
+          c.bezierCurveTo(102, 84, 124, 128, 64, 178);
+          c.fill();
+          c.stroke();
+        }
+        return new THREE.CanvasTexture(cv);
+      },
+      arts = [paint(0), paint(1)],
+      mats = arts.map((map) => new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.4 })),
+      pools = arts.map(
+        (map) =>
+          new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending }),
+      ),
+      spots = [-31, -24, -17, -7];
+    both(() => {
+      for (const x of [-26, 26])
+        for (const z of spots)
+          for (const s of [-1.02, 1.02]) {
+            const top = z === -7 ? 11 : 10;
+            g.box('#d8c8ad', x + s, top - 0.3, z, 0.3, 0.7, 5.6);
+            for (const q of [-2.6, 2.6]) g.box('#d8c8ad', x + s, top + 3.4, z + q, 0.24, 7, 0.4);
+          }
+    });
+    for (const f of [1, -1])
+      for (const x of [-26, 26])
+        spots.forEach((z, i) => {
+          for (const s of [-1, 1]) {
+            const m = stretch(new THREE.Mesh(new THREE.PlaneGeometry(5, 9.6), mats[i % 2]));
+            m.position.set((x + s * 1.09) * f * MAP_SIZE, (z === -7 ? 11 : 10) + 4.9, z * f * MAP_SIZE);
+            m.rotation.y = (s * f * Math.PI) / 2;
+          }
+          /* its colors on the floor */
+          if ((z !== -17 && z !== -7) || (z === -17 && x < 0)) return;
+          const p = stretch(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 7).rotateX(-Math.PI / 2), pools[i % 2]));
+          p.position.set(Math.sign(x) * 21.2 * f * MAP_SIZE, 0.13, z * f * MAP_SIZE);
+        });
+  },
+
+  /* ---------- lunch under the tent ---------- */
+  tent(kit) {
+    const { g, bx, both } = kit;
+    bx(-67, 11, -73, -33, 11.8, -46, null);
+    for (const x of [-66, -34]) for (const z of [-72, -47]) bx(x - 0.5, 0, z - 0.5, x + 0.5, 11, z + 0.5, null);
+    both(() => {
+      for (const x of [-66, -34])
+        for (const z of [-72, -47]) {
+          g.cyl('#fff3dc', x, 5.5, z, 0.35, 11);
+          for (let i = 0; i < 7; i++) this.bunch(g, x + Math.cos(i) * 0.4, 1 + i * 1.5, z + Math.sin(i) * 0.4, 0.5, 4);
+        }
+      /* striped cloth that rises to two peaks */
+      for (let i = 0; i < 17; i++) {
+        const x = -66 + i * 2,
+          up = Math.abs(Math.sin((i / 16) * Math.PI * 2)) * 3.4;
+        g.box(i % 2 ? '#ffd9e3' : '#ffffff', x, 11.5 + up / 2, -66.4, 2.02, 0.3, 14, -up * 4);
+        g.box(i % 2 ? '#ffd9e3' : '#ffffff', x, 11.5 + up / 2, -52.8, 2.02, 0.3, 14, up * 4);
+        for (const z of [-73.2, -45.9]) g.box(i % 2 ? '#ffd9e3' : '#ffffff', x, 10.7, z, 2.02, 1.5, 0.2);
+      }
+      for (const x of [-67, -33]) for (let i = 0; i < 14; i++) g.box(i % 2 ? '#ffd9e3' : '#ffffff', x, 10.7, -72.3 + i * 1.96, 0.2, 1.5, 1.98);
+    });
+    /* round tables, set for lunch */
+    for (const [x, z] of [
+      [-59, -66],
+      [-42, -67],
+      [-60, -52],
+      [-41, -53],
+    ]) {
+      bx(x - 2.4, 0, z - 2.4, x + 2.4, 3.3, z + 2.4, null);
+      both(() => {
+        g.add('cyl:0.86', '#ffffff', x, 1.6, z, 3, 3.2, 3);
+        g.cyl('#ffe3ec', x, 3.24, z, 2.8, 0.1);
+        g.cyl('#e8b64c', x, 3.8, z, 0.25, 1.1);
+        this.bunch(g, x, 4.7, z, 0.9, 9);
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.047 + 0.4,
+            c = Math.cos(a),
+            s = Math.sin(a);
+          g.cyl('#ffffff', x + c * 1.9, 3.34, z + s * 1.9, 0.55, 0.08);
+          this.dot(g, ['#e5432d', '#ffcf4a', '#8fc43f'][i % 3], x + c * 1.9, 3.42, z + s * 1.9, 0.3, 0.14, 0.3);
+          g.cyl('#e8d08a', x + c * 1.25 + s * 0.4, 3.7, z + s * 1.25 - c * 0.4, 0.09, 0.8);
+          g.cyl('#e8b64c', x + c * 3.7, 1.45, z + s * 3.7, 0.7, 0.18);
+          g.cyl('#e8b64c', x + c * 3.7, 0.7, z + s * 3.7, 0.1, 1.4);
+          g.box('#e8b64c', x + c * 4.3, 2.5, z + s * 4.3, 0.14, 2, 1.2, 0, (-a * 180) / Math.PI);
+        }
+      });
+    }
+    /* the long table with a tower of glasses */
+    bx(-54, 0, -62, -46, 3.6, -59.6, null);
+    bx(-51.4, 3.6, -62, -48.6, 7.4, -59.6, null);
+    both(() => {
+      g.box('#ffffff', -50, 1.75, -60.8, 8, 3.5, 2.4);
+      for (let i = 0; i < 6; i++) this.dot(g, '#ffb3c8', -53.4 + i * 1.36, 2.6, -62.05, 0.6, 0.35, 0.12);
+      for (let row = 0; row < 5; row++)
+        for (let i = 0; i < 5 - row; i++) {
+          const x = -50 + (i - (4 - row) / 2) * 0.62;
+          g.add('cyl:0.6', '#ffe9a8', x, 4.05 + row * 0.75, -60.8, 0.28, 0.5, 0.28, 180);
+          g.cyl('#ffffff', x, 3.72 + row * 0.75, -60.8, 0.06, 0.3);
+        }
+      for (let i = 0; i < 3; i++) g.cyl('#3f6b2f', -53.2 + i * 0.7, 4.2, -60.8, 0.2, 1.3);
+      g.sph('#d9862e', -47, 4, -60.8, 0.95, 0.65, 0.7);
+      for (const s of [-1, 1]) g.sph('#d9862e', -47 + s * 0.8, 4.2, -60.4, 0.3, 0.25, 0.25);
+    });
+  },
+
+  /* ---------- the dance floor and the band ---------- */
+  party(kit) {
+    const { g, bx, both } = kit;
+    bx(54, 0, -73, 70, 1.2, -49, '#8f5c30');
+    bx(56, 0, -72, 70, 2.4, -50, '#a87848');
+    /* speakers, drums, and the DJ table */
+    for (const z of [-70, -52]) bx(58, 2.4, z - 1.5, 61, 9, z + 1.5, null);
+    bx(61.5, 2.4, -64, 64.5, 6, -58, null);
+    both(() => {
+      for (const z of [-70, -52]) {
+        g.box('#23262b', 59.5, 5.7, z, 3, 6.6, 3);
+        for (const [y, r] of [
+          [4.4, 1.15],
+          [7.2, 0.8],
+        ]) {
+          g.cyl('#4a4f57', 57.95, y, z, r, 0.12, 0, 0, 90);
+          g.sph('#0f1113', 57.95, y, z, 0.16, r * 0.5, r * 0.5);
+        }
+      }
+      g.box('#ffffff', 63, 4.1, -61, 2.8, 3.4, 6);
+      for (let i = 0; i < 5; i++) this.dot(g, i % 2 ? '#ff7fa3' : '#ffcf4a', 61.55, 4.4, -63.2 + i * 1.1, 0.15, 0.4, 0.4);
+      for (const z of [-62.4, -59.6]) {
+        g.cyl('#23262b', 63, 5.9, z, 0.95, 0.14);
+        g.cyl('#e5432d', 63, 5.98, z, 0.35, 0.04);
+      }
+      /* lit up floor tiles */
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < 6; j++)
+          g.box(['#ff9fc0', '#ffe27a', '#9fdcf2', '#fffaf0', '#c9b3f0'][(i * 2 + j * 3) % 5], 36 + i * 3.8, 0.08, -70.5 + j * 3.8, 3.7, 0.12, 3.7);
+      g.box('#e8b64c', 43.6, 0.05, -61, 19.8, 0.12, 23.6);
+      /* strings of lamps from pole to pole */
+      const poles = [
+        [33.4, -73],
+        [53, -74.4],
+        [53, -47.6],
+        [33.4, -49],
+      ];
+      poles.forEach(([x, z], i) => {
+        const [a, b] = poles[(i + 1) % 4];
+        g.cyl('#33383d', x, 5.5, z, 0.2, 11);
+        for (let k = 1; k < 12; k++)
+          this.dot(g, k % 2 ? '#fff2b8' : '#ffb3c8', lerp(x, a, k / 12), 10.8 - Math.sin((k / 12) * Math.PI) * 1.9, lerp(z, b, k / 12), 0.3);
+      });
+      /* mirror ball */
+      g.box('#33383d', 43.2, 11, -61, 0.1, 0.1, 25);
+      g.cyl('#33383d', 43.2, 10.2, -61, 0.05, 1.8);
+      g.sph('#cfd6db', 43.2, 8.6, -61, 1.2);
+      for (let i = 0; i < 40; i++) {
+        const y = 1 - (i / 39) * 2,
+          r = Math.sqrt(1 - y * y);
+        g.box(i % 3 ? '#ffffff' : '#ffb3c8', 43.2 + Math.cos(i * 2.4) * r * 1.17, 8.6 + y * 1.17, -61 + Math.sin(i * 2.4) * r * 1.17, 0.26, 0.26, 0.26, i * 20, i * 50);
+      }
+    });
+    for (const [x, z] of [
+      [33.4, -73],
+      [53, -74.4],
+      [53, -47.6],
+      [33.4, -49],
+    ])
+      bx(x - 0.3, 0, z - 0.3, x + 0.3, 11, z + 0.3, null);
+  },
+
+  /* ---------- the way in, and the lanes beside the church ---------- */
+  lanes(kit) {
+    const { g, bx, both } = kit;
+    /* the car they were going to leave in. It also blocks the view from door to door */
+    bx(-3.2, 0, -68.5, 3.2, 3.6, -57.5, null);
+    bx(-2.8, 3.6, -66, 2.8, 5.8, -60.5, null);
+    both(() => {
+      g.box('#ffffff', 0, 1.9, -63, 6, 1.8, 11);
+      g.box('#ffffff', 0, 2.9, -58.9, 5.4, 0.6, 3.6);
+      g.box('#27424f', 0, 4.1, -63.2, 5.2, 1.6, 5);
+      g.box('#ffffff', 0, 5.2, -63.2, 5.5, 0.7, 5.2);
+      for (const x of [-2.7, 2.7]) for (const z of [-60.7, -65.7]) g.box('#ffffff', x, 4.1, z, 0.25, 1.8, 0.3);
+      for (const x of [-3, 3])
+        for (const z of [-59.6, -66.4]) {
+          g.cyl('#23262b', x, 1.1, z, 1.1, 0.7, 0, 0, 90);
+          g.cyl('#cfd6db', x * 1.06, 1.1, z, 0.6, 0.5, 0, 0, 90);
+        }
+      for (const x of [-2.1, 2.1]) {
+        g.sph('#fff2b8', x, 2.2, -57.5, 0.5);
+        g.sph('#e5432d', x, 2.2, -68.5, 0.3);
+      }
+      for (const s of [-1, 1]) g.box('#ff7fa3', s * 1.4, 3.4, -58.6, 0.25, 0.1, 3.6, 8, s * 24);
+      this.bunch(g, 0, 3.5, -57.6, 0.8, 9);
+      g.box('#ffb3c8', 0, 2.2, -68.6, 4.2, 1.1, 0.12);
+      for (let i = 0; i < 5; i++) {
+        g.cyl(i % 2 ? '#cfd6db' : '#e8b64c', -2 + i, 0.35, -70.6 - (i % 2) * 1.1, 0.32, 0.7, 90, i * 30);
+        g.box('#33383d', -2 + i, 0.5, -69.5, 0.05, 0.05, 2);
+      }
+    });
+    /* clipped hedges. Some are low enough to shoot over */
+    for (const [x0, z0, x1, z1, h] of [
+      [-22, -62, -12, -59, 4.4],
+      [12, -72, 22, -69, 4.4],
+      [14, -58, 17, -51, 6.5],
+      [-19, -78, -16, -70, 6.5],
+      [-46, -36, -36, -33, 6.5],
+      [-57, -31, -54, -20, 6.5],
+      [-46, -22, -38, -19, 4.2],
+      [42, -40, 45, -29, 6.5],
+      [50, -30, 60, -27, 4.2],
+      [36, -20, 39, -10, 6.5],
+      [58, -17, 61, -6, 6.5],
+    ]) {
+      bx(x0, 0, z0, x1, h, z1, null);
+      both(() => {
+        const w = x1 - x0,
+          d = z1 - z0,
+          x = (x0 + x1) / 2,
+          z = (z0 + z1) / 2;
+        g.box('#5a9444', x, h / 2, z, w, h, d);
+        g.box('#6aa64f', x, h - 0.15, z, w + 0.25, 0.5, d + 0.25);
+        const long = Math.max(w, d);
+        for (let i = 0; i < long * 1.3; i++) {
+          const u = hash3(i, h, x0) * long - long / 2,
+            s = i % 2 ? 1 : -1,
+            y = 0.8 + hash3(i, z0, 2) * (h - 1.4);
+          if (w > d) this.dot(g, this.ROSES[i % 4], x + u, y, z + (s * d) / 2, 0.34);
+          else this.dot(g, this.ROSES[i % 4], x + (s * w) / 2, y, z + u, 0.34);
+        }
+      });
+    }
+    /* trees in bloom */
+    for (const [x, z] of [
+      [-28, -72],
+      [27, -79],
+      [-36, -10],
+      [52, -12],
+      [66, -30],
+      [-66, -26],
+      [27, -62],
+    ])
+      this.tree(kit, x, z);
+    /* a mountain of presents beside one side door */
+    for (const [x, z, s, y, c] of [
+      [45, -6, 4.6, 0, 0],
+      [49.4, -4.6, 3.6, 0, 1],
+      [45.6, -1.6, 3.4, 0, 2],
+      [46, -5.4, 3, 4.6, 3],
+    ]) {
+      bx(x - s / 2, y, z - s / 2, x + s / 2, y + s, z + s / 2, null);
+      both(() => {
+        const [a, b] = [
+          ['#7fc4e8', '#ffffff'],
+          ['#ff9fc0', '#e8b64c'],
+          ['#fff1d8', '#e5432d'],
+          ['#b9dc7f', '#ffffff'],
+        ][c];
+        g.box(a, x, y + s / 2, z, s, s, s);
+        g.box(b, x, y + s / 2, z, s * 0.18, s + 0.06, s + 0.06);
+        g.box(b, x, y + s / 2, z, s + 0.06, s + 0.06, s * 0.18);
+        for (const q of [-1, 1]) g.tor(b, x + q * s * 0.15, y + s + s * 0.1, z, s * 0.14, 0.3, 0, q * 25);
+      });
+    }
+    /* and the carriage beside the other */
+    bx(-51, 0, -8.6, -41, 2, -3.4, null);
+    bx(-49.6, 2, -8, -43.4, 8, -4, null);
+    both(() => {
+      g.sph('#ffffff', -46.5, 5, -6, 3.6, 3, 2.6);
+      g.box('#27424f', -46.5, 5.4, -6, 3, 2, 5.3);
+      g.box('#ffffff', -46.5, 5.4, -6, 0.4, 2.2, 5.4);
+      for (const s of [-1, 1]) g.box('#b3202c', -46.5 + s * 1.2, 5.5, -6, 0.5, 1.9, 5.36);
+      for (const [x, r] of [
+        [-50, 1.7],
+        [-43, 1.4],
+      ])
+        for (const z of [-8.7, -3.3]) {
+          g.tor('#e8b64c', x, r, z, r - 0.15, 0.14);
+          for (let i = 0; i < 4; i++) g.box('#e8b64c', x, r, z, r * 1.8, 0.14, 0.14, 0, 0, i * 45);
+        }
+      g.box('#e8b64c', -46.5, 1.7, -6, 8.6, 0.4, 1);
+      g.box('#7a4526', -41.6, 3.2, -6, 1.6, 0.5, 3.6);
+      for (let i = 0; i < 8; i++) this.bunch(g, -46.5 + Math.cos(i * 0.785) * 2.6, 7.5, -6 + Math.sin(i * 0.785) * 1.8, 0.6, 5);
+      g.sph('#e8b64c', -46.5, 8.5, -6, 0.5);
+    });
+  },
+  tree({ g, bx, both }, x, z) {
+    bx(x - 0.9, 0, z - 0.9, x + 0.9, 8, z + 0.9, null);
+    both(() => {
+      g.cyl('#7a4a26', x, 3.8, z, 0.7, 7.6, 3);
+      for (let i = 0; i < 9; i++)
+        g.add(
+          'low',
+          ['#ffc3d4', '#ffdbe5', '#ff9fbd', '#ffffff'][i % 4],
+          x + Math.sin(i * 1.9) * 2.6,
+          8.4 + (i % 3) * 1.5,
+          z + Math.cos(i * 1.9) * 2.6,
+          2.2,
+          1.7,
+          2.2,
+          i * 50,
+        );
+      for (let i = 0; i < 9; i++) this.dot(g, '#ffc3d4', x + Math.sin(i * 2.4) * (1.5 + i * 0.35), 0.08, z + Math.cos(i * 2.4) * (1.5 + i * 0.35), 0.28, 0.05, 0.2);
+    });
+  },
+  /* the big houses on both sides of each spawn */
+  villas({ g, wall, win, door, balcony, flowers, awning }) {
+    wall(-52, 0, -84, 0, () => {
+      for (const u of [-13, -3, 8]) {
+        win(u, 13, 0);
+        win(u, 20.5, 0, 2.6, 3.4);
+      }
+      door(-3);
+      win(-13, 5, 0);
+      win(8, 5, 0);
+      flowers(-13, 2.2, 3.4);
+      flowers(8, 2.2, 3.4);
+      balcony(-3, 9.8);
+    });
+    wall(52, 0, -84, 0, () => {
+      for (const u of [-13, -2, 9]) {
+        win(u, 12.5, 2);
+        win(u, 19.5, 2, 2.6, 3.2);
+      }
+      awning(4, 9.4, 14, '#ff9fbd');
+      door(9);
+      win(1, 4.8, 2, 5, 4.6);
+    });
+  },
+
+  /* green hills, vineyards, and a few farmhouses far away */
+  skyline({ g, look }) {
+    g.ao = 0;
+    g.stack = null;
+    for (const s of [-1, 1])
+      for (let row = 0; row < 7; row++)
+        for (let i = 0; i < 16; i++) g.add('low', row % 2 ? '#5d8d55' : '#4c7a4a', s * (96 + row * 9), 1.6, -120 + i * 16, 1.6, 2.4, 8.6);
+    for (const [x, z, h] of [
+      [-190, -70, 16],
+      [205, 40, 18],
+      [-60, 230, 15],
+      [70, -240, 17],
+    ]) {
+      g.box('#f0cdb8', x, h / 2, z, 34, h, 24);
+      g.add('cyl:0.02:4', '#c4694a', x, h + 5, z, 28, 10, 20, 0, 45);
+      for (let i = 0; i < 6; i++) g.add('low', '#4c7a4a', x + 26 + i * 6, 13, z - 10 + (i % 2) * 14, 3, 15, 3);
+    }
+    for (let i = 0; i < 70; i++) {
+      const a = i * 2.4,
+        r = 230 + (i % 7) * 17;
+      g.add('low', look.trees[i % 2], Math.sin(a) * r, 20, Math.cos(a) * r, 5, 24 + (i % 9), 5);
+    }
+    for (let i = 0; i < 17; i++) {
+      const a = (i / 17) * 6.283 + 0.2;
+      g.add('low', look.hills[i % 3], Math.sin(a) * 370, -22, Math.cos(a) * 370, 115, 66 + ((i * 13) % 5) * 15, 115, 0, i * 50);
+    }
   },
 };
 </script>

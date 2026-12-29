@@ -1771,7 +1771,7 @@ const HEROES = {
     X: {
       k: 'manEater',
       name: 'Man Eater',
-      cost: 2200,
+      cost: 1800,
       dur: 10,
       fast: 1.55,
       tough: 0.35,
@@ -22000,7 +22000,14 @@ function botThink(u) {
     ai.goalT = t + 0.5;
     ai.pack = false;
   }
-  if (rushing(u) && best) {
+  const away = u.h.Q.k === 'prowl' && u.prowl > t && !(u.eater > t) && prowlWhy(u, best) === 'away',
+    hunter = away && (best || ai.hurtBy || ai.chase?.foe);
+  if (hunter) {
+    ai.goal = escapeSpot(u, hunter);
+    ai.gn = coarse(ai.goal);
+    ai.goalT = t + 0.4;
+    ai.pack = false;
+  } else if (rushing(u) && best) {
     ai.goal = { x: best.x, y: best.y, z: best.z };
     ai.gn = coarse(best);
     ai.goalT = t + 0.4;
@@ -22048,7 +22055,7 @@ const BOT_RULES = {
   bomb: { want: (s) => (s.d > 9 && s.d < 95 ? 0.75 : 0), aim: (s) => lob(s, 88, 9, 55) },
   bombLine: { want: (s) => (s.d < 120 ? 0.6 : 0), aim: (s) => s.feet },
   drag: { leap: 15, close: 1, want: (s) => (s.d < 16 ? (s.u.eater > G.t || s.e.hp < s.e.max * 0.75 ? 0.95 : 0.5) : 0), aim: (s) => s.chest },
-  prowl: { want: (s) => (s.e ? (s.d > 16 && s.d < 50 && s.u.cds.E.n && s.e.hp < s.e.max * 0.65 ? 0.7 : s.low && s.hurt ? 0.5 : 0) : s.left > 45 ? 0.4 : 0) },
+  prowl: { want: (s) => (prowlWhy(s.u, s.e, true) ? 0.7 : 0) },
   snatch: { want: (s) => (!s.u.ground && s.d < 66 && s.u.y > s.e?.y + (s.hurt ? 5 : 11) ? 1 : 0), aim: (s) => s.chest },
   sharpEye: { want: (s) => (s.d > 14 && s.d < 150 ? 0.85 : 0) },
   owlnado: { close: 1, want: (s) => (s.foes(26) >= 2 ? 1 : s.d < 24 ? 0.7 : 0) },
@@ -22174,6 +22181,34 @@ const wantsClose = (u) =>
 /* These want to be right on top of someone. */
 const rushing = (u) =>
   u.bat > G.t || u.copter > G.t || onFours(u) || u.nado > G.t || u.under > G.t;
+/* A bot tiger only goes on all fours to run somebody down, or to get away. The rest of the time he stands up and shoots. */
+function prowlWhy(u, e, starting) {
+  const ai = u.ai,
+    now = G.t;
+  if (e) ai.chase = { foe: e, t: now };
+  const hit = now - u.lastHurt < 2.5 ? ai.hurtBy : null,
+    seen = e || (ai.chase && now - ai.chase.t < 1 ? ai.chase.foe : null);
+  if (u.hp < u.max * 0.4) {
+    const foe = hit || seen;
+    return foe && !foe.dead && dist3(u, foe) < 60 ? 'away' : null;
+  }
+  if (!seen || seen.dead || !(u.cds.E.n > 0)) return null;
+  const d = dist3(u, seen);
+  return d < 50 && (!starting || d > 12) ? 'to' : null;
+}
+/* Somewhere that puts distance between him and whoever is after him: a health pack on the far side, or home. */
+function escapeSpot(u, foe) {
+  let best = null,
+    bd = 60;
+  for (const k of MAP.packs) {
+    const d = dist3(u, k);
+    if (k.ready <= G.t && d < bd && dist3(foe, k) > dist3(foe, u)) {
+      best = k;
+      bd = d;
+    }
+  }
+  return best ? { x: best.x, y: best.y, z: best.z } : { x: u.x * 0.5, y: 0, z: (u.team ? 1 : -1) * MAP.def.stage[0] * MAP_SIZE };
+}
 function botAbilities(u, e) {
   if (u.safe) return;
   /* the second part of something they already started */
@@ -22227,6 +22262,8 @@ function botStep(u, dt) {
     return;
   }
   if (G.props.some((c) => c.bird && c.on === u) && Math.random() < dt * 1.3) melee(u);
+  /* stand back up once there is nobody to chase or run from */
+  if (u.h.Q.k === 'prowl' && u.prowl > t && !(u.eater > t) && !u.dash && !u.cast && !prowlWhy(u, ai.tgt && !ai.tgt.dead && ai.seen ? ai.tgt : null)) useAbility(u, 'Q');
   const e = ai.tgt && !ai.tgt.dead && ai.seen ? ai.tgt : null,
     g = u.gun,
     rush = rushing(u);
@@ -30402,7 +30439,7 @@ Object.assign(AB, {
     SND.play('growl', u.me ? undefined : u.x, u.z, 0.7, { pitch: 1.2 });
     dustRing(u.x, u.y, u.z, 2.4, '#e2d2b4', 8);
     if (u.me) ev('zoomOut', 16);
-    offer(u, a, a.dur, () => { u.prowl = G.t; }, { good: (e) => !!e && u.hp > u.max * 0.5 && (u.cds.E.n < 1 || dist3(u, e) > 34) });
+    offer(u, a, a.dur, () => { u.prowl = G.t; });
     return true;
   },
 });
@@ -37652,7 +37689,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 13,
+const PARTY_VERSION = 14,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

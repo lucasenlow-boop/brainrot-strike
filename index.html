@@ -2156,17 +2156,16 @@ const HEROES = {
       d: 'He is half the size of everyone else, so he is very hard to hit. He fits through small gaps and runs right between their legs.',
     },
     Q: {
-      k: 'mouseTrap',
-      name: 'Mouse Trap',
+      k: 'cheeseBazooka',
+      name: 'Cheese Bazooka',
       cd: 10,
       n: 2,
-      most: 3,
-      hp: 40,
-      dur: 45,
-      dmg: 75,
-      stuck: 2,
-      arm: 0.6,
-      d: 'Throws a small mouse trap on the ground. The first enemy to step on it takes 75 damage and is stuck there for 2 seconds. Enemies can shoot it. Holds 2 charges, and 3 can be out at once.',
+      dmg: 60,
+      direct: 20,
+      r: 9,
+      kb: 26,
+      kick: 38,
+      d: 'Fires a rocket made of cheese that blows up for up to 60 damage, plus 20 for a direct hit. The recoil throws him backward, so aim at the ground to launch himself into the air. Holds 2 rockets.',
     },
     E: {
       k: 'ride',
@@ -2183,16 +2182,16 @@ const HEROES = {
       name: 'Mouse Militia',
       cost: 2200,
       n: 6,
-      hp: 150,
+      hp: 75,
       dur: 20,
-      dmg: 11,
+      dmg: 7.7,
       reach: 50,
       ring: 6,
       hunt: 110 /* how far they will go looking for a fight */,
       close: 9 /* and how close they get */,
       speed: 18,
       miss: 3.6,
-      d: 'Calls in 6 mouse soldiers that look just like him with 150 health each. For 20 seconds they charge at the closest enemies and shoot at everyone they see. Their aim is decent, not perfect.',
+      d: 'Calls in 6 mouse soldiers that look just like him with 75 health each. For 20 seconds they charge at the closest enemies and shoot at everyone they see. Their aim is decent, not perfect.',
     },
   },
 };
@@ -15303,7 +15302,7 @@ class Unit {
       sunk: 0 /* and this is how deep, from 0 to 1 */,
       rolled: 0,
       disarmed: 0 /* somebody has their gun */,
-      snared: 0 /* a mouse trap has their foot */,
+      snared: 0 /* cannot move until then */,
       riding: null /* whose head he is on */,
       lidUp: false,
       lidHp: this.h.E.k === 'lid' ? this.h.E.hp : 0,
@@ -20494,19 +20493,87 @@ function cheeseSplat(x, y, z, n) {
 }
 /* ==================== THE MOUSE ==================== */
 Object.assign(AB, {
-  mouseTrap(u, a) {
-    shootBall(u, {
-      shape: makeTrap(),
-      v: 46,
-      up: 7,
-      g: 75,
-      life: 4,
-      end(p) {
-        const y = groundY(p.x, p.y + 0.6, p.z);
-        if (y > MAP.def.killY + 1 && p.y - y < 60) setTrap(u, a, p.x, y, p.z);
+  cheeseBazooka(u, a) {
+    const [dx, dy, dz] = u.dir(),
+      far = 96;
+    let wait = 0;
+    const rocket = shootBall(u, {
+      shape: new THREE.Mesh(cheeseRocketGeo(), critterMat()),
+      face: 1,
+      v: far,
+      up: 2,
+      g: 14,
+      life: 2.4,
+      pad: 0.6,
+      wallDmg: 120,
+      quiet: 1,
+      onFoe(e, p) {
+        damage(e, a.direct, u, { kind: 'ability', gun: a.name, dir: [p.vx / far, 0, p.vz / far] });
+        cheeseBoom(u, a, p.x, p.y, p.z);
+      },
+      end: (p) => cheeseBoom(u, a, p.x, p.y, p.z),
+    });
+    SND.play('boom', u.me ? undefined : u.x, u.z, 0.8, { pitch: 1.45 });
+    SND.play('throw', u.me ? undefined : u.x, u.z, 1.2, { pitch: 0.6 });
+    /* he weighs nothing, so it throws him. Aiming down turns that into a jump */
+    const push_ = u.bot ? 0.45 : 1;
+    u.vx -= dx * a.kick * push_;
+    u.vz -= dz * a.kick * push_;
+    if (dy < -0.3 && !u.bot) {
+      u.vy = Math.max(u.vy, 0) - dy * a.kick * 1.05;
+      u.ground = false;
+    } else if (u.ground) {
+      u.vy = Math.max(u.vy, 9 * push_);
+      u.ground = false;
+    }
+    u.kb = G.t + 0.35;
+    if (u.me) {
+      u.kickP += rad(5);
+      CamFeel.up.hit(9);
+      CamFeel.zoom.hit(16);
+      CamFeel.lean.hit(rnd(-1, 1) * 5);
+      CamFeel.add(0.55);
+    }
+    /* flame out of both ends of the tube */
+    const bx = u.x + dx * 2,
+      by = u.eyeY + dy * 2 - 0.3,
+      bz = u.z + dz * 2;
+    FX.flash(bx, by, bz, u.me ? 1.5 : 3, 2.5);
+    FX.burst(bx, by, bz, '#ffb52e', 14, 16, 0.35, 6);
+    FX.spray([u.x - dx * 1.2, u.eyeY - 0.2, u.z - dz * 1.2], [-dx, -dy + 0.1, -dz], '#ff9a2e', 22, 26, 0.35);
+    for (let i = 1; i < 6; i++) FX.puff(u.x - dx * i * 1.1, u.eyeY - 0.3 - dy * i, u.z - dz * i * 1.1, 1.4 + i * 0.5, 0.7, i % 2 ? '#fff3dc' : '#e8dcc4', 0.55, 1.4);
+    /* the tube sits on his shoulder, jumps back, and drops out of the way. The rocket leaves smoke and crumbs behind it */
+    const m = new THREE.Mesh(bazookaGeo(), critterMat());
+    m.rotation.order = 'YXZ';
+    addZone(u, {
+      shape: m,
+      x: u.x,
+      y: u.y,
+      z: u.z,
+      r: 0,
+      dur: 2.5,
+      step(c, dt) {
+        const age = G.t - c.born;
+        if (!rocket.gone && (wait -= dt) <= 0) {
+          wait = 0.022;
+          FX.puff(rocket.x, rocket.y, rocket.z, rnd(1, 1.7), 0.75, Math.random() < 0.4 ? '#ffe7a3' : '#fff6e6', 0.6, 0.8);
+          FX.burst(rocket.x, rocket.y, rocket.z, Math.random() < 0.5 ? '#ff9a2e' : '#ffd84a', 2, 5, 0.4, 8);
+        }
+        if (rocket.gone && age > 0.6) c.gone = 1;
+        if (age > 0.6 || u.dead) return void (m.visible = false);
+        const [ax, ay, az] = u.dir(),
+          k = Math.exp(-age * 7),
+          out = u.me ? -1.05 : -0.5,
+          f = (u.me ? 1.9 : 0.3) - k * 1.2;
+        m.position.set(
+          u.x + ax * f + Math.cos(u.yaw) * out,
+          (u.me ? u.eyeY - 0.85 : u.y + u.h1 * 0.78) + ay * f + k * 0.25 - part(age, 0.35, 0.6) * 2.2,
+          u.z + az * f - Math.sin(u.yaw) * out,
+        );
+        m.rotation.set(u.pitch + k * 0.55, u.yaw, 0);
+        m.scale.setScalar(u.me ? 0.6 : 0.72);
       },
     });
-    if (u.me) ev('swing', 'fist');
     return true;
   },
   ride(u, a) {
@@ -20560,85 +20627,172 @@ Object.assign(AB, {
   },
 });
 
-/* ---------- mouse traps ---------- */
-const trapBase = once(() => {
+/* ---------- the cheese bazooka ---------- */
+/* A wedge of cheese with holes, fins, and a burner on the back. It flies tip first, toward positive Z. */
+const cheeseRocketGeo = once(() => {
     const g = new Geo();
-    g.box('#c79a5e', 0, 0.09, 0, 1.35, 0.16, 2.2);
-    g.box('#a87c44', 0, 0.175, 0, 1.2, 0.02, 0.08);
-    for (const z of [-0.55, 0.7]) g.box('#b98a4e', 0, 0.176, z, 1.3, 0.01, 0.03);
-    /* the spring */
-    for (let i = -4; i < 5; i++) if (i) g.tor('#7c868e', i * 0.12, 0.25, 0, 0.12, 0.28, 0, 90);
-    g.cyl('#59626a', 0, 0.25, 0, 0.05, 1.2, 0, 0, 90);
-    /* the bait */
-    g.box('#8a939b', 0, 0.2, -0.62, 0.42, 0.05, 0.42);
-    for (let i = 0; i < 4; i++) g.box('#ffcf4a', 0, 0.33, -0.48 - i * 0.09, 0.4 - i * 0.1, 0.2, 0.09);
+    g.add('cyl:1:3', '#ffc93a', 0, 0, 0.1, 0.62, 0.62, 1.05);
+    g.add('cyl:1:3', '#ffe08a', 0, 0.32, 0.1, 0.56, 0.03, 0.96);
+    g.box('#e0862c', 0, 0, -0.46, 1.1, 0.66, 0.12);
+    for (const [x, y, z, r] of [
+      [0, 0.32, 0.55, 0.13],
+      [0.18, 0.32, 0.05, 0.17],
+      [-0.2, 0.32, -0.15, 0.12],
+      [0.33, 0.02, 0.0, 0.15],
+      [-0.33, -0.08, 0.05, 0.17],
+      [0.2, 0.05, 0.42, 0.1],
+      [-0.18, 0.1, 0.5, 0.09],
+    ])
+      g.sph('#d98f1c', x, y, z, r, r * 0.8, r);
+    g.cyl('#59626a', 0, 0, -0.68, 0.24, 0.36, 90);
+    g.cyl('#2b3036', 0, 0, -0.87, 0.3, 0.08, 90);
+    g.sph('#ff8a1f', 0, 0, -0.95, 0.24, 0.24, 0.4);
+    g.sph('#fff0a0', 0, 0, -0.95, 0.14, 0.14, 0.5);
+    for (let i = 0; i < 4; i++) g.box('#e5432d', Math.cos(i * 1.571 + 0.785) * 0.42, Math.sin(i * 1.571 + 0.785) * 0.42, -0.72, 0.07, 0.5, 0.42, 0, 0, i * 90 - 45);
     return g.build();
   }),
-  trapBar = once(() => {
+  /* a piece of drainpipe with a cheese grater for a sight. Its mouth points toward negative Z */
+  bazookaGeo = once(() => {
     const g = new Geo();
-    for (const s of [-1, 1]) g.cyl('#dfe5e9', s * 0.55, 0, 0.46, 0.055, 0.95, 90);
-    g.cyl('#dfe5e9', 0, 0, 0.94, 0.06, 1.18, 0, 0, 90);
-    for (let i = -3; i < 4; i++) g.cone('#eef2f5', i * 0.16, -0.12, 0.94, 0.06, 0.2, 180);
+    g.cyl('#6b7a45', 0, 0, 0, 0.5, 3.6, 90);
+    g.cyl('#0d0f0a', 0, 0, -1.81, 0.42, 0.04, 90);
+    g.cyl('#0d0f0a', 0, 0, 1.96, 0.5, 0.04, 90);
+    g.cyl('#55623a', 0, 0, -1.7, 0.6, 0.26, 90);
+    g.add('cyl:0.72', '#55623a', 0, 0, 1.75, 0.68, 0.4, 0.68, -90);
+    for (const z of [-0.9, 0.5]) g.cyl('#ffc93a', 0, 0, z, 0.53, 0.2, 90);
+    g.box('#c3ccd6', 0.1, 0.72, -0.5, 0.12, 0.5, 0.8);
+    for (let i = 0; i < 6; i++) g.box('#59626a', 0.165, 0.6 + (i % 2) * 0.2, -0.75 + ((i / 2) | 0) * 0.25, 0.02, 0.07, 0.12);
+    g.box('#4a3018', 0, -0.72, -0.35, 0.18, 0.6, 0.24, 14);
+    g.box('#4a3018', 0, -0.68, 0.75, 0.2, 0.5, 0.5);
+    /* somebody painted a face on it */
+    for (const s of [-1, 1]) {
+      g.sph('#ffffff', s * 0.3, 0.34, -1.3, 0.16);
+      g.sph('#0c0908', s * 0.32, 0.38, -1.42, 0.08);
+    }
+    for (let i = 0; i < 5; i++) g.cone('#fffbe8', -0.28 + i * 0.14, -0.38 - Math.sin((i / 4) * Math.PI) * 0.1, -1.72, 0.07, 0.2, 180);
+    return g.build();
+  }),
+  cheeseBitGeo = once(() => {
+    const g = new Geo();
+    g.add('cyl:1:3', '#ffc93a', 0, 0, 0, 0.4, 0.4, 0.55);
+    g.box('#e0862c', 0, 0, -0.29, 0.7, 0.42, 0.06);
+    g.sph('#d98f1c', 0.05, 0.2, 0.08, 0.12, 0.05, 0.12);
+    g.sph('#d98f1c', 0.2, 0, 0.05, 0.09);
     return g.build();
   });
-function makeTrap() {
+/* Puddles of melted cheese: a blob with drips, bubbles, and a shine. */
+const paintCheese = (seed) => (c, s) => {
+    const r = (n) => hash3(seed, n, 11),
+      blob = (grow, color, dx = 0, dy = 0) => {
+        c.fillStyle = color;
+        c.beginPath();
+        for (let i = 0; i <= 90; i++) {
+          const a = (i / 90) * 6.2832,
+            k = 0.25 + 0.05 * Math.sin(a * 5 + r(1) * 6) + 0.05 * Math.sin(a * 9 + r(2) * 6) + Math.max(0, Math.sin(a * 7 + r(3) * 6)) ** 4 * 0.13;
+          c.lineTo(s / 2 + dx + Math.cos(a) * s * k * grow, s / 2 + dy + Math.sin(a) * s * k * grow);
+        }
+        c.fill();
+      };
+    blob(1.1, '#9a5a10');
+    blob(1, '#f0a020');
+    blob(0.88, '#ffc93a', -s * 0.008, -s * 0.012);
+    for (let i = 0; i < 9; i++) {
+      const a = r(i + 5) * 6.28,
+        d = r(i + 15) * s * 0.17,
+        k = s * (0.014 + r(i + 25) * 0.026);
+      c.fillStyle = '#d98f1c';
+      c.beginPath();
+      c.arc(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, k, 0, 7);
+      c.fill();
+      c.fillStyle = '#ffe49a';
+      c.beginPath();
+      c.arc(s / 2 + Math.cos(a) * d + k * 0.2, s / 2 + Math.sin(a) * d + k * 0.35, k * 0.6, 0, 7);
+      c.fill();
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = r(i + 40) * 6.28,
+        d = s * (0.38 + r(i + 50) * 0.08),
+        k = s * (0.01 + r(i + 60) * 0.016);
+      for (const [q, col] of [
+        [1.4, '#9a5a10'],
+        [1, '#ffc93a'],
+      ]) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, k * q, 0, 7);
+        c.fill();
+      }
+    }
+  },
+  cheeseArt = once(() => [1, 2, 3].map((n) => paintTexture(256, paintCheese(n))));
+/* A fireball, two shock waves, a fountain of sparks, melted cheese, and chunks that bounce around and smoke. */
+function cheeseBoom(u, a, x, y, z) {
+  area(u, x, y, z, a.r, a.dmg, { name: a.name, kb: a.kb, up: 22 });
+  FX.explosion(x, y, z, a.r, '#ffb52e');
+  FX.boom(x, y, z, a.r * 0.75, '#ff7a1f', 0.5, 0.65);
+  FX.boom(x, y, z, a.r * 0.35, '#ffffff', 0.16, 1);
+  FX.ring(x, y, z, a.r * 1.5, '#ffd84a', 0.55, 0.95);
+  FX.ring(x, y + 0.5, z, a.r * 0.9, '#ffffff', 0.3, 0.9);
+  FX.burst(x, y, z, '#ffd84a', 46, 34, 0.9, 26);
+  FX.burst(x, y, z, '#ff8a1f', 34, 26, 0.7, 14);
+  FX.burst(x, y, z, '#fff6d0', 24, 44, 0.45, 4);
+  splatAt(u, x, y, z, 5.6, { art: cheeseArt(), a: '#ffc93a', b: '#fff0a0' });
+  SND.play('boom', x, z, 1.25, { pitch: 0.95 });
+  SND.play('splat', x, z, 1.1, { pitch: 0.7 });
+  ev('shakeAt', x, z, 0.9);
   const m = new THREE.Group(),
-    bar = new THREE.Mesh(trapBar(), critterMat());
-  bar.position.y = 0.27;
-  m.add(new THREE.Mesh(trapBase(), critterMat()), bar);
-  for (const c of m.children) c.castShadow = true;
-  m.bar = bar;
-  return m;
-}
-function setTrap(u, a, x, y, z) {
-  const m = makeTrap(),
-    pr = { x, y, z, hp: a.hp, team: u.team, mid: 0.3, fat: 0.9 },
-    out = G.zones.filter((q) => q.trapOf === u && !q.gone && !q.shut);
-  while (out.length >= a.most) out.shift().gone = 1;
-  G.props.push(pr);
-  m.rotation.y = u.yaw;
-  SND.play('clunk', x, z, 0.6, { pitch: 1.5 });
-  FX.puff(x, y + 0.2, z, 1.6, 0.3, '#d8c3a2', 0.4, 0.5);
+    floor = groundY(x, y + 0.5, z),
+    bits = Array.from({ length: 13 }, (_, i) => {
+      const b = new THREE.Mesh(cheeseBitGeo(), critterMat()),
+        turn = i * 2.4 + Math.random(),
+        fast = rnd(8, 21);
+      b.scale.setScalar(rnd(0.5, 1.25));
+      b.castShadow = true;
+      m.add(b);
+      return { b, vx: Math.cos(turn) * fast, vy: rnd(16, 36), vz: Math.sin(turn) * fast, spin: rnd(-14, 14), roll: rnd(-14, 14), hot: Math.random() < 0.6 };
+    }),
+    /* smaller pops around the big one, one after another */
+    pops = [0.09, 0.17, 0.26, 0.36].map((at, i) => ({ at, turn: i * 1.9 + Math.random() * 2, far: a.r * rnd(0.35, 0.6) }));
   addZone(u, {
-    trapOf: u,
     shape: m,
     x,
-    y: y + 0.02,
+    y,
     z,
-    r: 1.3,
-    dur: a.dur,
+    r: 0,
+    dur: 2.6,
     step(c, dt) {
-      if (c.shut) {
-        m.bar.rotation.x = Math.max(-Math.PI * 0.94, m.bar.rotation.x - dt * 34);
-        return;
+      const age = G.t - c.born;
+      while (pops.length && age > pops[0].at) {
+        const p = pops.shift(),
+          px = x + Math.cos(p.turn) * p.far,
+          pz = z + Math.sin(p.turn) * p.far,
+          py = y + rnd(0.5, 3);
+        FX.boom(px, py, pz, 2.6, '#ffc93a', 0.28, 0.75);
+        FX.flash(px, py, pz, 3, 1.5);
+        FX.burst(px, py, pz, '#fff0a0', 12, 18, 0.45, 12);
+        FX.puff(px, py, pz, 3, 0.9, '#d9b06a', 0.5, 3);
+        SND.play('crackle', px, pz, 0.6, { pitch: 1.3 });
       }
-      if (pr.hp <= 0) {
-        c.gone = 1;
-        return;
+      for (const q of bits) {
+        const o = q.b.position;
+        q.vy -= 62 * dt;
+        o.x += q.vx * dt;
+        o.y += q.vy * dt;
+        o.z += q.vz * dt;
+        if (y + o.y < floor + 0.2 && q.vy < 0) {
+          o.y = floor + 0.2 - y;
+          q.vy = Math.abs(q.vy) > 7 ? -q.vy * 0.42 : 0;
+          q.vx *= 0.55;
+          q.vz *= 0.55;
+          q.spin *= 0.4;
+          q.roll *= 0.4;
+        }
+        q.b.rotation.x += q.spin * dt;
+        q.b.rotation.z += q.roll * dt;
+        if (q.hot && age < 1.1 && Math.random() < 0.4) FX.burst(x + o.x, y + o.y, z + o.z, Math.random() < 0.5 ? '#ff9a2e' : '#ffd84a', 1, 2, 0.45, 4);
+        if (q.hot && age < 0.9 && Math.random() < 0.13) FX.puff(x + o.x, y + o.y, z + o.z, 0.9, 0.6, '#c9b48c', 0.4, 1.2);
       }
-      if (G.t < c.born + a.arm) return;
-      const e = enemies(u).find((q) => !q.safe && Math.hypot(q.x - x, q.z - z) < 1 + q.r * 0.6 && q.y - y < 1.2 && q.y - y > -1.5);
-      if (!e) return;
-      c.shut = 1;
-      c.until = G.t + a.stuck + 0.2;
-      G.props = G.props.filter((q) => q !== pr);
-      SND.play('crunch', x, z, 1.1);
-      SND.play('clunk', x, z, 1.2, { pitch: 0.8 });
-      FX.burst(x, y + 0.6, z, '#ffcf4a', 10, 12, 0.4);
-      ev('shakeAt', x, z, 0.4);
-      if (Net.guest) return;
-      damage(e, a.dmg, u, { kind: 'ability', gun: a.name, part: pick(['legL', 'legR']), dir: [0, 1, 0] });
-      if (e.dead) return;
-      e.x = lerp(e.x, x, 0.6);
-      e.z = lerp(e.z, z, 0.6);
-      e.dash = e.charge = e.dive = null;
-      e.snared = Math.max(e.snared, G.t + a.stuck);
-      ev('status', e, 'snared', a.stuck);
-      if (u.me) ev('toast', `Your trap caught ${e.h.short}`);
-    },
-    end(c) {
-      G.props = G.props.filter((q) => q !== pr);
-      if (!c.shut) FX.burst(x, y + 0.4, z, '#c79a5e', 12, 10, 0.5);
+      if (age > 2.1) m.children.forEach((b) => b.scale.multiplyScalar(Math.exp(-9 * dt)));
     },
   });
 }
@@ -21854,7 +22008,7 @@ const BOT_RULES = {
     },
     aim: (s) => s.chest,
   },
-  mouseTrap: { want: (s) => (s.d < 20 ? 0.5 : s.onPoint ? 0.2 : 0), aim: (s) => (s.d < 20 ? s.feet : null) },
+  cheeseBazooka: { want: (s) => (s.d > 5 && s.d < 75 ? 0.7 : 0), aim: (s) => lob(s, 96, 2, 14) },
   ride: { close: 1, want: (s) => (s.d < 16 ? 0.7 : 0), aim: (s) => s.chest },
   squad: { want: (s) => (s.d < 50 ? 0.8 : 0) },
   truck: { want: (s) => (s.d < 75 ? 0.7 : s.pain(30) > 220 ? 0.6 : 0), aim: (s) => s.chest },
@@ -25106,7 +25260,7 @@ const IC = {
   knockout: 'M12 2l2.500 6 6-1.500-3 5.500 4.500 4.500-6.500.500L14 23l-4-5-6 2 2-6-4-4 6-1-1-6 4 3z',
   pizza: 'M3 5c6-3 12-3 18 0L12 22zM5 8c5-2 9-2 14 0M10 12h.01M14 11h.01M12 16h.01',
   lid: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7a5 5 0 100 10 5 5 0 000-10M10 12h4',
-  mouseTrap: 'M4 4h16v17H4zM4 12h16M7 12V6h10v6M10 15h4v3h-4z',
+  cheeseBazooka: 'M2 13l11-6 2 4-11 6zM5 17l1 4h3l-1-5M16 4l6 2-4 5zM14 13l3 3M18 13l3 1',
   ride: 'M12 22a6 6 0 006-6c0-3-2-5-6-5s-6 2-6 5a6 6 0 006 6M9 15h.01M15 15h.01M12 11a3 3 0 100-6 3 3 0 000 6M8 6a2 2 0 112-3M16 6a2 2 0 10-2-3',
   squad: 'M6 13a3 3 0 100-6 3 3 0 000 6M2 7h8M2 21v-3a4 4 0 018 0v3M18 13a3 3 0 100-6 3 3 0 000 6M14 7h8M14 21v-3a4 4 0 018 0v3M12 6a2 2 0 100-4',
   truck: 'M2 6h12v11H2zM14 9h4l4 4v4h-8M6 17a2 2 0 100 4 2 2 0 000-4M17 17a2 2 0 100 4 2 2 0 000-4M5 6V3h6v3',
@@ -26112,7 +26266,7 @@ function warmUp() {
   show(BALL, pmat('#ffffff'));
   show(jetGeo(), jetMat());
   show(iceGeo(1, 0, HEROES.penguin.E.r), iceMat());
-  for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo()]) show(g, critterMat());
+  for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo(), cheeseRocketGeo(), bazookaGeo(), cheeseBitGeo()]) show(g, critterMat());
   const clear = animalMat();
   clear.transparent = true;
   show(BALL, clear);
@@ -31194,7 +31348,7 @@ Object.assign(UI, {
   cast(u, a, again) {
     Characters.cast(u);
     Callouts.used(u, a, again);
-    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang', 'poop', 'mouseTrap'].includes(a.k))
+    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'mark', 'snowball', 'hayBale', 'pizza', 'boomerang', 'poop', 'cheeseBazooka'].includes(a.k))
       GunView.toss = 1;
   },
   ulted(u, a) {
@@ -31223,7 +31377,7 @@ Object.assign(UI, {
     el.classList.add('pop');
   },
   status(u, kind) {
-    if (u.me) UI.toast({ stun: 'Stunned!', frozen: 'Frozen!', down: 'Knocked down!', groove: 'You have to dance!', snared: 'Caught in a mouse trap!' }[kind]);
+    if (u.me) UI.toast({ stun: 'Stunned!', frozen: 'Frozen!', down: 'Knocked down!', groove: 'You have to dance!', snared: 'You are stuck!' }[kind]);
   },
 
   /* ---------- the match ---------- */

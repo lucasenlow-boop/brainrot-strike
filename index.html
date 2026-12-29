@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Brainrot Strike</title>
-<meta name="claude:search" content="Brainrot Strike is a 3D first person hero shooter that runs in the browser. The player picks one of fourteen real animals with googly eyes, from an elephant to a penguin, chooses guns, levels them up and buys parts for them, and fights bots 5v5 over a capture point in a sunny Italian piazza. It also has zombie waves with forts and traps, and matches with friends. It has abilities, ultimates, a practice range, a shop, stats and saved progress. A team shooter or FPS game played with mouse and keyboard, or with touch controls on a phone.">
+<title>Feral Strike</title>
+<meta name="claude:search" content="Feral Strike is a 3D first person hero shooter that runs in the browser. The player picks one of fourteen real animals with googly eyes, from an elephant to a penguin, chooses guns, levels them up and buys parts for them, and fights bots 5v5 over a capture point in a sunny Italian piazza. It also has zombie waves with forts and traps, and matches with friends. It has abilities, ultimates, a practice range, a shop, stats and saved progress. A team shooter or FPS game played with mouse and keyboard, or with touch controls on a phone.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,800;0,900;1,900&family=Sofia+Sans+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* Brainrot Strike interface.
-   Three flat colors: ink, white, and banana. White means selected, banana means go.
+/* Feral Strike interface.
+   Three flat colors: ink, white, and violet. White means selected, violet means go.
+   (Violet is also what you get from mixing the two teams, so it marks a contested point.)
    One shape: everything important leans forward by the same angle. */
-:root{--vw:1vw;--vh:1vh;color-scheme:dark;--ink:#121314;--ink2:#1c1e20;--ink3:#2a2d30;--sun:#ffcf1f;--dim:#a2a6ab;--line:#ffffff1f;--good:#7fe08a;--bad:#ff8a76;--blue:#2f8dff;--red:#ff4b3e;
+:root{--vw:1vw;--vh:1vh;color-scheme:dark;--ink:#121314;--ink2:#1c1e20;--ink3:#2a2d30;--sun:#a184ff;--dim:#a2a6ab;--line:#ffffff1f;--good:#7fe08a;--bad:#ff8a76;--blue:#2f8dff;--red:#ff4b3e;
 --disp:"Sofia Sans Extra Condensed","Arial Narrow",Impact,sans-serif;--text:"Sofia Sans Semi Condensed","Segoe UI",sans-serif;--lean:polygon(.55em 0,100% 0,calc(100% - .55em) 100%,0 100%)}
 *{box-sizing:border-box;min-width:0}
 html{font-size:clamp(14px,min(calc(var(--vw)*1.12),calc(var(--vh)*1.95)),24px)}
@@ -29,13 +30,13 @@ button:disabled{cursor:not-allowed}
 .btn.sun .coins::before{background:var(--ink);box-shadow:none}
 .btn:disabled{background:var(--ink2);color:#777b80}
 .bar{height:.3rem;background:#ffffff26}.bar i{display:block;height:100%;background:var(--sun)}
-.coins::before{content:"";display:inline-block;width:.78em;height:.78em;margin-right:.35em;border-radius:50%;background:var(--sun);box-shadow:inset 0 0 0 .13em #a87c00,inset 0 0 0 .2em var(--sun);vertical-align:-.05em}
+.coins::before{content:"";display:inline-block;width:.78em;height:.78em;margin-right:.35em;border-radius:50%;background:var(--sun);box-shadow:inset 0 0 0 .13em #5b3fc4,inset 0 0 0 .2em var(--sun);vertical-align:-.05em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- menu frame ---------- */
 #menu{position:fixed;inset:0;display:grid;grid-template-rows:4.1rem minmax(0,1fr);pointer-events:none}
 #menu>*{pointer-events:auto}
-#top{display:flex;align-items:stretch;background:var(--ink);padding-left:2.2rem;position:relative;z-index:2}
+#top{display:flex;align-items:stretch;background:linear-gradient(#0b0b10f2,#0b0b10b8);padding-left:2.2rem;position:relative;z-index:2}
 .logo{font:italic 900 1.9rem/.82 var(--disp);text-transform:uppercase;align-self:center;padding-right:2.4rem;-webkit-mask:linear-gradient(112deg,#000 0 53%,#0000 53% 54.6%,#000 54.6%);mask:linear-gradient(112deg,#000 0 53%,#0000 53% 54.6%,#000 54.6%)}
 .logo span{display:block;color:var(--sun);margin-left:.42em}
 #nav{display:flex;flex:1}
@@ -50,30 +51,40 @@ button:disabled{cursor:not-allowed}
 
 /* ---------- home ---------- */
 #home{display:grid;grid-template-columns:minmax(23rem,calc(var(--vw)*34)) minmax(0,1fr);position:relative}
-.modes{position:relative;display:flex;flex-direction:column;padding:2.6rem 6.4rem 2.2rem 2.2rem;background:var(--sun);color:var(--ink);clip-path:polygon(0 0,100% 0,calc(100% - 5rem) 100%,0 100%);animation:wipe .35s cubic-bezier(.2,.8,.2,1)}
+.modes{position:relative;display:flex;flex-direction:column;padding:1.7rem 4.4rem 1.6rem 2.2rem;color:#fff;background:linear-gradient(90deg,#0b0b10f0 0,#0b0b10d9 55%,#0b0b1000);animation:wipe .35s cubic-bezier(.2,.8,.2,1)}
+#home::before{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0b0b1000,#0b0b10e0);pointer-events:none}
+body:not(.phone):has(#home:not([hidden])) #top .logo{visibility:hidden}
+.brand{width:max-content;padding-right:.1em;font:italic 900 min(5.4rem,calc(var(--vw)*5.7),calc(var(--vh)*10))/.76 var(--disp);text-transform:uppercase;margin:0 0 min(1.5rem,calc(var(--vh)*1.7));text-shadow:0 .04em .3em #0008;-webkit-mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%);mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%)}
+.brand span{display:block;color:var(--sun);margin-left:.42em}
 @keyframes wipe{from{transform:translateX(-100%)}}
-.modes>button:not(.start){font:italic 900 3.5rem/.92 var(--disp);text-transform:uppercase;padding:.08em 0;opacity:.42;transition:opacity .1s}
-:where(:root:not(.touch)) .modes>button:not(.start):hover{opacity:.75}.modes>button.on:not(.start){opacity:1}
-.about{padding:.3rem 0 1.4rem;max-width:23rem;font-size:1.12rem;font-weight:600}
+.modes>button:not(.start){position:relative;font:italic 900 2.35rem/1 var(--disp);text-transform:uppercase;padding:.2em .5em .12em 0;color:#ffffff8f;transition:color .1s,padding .16s cubic-bezier(.2,.8,.2,1)}
+:where(:root:not(.touch)) .modes>button:not(.start):hover{color:#fff;padding-left:.3em}.modes>button.on:not(.start){color:#fff;padding-left:.55em}
+.modes>button.on:not(.start)::before{content:"";position:absolute;left:0;top:.2em;bottom:.2em;width:.26em;background:var(--sun);transform:skewX(-10deg)}
+.about{padding:.1rem 0 .7rem 1.3rem;max-width:25rem;font-size:1.05rem;font-weight:500;color:#d5d6dd}
 .ladder{display:flex;align-items:flex-end;gap:.3rem;height:3.7rem;margin-top:1.1rem}
-.ladder button{width:2.5rem;height:calc(34% + var(--n)*11%);background:#12131433;transform:skewX(-10deg);transition:background .1s}
-:where(:root:not(.touch)) .ladder button:hover{background:#12131480}.ladder button.lit{background:var(--ink)}
+.ladder button{width:2.5rem;height:calc(34% + var(--n)*11%);background:#ffffff2b;transform:skewX(-10deg);transition:background .1s}
+:where(:root:not(.touch)) .ladder button:hover{background:#12131480}.ladder button.lit{background:var(--sun)}
 .about h3{font-size:1.9rem;margin:.7rem 0 .2rem}
 .sides{display:grid;grid-template-columns:auto auto;justify-content:start;gap:.4rem 1.6rem;margin-top:.9rem}.sides h4{margin:0;white-space:nowrap;font:800 1.15rem/1 var(--disp);text-transform:uppercase;opacity:.7}.sides .ladder{height:3.2rem;margin-top:.5rem}.sides .ladder button{width:1.5rem}.sides h3{margin:.45rem 0 0;font-size:1.7rem}
-.start{margin-top:auto;width:100%;background:var(--ink);color:var(--sun);font:italic 900 5.2rem/.8 var(--disp);text-transform:uppercase;padding:.2em .45em .14em;clip-path:polygon(0 0,100% 0,calc(100% - .3em) 100%,0 100%);transition:background .1s,color .1s}
+.start{margin-top:auto;width:100%;background:var(--sun);color:var(--ink);font:italic 900 4.6rem/.8 var(--disp);text-transform:uppercase;padding:.2em .45em .14em;clip-path:polygon(0 0,100% 0,calc(100% - .3em) 100%,0 100%);transition:background .1s,color .1s}
 /* when the modes do not fit, they scroll, and Play and the maps stay on screen */
-:where(:root:not(.tiny)) #home{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}:where(:root:not(.tiny)) .modes{overflow-y:auto;scrollbar-width:none;padding-bottom:0}:where(:root:not(.tiny)) .modes>*{flex:none}:where(:root:not(.tiny)) .modes .start{position:sticky;bottom:0;z-index:1;border-bottom:1.6rem solid var(--sun);clip-path:none;box-shadow:5rem 0 0 var(--sun)}:where(:root:not(.tiny)) .modes .start:not(:hover){background:linear-gradient(105deg,var(--ink) calc(100% - 1.5rem),var(--sun) calc(100% - 1.45rem)) padding-box}
+:where(:root:not(.tiny)) #home{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}:where(:root:not(.tiny)) .modes{overflow-y:auto;scrollbar-width:none;padding-bottom:0}:where(:root:not(.tiny)) .modes>*{flex:none}:where(:root:not(.tiny)) .modes .start{position:sticky;bottom:0;z-index:1;margin-bottom:1.6rem;box-shadow:none}
 :where(:root:not(.touch)) .start:hover{background:#fff;color:var(--ink)}
 .lobby{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:2rem 2.2rem 2.2rem 0}
 .who{text-align:right;filter:drop-shadow(0 .1rem .5rem #0009)}
-.who h2{font-size:4.6rem}.who p{font-size:1.15rem;font-weight:600;margin:.5rem 0 .9rem}.who .row{justify-content:flex-end}
+.who h2{font-size:4.8rem}
+.who .bits{display:flex;justify-content:flex-end;gap:.35rem;margin:.6rem 0 .9rem}
+.who .bits b{padding:.32em .8em .24em;background:#0b0b10cc;font:800 1.1rem/1 var(--disp);text-transform:uppercase;clip-path:var(--lean)}
+.who .bits b:first-child{background:#fff;color:var(--ink)}.who p{font-size:1.15rem;font-weight:600;margin:.5rem 0 0}.who .row{justify-content:flex-end}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .maps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;width:min(78rem,100%)}
-.maps button{position:relative;height:8.6rem;overflow:hidden;background:var(--ink);clip-path:polygon(1.1rem 0,100% 0,calc(100% - 1.1rem) 100%,0 100%)}
+.maps button{position:relative;height:8.6rem;overflow:hidden;background:var(--ink);clip-path:polygon(1.1rem 0,100% 0,calc(100% - 1.1rem) 100%,0 100%);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.maps button:not(.on) img{filter:brightness(.72) saturate(.85)}
+.maps .on{transform:translateY(-.5rem)}
 .maps img{width:100%;height:100%;object-fit:cover;transition:transform .3s}:where(:root:not(.touch)) .maps button:hover img{transform:scale(1.07)}
-.maps span{position:absolute;inset:auto 0 0 0;padding:.5rem 1.2rem .5rem 1rem;background:var(--ink);font:800 1.15rem/1 var(--disp);text-transform:uppercase}
-.maps .on span{background:#fff;color:var(--ink)}
-.maps em{position:absolute;inset:0 0 2rem;display:grid;place-items:center;font:italic 900 4.4rem/1 var(--disp);color:var(--sun)}
+.maps span{position:absolute;inset:auto 0 0 0;padding:1.6rem 1.2rem .5rem 1rem;background:linear-gradient(#0b0b1000,#0b0b10f2 62%);font:800 1.02rem/1 var(--disp);text-transform:uppercase}
+.maps .on span{padding-top:.5rem;background:var(--sun);color:var(--ink)}
+.maps em{position:absolute;inset:0 0 1.6rem;display:grid;place-items:center;font:italic 900 4.4rem/1 var(--disp);color:var(--sun)}
 
 /* ---------- pages ---------- */
 #page{min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--ink);animation:rise .18s ease-out}
@@ -280,19 +291,20 @@ td{height:2.75rem;padding:0 .9rem;text-align:right;background:#121314e6;font:800
 .earn{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 2rem;font-size:1.08rem}.earn>*{padding:.42rem 0;border-bottom:1px solid var(--line)}.earn b{font:800 1.3rem/1.15 var(--disp);text-align:right}.earn .sum{border:0;padding-top:.7rem;font:italic 900 2.1rem/1 var(--disp);text-transform:uppercase;color:var(--sun)}
 .haul .gunline{padding:.5rem 0}.haul .climb{margin-top:1.1rem}.haul .climb p{margin-top:.4rem;color:var(--dim)}
 .haul>.row{margin-top:auto;padding-top:1.6rem;justify-content:flex-end}.haul .btn{font-size:1.6rem}.haul .btn.sun{font:italic 900 2.4rem/.85 var(--disp);padding:.32em .9em .24em}
-#load{background:var(--sun);color:var(--ink);display:grid;align-content:center;padding:0 calc(var(--vw)*7);gap:1.6rem;z-index:9}
-#load h1{font-size:min(15rem,calc(var(--vw)*19));line-height:.76;-webkit-mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%);mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%)}#load h1 span{display:block;margin-left:.42em}#load p{font-size:1.35rem;font-weight:600;max-width:36rem}#load .btn{justify-self:start;background:var(--ink);color:var(--sun)}
+#load{background:radial-gradient(120% 120% at 85% 15%,#3a2a7a 0,#17131f 45%,#0b0b10 80%);color:#fff;display:grid;align-content:center;padding:0 calc(var(--vw)*7);gap:1.6rem;z-index:9}
+#load h1{font-size:min(15rem,calc(var(--vw)*19));line-height:.76;-webkit-mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%);mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%)}#load h1 span{display:block;margin-left:.42em;color:var(--sun)}#load p{font-size:1.35rem;font-weight:600;max-width:36rem}#load .btn{justify-self:start;background:var(--sun);color:var(--ink)}
 
 /* ---------- narrow windows ---------- */
 :where(.narrow) #top{padding-left:1rem}:where(.narrow) .logo{padding-right:1rem;font-size:1.5rem}:where(.narrow) #nav button{padding-inline:.65rem;font-size:1.2rem}:where(.narrow) #nav button.on{padding-inline:1.1rem}:where(.narrow) #me{padding-right:1rem;gap:.8rem}:where(.narrow) #me .lv{grid-template-columns:auto}:where(.narrow) #me .lv span,:where(.narrow) #me .lv .bar{display:none}
-:where(.narrow) #home{grid-template-columns:minmax(17rem,calc(var(--vw)*46)) minmax(0,1fr)}:where(.narrow) .modes{padding:1.6rem 4.4rem 1.4rem 1rem}:where(.narrow) .modes>button:not(.start){font-size:2.5rem}:where(.narrow) .start{font-size:4rem}:where(.narrow) .lobby{padding:1.4rem 1rem 1.4rem 0}:where(.narrow) .who h2{font-size:3rem}:where(.narrow) .maps{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.narrow) .maps button{height:6.2rem}:where(.narrow) .maps span{font-size:1.05rem}
+:where(.narrow) #home{grid-template-columns:minmax(17rem,calc(var(--vw)*46)) minmax(0,1fr)}:where(.narrow) .modes{padding:1.4rem 2.4rem 1.2rem 1rem}:where(.narrow) .modes>button:not(.start){font-size:2.1rem}
+:where(.tiny) .brand{font-size:4rem}:where(.narrow) .start{font-size:4rem}:where(.narrow) .lobby{padding:1.4rem 1rem 1.4rem 0}:where(.narrow) .who h2{font-size:3rem}:where(.narrow) .maps{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.narrow) .maps button{height:6.2rem}:where(.narrow) .maps span{font-size:1.05rem}
 :where(.narrow) #page.clear{overflow-y:auto}:where(.narrow) .trio{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;min-height:100%}:where(.narrow) .trio .stage,:where(.narrow) .trio .gap{display:none}:where(.narrow) .roster,:where(.narrow) .dossier{padding-inline:1rem}:where(.narrow) .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
 :where(.narrow) .shopfloor{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);height:auto}:where(.narrow) #sel>.shopfloor{overflow-y:auto}:where(.narrow) .rack{padding-left:1rem}:where(.narrow) .table{padding:1.5rem 1rem;order:-1;grid-column:1/-1}:where(.narrow) .parts{padding-inline:1rem}:where(.narrow) .gunhead h2{font-size:3rem}
 :where(.narrow) .slots{display:flex;overflow-x:auto}:where(.narrow) .slots button{flex:0 0 7.6rem}:where(.narrow) .sheet2{padding-inline:1rem}:where(.narrow) .paints{grid-template-columns:repeat(2,minmax(0,1fr))}:where(.narrow) .career,:where(.narrow) .setup{grid-template-columns:minmax(0,1fr)}
 :where(.narrow) .squad{padding-inline:1rem}:where(.narrow) .mate{flex-basis:3.7rem;padding-right:0}:where(.narrow) .mate span{display:none}:where(.narrow) #sel header{padding-inline:1rem}
 :where(.narrow) #obj{grid-template-columns:12em 4.4em 12em}:where(.narrow) #mates{top:8.5em}:where(.narrow) #feed{top:8.5em}
 :where(.narrow) #end{grid-template-columns:minmax(0,1fr)}:where(.narrow) .poster{clip-path:none;min-height:21rem}:where(.narrow) .haul{padding:1.5rem 1rem}:where(.narrow) .haul .record{grid-template-columns:repeat(3,minmax(0,1fr))}
-:where(.tiny) #top{flex-wrap:wrap;height:auto;padding-block:.4rem}:where(.tiny) #menu{grid-template-rows:auto minmax(0,1fr)}:where(.tiny) #nav{order:3;flex-basis:100%;overflow-x:auto}:where(.tiny) #nav button{min-height:2.6rem}:where(.tiny) #me{margin-left:auto}:where(.tiny) #home{grid-template-columns:minmax(0,1fr);overflow-y:auto}:where(.tiny) .modes{clip-path:none;padding:1.4rem 1rem}:where(.tiny) .start{margin-top:1rem}:where(.tiny) .who{display:none}:where(.tiny) .maps{padding:1rem 0}:where(.tiny) .lobby{padding:0 1rem}:where(.tiny) .trio,:where(.tiny) .shopfloor,:where(.tiny) .titles,:where(.tiny) .armory{grid-template-columns:minmax(0,1fr)}:where(.tiny) .opt{grid-template-columns:minmax(0,1fr);padding:.6rem 0;gap:.2rem}:where(.tiny) .opt>div{justify-content:flex-start}:where(.tiny) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+:where(.tiny) #top{flex-wrap:wrap;height:auto;padding-block:.4rem}:where(.tiny) #menu{grid-template-rows:auto minmax(0,1fr)}:where(.tiny) #nav{order:3;flex-basis:100%;overflow-x:auto}:where(.tiny) #nav button{min-height:2.6rem}:where(.tiny) #me{margin-left:auto}:where(.tiny) #home{grid-template-columns:minmax(0,1fr);overflow-y:auto}:where(.tiny) .modes{padding:1.4rem 1rem;background:#0b0b10d9}:where(.tiny) .start{margin-top:1rem}:where(.tiny) .who{display:none}:where(.tiny) .maps{padding:1rem 0}:where(.tiny) .lobby{padding:0 1rem}:where(.tiny) .trio,:where(.tiny) .shopfloor,:where(.tiny) .titles,:where(.tiny) .armory{grid-template-columns:minmax(0,1fr)}:where(.tiny) .opt{grid-template-columns:minmax(0,1fr);padding:.6rem 0;gap:.2rem}:where(.tiny) .opt>div{justify-content:flex-start}:where(.tiny) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* the best clip: black bars like a movie, a name card, and what just happened in red */
 .mouselook,.mouselook *{cursor:none!important}
 #clip{position:fixed;inset:0;overflow:hidden;cursor:none;color:#fff;font-size:clamp(11px,min(calc(var(--vw)*1.08),calc(var(--vh)*1.9)),22px);line-height:1.15}
@@ -335,7 +347,7 @@ body:has(#clip:not([hidden])) :is(#hud,#ov,#end,#score){visibility:hidden}
 #build .on{background:#fff;color:var(--ink);transform:translateY(-.5em)}#build .on span{color:var(--ink)}#build .poor{opacity:.5}#build .poor span{color:#ff7a68}#build .on.poor{opacity:.85}#build .on.poor span{color:#c42a1c}
 #hud:has(#build:not([hidden])) #hint{bottom:auto;top:62%}
 
-.picks{display:flex;flex-wrap:wrap;gap:.3rem;margin:.6rem 0 .5rem}.picks button{padding:.4rem .7rem .3rem;font:800 1.15rem/1 var(--disp);text-transform:uppercase;background:#12131422}.picks button.on{background:var(--ink);color:#fff}
+.picks{display:flex;flex-wrap:wrap;gap:.3rem;margin:.6rem 0 .5rem}.picks button{padding:.4rem .7rem .3rem;font:800 1.15rem/1 var(--disp);text-transform:uppercase;background:#ffffff1c}.picks button.on{background:#fff;color:var(--ink)}
 .opts .picks{margin:0}.opts .picks button{background:var(--ink2);color:#fff}.opts .picks button.on{background:#fff;color:var(--ink)}.opts .picks+p{margin:.5rem 0 0}
 
 /* ---------- touch controls ----------
@@ -382,19 +394,20 @@ body:has(#clip:not([hidden])) :is(#hud,#ov,#end,#score){visibility:hidden}
 
 /* ---------- menus on a phone ---------- */
 html.phone{font-size:clamp(9.5px,min(calc(var(--vw)*1.3),calc(var(--vh)*2.75)),13px)}
-.phone .tile span{padding-inline:.45rem .3rem;font-size:.95rem}.phone .who h2{font-size:3.6rem}.phone .modes{padding-block:1.4rem 1.2rem}.phone .modes>button:not(.start){font-size:2.9rem}.phone .start{font-size:4.2rem}
+.phone .tile span{padding-inline:.45rem .3rem;font-size:.95rem}.phone .who h2{font-size:3.6rem}.phone .modes{padding-block:1.4rem 1.2rem}.phone .modes>button:not(.start){font-size:2.1rem}
+.phone .brand{display:none}.phone .start{font-size:4.2rem}
 .phone .about{padding-bottom:.7rem}.phone .lobby{padding-block:1.4rem}.phone .maps button{height:7.4rem}
 .phone #score{padding:.8rem calc(var(--b)*.4);gap:.5rem}.phone #score td{height:2.35rem;font-size:1.3rem}.phone #score td:first-child img{height:2.35rem}.phone #score th{padding-block:0}.phone #score th:first-child{font-size:1.9rem}
-.phone #home{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}.phone .modes{overflow-y:auto;padding-bottom:0}.phone .start{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 1.1rem var(--sun);margin-bottom:1.1rem;clip-path:none}
+.phone #home{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}.phone .modes{overflow-y:auto;padding-bottom:0}.phone .start{position:sticky;bottom:0;flex:none;margin-bottom:1.1rem}
 .phone .maps button{height:min(7.4rem,calc(var(--vh)*22))}.touch #hud:has(#build:not([hidden])) #banner{display:none}
-.phone .modes>button:not(.start){font-size:min(2.9rem,calc(var(--vh)*6.2))}.phone .start{font-size:3.6rem}.phone #autopsy aside{padding-top:calc(var(--b)*1.05)}.phone #autopsy footer{bottom:2.6em}
+.phone .modes>button:not(.start){font-size:min(2.3rem,calc(var(--vh)*6))}.phone .start{font-size:3.6rem}.phone #autopsy aside{padding-top:calc(var(--b)*1.05)}.phone #autopsy footer{bottom:2.6em}
 #party #code{width:11rem;padding:.35rem .8rem .2rem;border:0;background:var(--ink3);font:900 2.6rem/1 var(--disp);text-transform:uppercase;letter-spacing:.08em}#party footer strong{color:var(--sun);font:900 3rem/1 var(--disp);letter-spacing:.08em;user-select:text;-webkit-user-select:text}
 
 </style></head><body>
 <canvas id="c3"></canvas><canvas id="ov"></canvas>
 
 <div id="menu">
-<div id="top"><h1 class="logo">Brainrot<span>Strike</span></h1><nav id="nav"></nav><div id="me"></div></div>
+<div id="top"><h1 class="logo">Feral<span>Strike</span></h1><nav id="nav"></nav><div id="me"></div></div>
 <section id="home"></section><section id="page" hidden></section>
 </div>
 <div id="sel" hidden></div>
@@ -417,7 +430,7 @@ html.phone{font-size:clamp(9.5px,min(calc(var(--vw)*1.3),calc(var(--vh)*2.75)),1
 <div id="clip" hidden><u></u><i></i><i></i><header><b>Best clip</b><img alt=""><div><h2></h2><p></p></div></header><ul></ul><h1></h1><small>Space to skip</small></div>
 <div id="thumbs" hidden></div>
 <div id="score" hidden></div><div id="pause" class="veil" hidden></div><div id="end" class="veil" hidden></div>
-<div id="load" class="veil"><h1>Brainrot<span>Strike</span></h1><p id="loadt">Waking up the animals</p></div>
+<div id="load" class="veil"><h1>Feral<span>Strike</span></h1><p id="loadt">Waking up the animals</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -2205,7 +2218,7 @@ const SHOP = {
     ['gondola', 'Gondola Bandit', 400],
     ['nonna', "Nonna's Favorite", 600],
     ['king', 'King of the Piazza', 800],
-    ['legend', 'Brainrot Legend', 2000],
+    ['legend', 'Feral Legend', 2000],
   ],
 };
 const BINDS = {
@@ -7981,10 +7994,10 @@ function loadMap(id, forPicture) {
 }
 </script>
 <script>
-/* ==================== MAP: PIAZZA BRAINROT ==================== */
+/* ==================== MAP: PIAZZA ==================== */
 /* An Italian town square with a fountain, a cafe, and a rooftop path. */
 MAPS.piazza = {
-  name: 'Piazza Brainrot',
+  name: 'Piazza',
   about: 'Town square with a cafe and a rooftop path',
   pointY: 0,
   killY: -40,
@@ -9355,7 +9368,7 @@ MAPS.wedding = {
         g.box('#8cbf69', (x0 + x1) / 2, 0.02, (z0 + z1) / 2, x1 - x0, 0.06, z1 - z0);
       /* the red carpet, all the way from the spawn doors */
       g.box('#b3202c', 0, 0.04, -50.7, 7.4, 0.08, 66.4);
-      for (const s of [-1, 1]) g.box('#e8b64c', s * 3.5, 0.06, -50.7, 0.3, 0.08, 66.4);
+      for (const s of [-1, 1]) g.box('#ffffff', s * 3.5, 0.06, -50.7, 0.3, 0.08, 66.4);
       for (let i = 0; i < 70; i++)
         this.dot(g, this.ROSES[i % 4], (hash3(i, 1, 3) - 0.5) * 9, 0.12, -83 + hash3(i, 2, 3) * 64, 0.24, 0.05, 0.17, 0, i * 50);
       /* tufts of grass and wild flowers */
@@ -9501,7 +9514,7 @@ MAPS.wedding = {
     g.box(CREAM, 0, 1.18, 0, 33.6, 0.08, 33.6);
     both(() => {
       g.box('#b3202c', 0, 1.23, -10.7, 7.4, 0.06, 13.4);
-      for (const s of [-1, 1]) g.box(GOLD, s * 3.5, 1.24, -10.7, 0.3, 0.07, 13.4);
+      for (const s of [-1, 1]) g.box('#ffffff', s * 3.5, 1.24, -10.7, 0.3, 0.07, 13.4);
       for (let i = 0; i < 26; i++)
         this.dot(g, this.ROSES[i % 4], (hash3(i, 7, 3) - 0.5) * 28, 1.27, -hash3(i, 8, 3) * 16.5, 0.26, 0.05, 0.18, 0, i * 50);
     });
@@ -14987,7 +15000,7 @@ function addUlt(u, n) {
   u.ult = Math.min(c, u.ult + n * (G.mode === 'practice' ? 8 : u.bot ? skillOf(u).ult : 1));
   if (u.me && was < c && u.ult >= c) {
     SND.play('ready');
-    ev('toast', 'Ultimate ready. ' + ev('how', 'Press ' + ev('key', 'X'), 'Tap the yellow button'));
+    ev('toast', 'Ultimate ready. ' + ev('how', 'Press ' + ev('key', 'X'), 'Tap the purple button'));
   }
 }
 /* Claws and blasts tear at a random limb. Bullets say which one they hit. */
@@ -15859,7 +15872,7 @@ const Perks = {
   /* A word over the target, so you can tell your perk did something. */
   say(u, t, word) {
     if (!u.me) return;
-    FX.num(t.x, t.y + t.tall + 1, t.z, word, '#ffcf1f', true);
+    FX.num(t.x, t.y + t.tall + 1, t.z, word, '#a184ff', true);
     SND.play('bonus');
   },
   /* How much stronger this bullet is because of the perk. */
@@ -19898,7 +19911,7 @@ function drawLid(u, m, dt) {
   l.scale.setScalar(d.pop * (1 + Math.sin(d.pop * Math.PI) * 0.25));
   d.metal.color.set(hit ? '#ffffff' : k > 0.5 ? '#aeb8bf' : k > 0.25 ? '#a09388' : '#9c6a5c');
   d.bar.scale.x = Math.max(0.01, k);
-  d.bar.material.color.set(k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff5a3c');
+  d.bar.material.color.set(k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ff9d5c' : '#ff5a3c');
 }
 /* Your own view of the lid: a dented trash can lid that swings up and covers the bottom of the screen. */
 const lidArt = once(() => {
@@ -19957,7 +19970,7 @@ function lidHud(u) {
   const [lid, info] = box.children,
     k = clamp(u.lidHp / u.h.E.hp, 0, 1),
     fill = info.lastChild.firstChild,
-    col = u.lidBroken ? '#ff5a3c' : k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff8a3d',
+    col = u.lidBroken ? '#ff5a3c' : k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ff9d5c' : '#ff8a3d',
     hit = u.lidFlash > G.t;
   lid.style.transform = u.lidUp
     ? hit
@@ -24622,7 +24635,7 @@ let curPage = null /* null is the home screen */,
   pageBack = null,
   menuHero = 'cheetah',
   waitKey = null;
-const MENU_MAP = 'piazza'; /* the menu always plays in front of this one */
+const MENU_MAP = 'wedding'; /* the menu always plays in front of this one */
 const NAVS = [
   [null, 'Play'],
   ['heroes', 'Heroes'],
@@ -24670,13 +24683,13 @@ const mapCards = () =>
 function drawHome() {
   const h = HEROES[menuHero],
     { p, s } = loadoutOf(menuHero);
-  $('#home').innerHTML = `<div class="modes">${Object.entries(MODES)
+  $('#home').innerHTML = `<div class="modes"><h1 class="brand">Feral<span>Strike</span></h1>${Object.entries(MODES)
     .map(
       ([k, [name, about]]) =>
         `<button data-mode="${k}" class="${SV.mode === k ? 'on' : ''}">${name}</button>${SV.mode === k ? `<div class="about"><p>${about}</p>${k === 'bots' ? ladder() : k === 'waves' ? hordePicks(SV.horde) : ''}</div>` : ''}`,
     )
     .join('')}<button class="start" data-play="${SV.mode}">Play</button></div>
-<div class="lobby"><div class="who"><h2>${h.short}</h2><p>${h.role}, ${GUNS[p].name} and ${GUNS[s].name}</p><div class="row"><button class="btn" data-nav="heroes">Change hero</button><button class="btn" data-nav="loadouts">Upgrade guns</button></div></div><div class="maps">${mapCards()}</div></div>`;
+<div class="lobby"><div class="who"><h2>${h.short}</h2><p>${GUNS[p].name} and ${GUNS[s].name}</p><div class="bits"><b>${h.role}</b><b>${h.hp} health</b><b>${h.speed} speed</b></div><div class="row"><button class="btn" data-nav="heroes">Change hero</button><button class="btn" data-nav="loadouts">Upgrade guns</button></div></div><div class="maps">${mapCards()}</div></div>`;
 }
 
 /* ---------- heroes ---------- */
@@ -28153,7 +28166,7 @@ const Characters = {
     }
     m.out.depthTest = !u.revealed || a.inView;
     m.out.opacity = ally ? 0.55 : 0.95;
-    m.out.color.set(u.revealed && u.mark > t ? '#ffc63d' : teamCol(u.team));
+    m.out.color.set(u.revealed && u.mark > t ? '#a184ff' : teamCol(u.team));
   },
 };
 </script>
@@ -28824,7 +28837,7 @@ const SHOW = {
   xray: [0.95, 1.75] /* after the last hit: when the X ray starts, and how long it stays */,
 };
 const FATAL = '#ff3b30',
-  SHOT = '#ffcf1f';
+  SHOT = '#a184ff';
 
 const AutopsyShow = {
   on: false,
@@ -30160,7 +30173,7 @@ const World = {
   },
   point(now) {
     const p = G.pt,
-      color = !p || (p.owner < 0 && !p.contested) ? '#fff8ea' : p.contested ? '#ffc63d' : teamCol(p.owner),
+      color = !p || (p.owner < 0 && !p.contested) ? '#fff8ea' : p.contested ? '#a184ff' : teamCol(p.owner),
       fill = p ? Math.round(p.cap * 60) / 60 : 0,
       beat = p?.contested || p?.ot ? 0.75 + Math.sin(now * 9) * 0.25 : 0.95;
     MAP.ring.material.color.set(color);
@@ -30475,7 +30488,7 @@ Object.assign(UI, {
     SND.play('bell', undefined, undefined, 1, { pitch: 0.55, echo: 0.8 });
   },
   evacLeft() {
-    UI.banner('You made it', '', 3.5, '#ffcf1f');
+    UI.banner('You made it', '', 3.5, '#a184ff');
     SND.play('win');
   },
   evacGone: () => Heli.remove(),
@@ -30687,7 +30700,7 @@ Object.assign(UI, {
   ulted(u, a) {
     Characters.call(u, u.h.X.k === 'slugger' ? 'rage' : 'cry', 2, 1.3);
     if (u.me) {
-      UI.banner(a.name, '', 1.4, '#ffc63d');
+      UI.banner(a.name, '', 1.4, '#a184ff');
       CamFeel.add(0.4);
     } else if (u.team !== G.me.team && dist3(u, G.me) < 90) UI.toast(`Enemy ${u.h.short} used ${a.name}`);
   },
@@ -30741,7 +30754,7 @@ Object.assign(UI, {
     SND.play('bell', undefined, undefined, 1, { echo: 0.6 });
   },
   doors() {
-    UI.banner('Go', 'The point opens in ' + CFG.unlock + ' seconds', 2.2, '#ffcf1f');
+    UI.banner('Go', 'The point opens in ' + CFG.unlock + ' seconds', 2.2, '#a184ff');
     SND.play('doors');
   },
   captured(team) {
@@ -30752,7 +30765,7 @@ Object.assign(UI, {
       FX.burst(Math.cos(i * 0.45) * 16, MAP.pointY + 1, Math.sin(i * 0.45) * 16, teamCol(team), 5, 15, 0.9);
   },
   overtime() {
-    UI.banner('Overtime', 'Clear the point to win', 2.4, '#ffcf1f');
+    UI.banner('Overtime', 'Clear the point to win', 2.4, '#a184ff');
     SND.play('over');
   },
   roundOver(team) {
@@ -30899,7 +30912,7 @@ const HitNumbers = {
       X.globalAlpha = 1 - leave;
       X.translate(p[0] + n.side * 58 * px, p[1] - leave * 26 * px);
       X.rotate(n.tilt.x * 0.5 - 0.06);
-      if (n.spark) this.burst(size * (0.9 + n.spark * 0.6), n.spark, n.dead ? KILL_RED : '#ffcf1f');
+      if (n.spark) this.burst(size * (0.9 + n.spark * 0.6), n.spark, n.dead ? KILL_RED : '#a184ff');
       this.write(Math.round(n.shown), size, n);
       X.restore();
     }
@@ -30939,7 +30952,7 @@ const HitNumbers = {
       X.lineJoin = 'round';
       X.strokeStyle = '#121314';
       X.strokeText(text, 0, 0);
-      X.fillStyle = n.head ? '#ffcf1f' : '#fff';
+      X.fillStyle = n.head ? '#a184ff' : '#fff';
       X.fillText(text, 0, 0);
     }
     if (!n.tag) return;
@@ -30975,7 +30988,7 @@ function drawHitMark(dt, px, cx, cy) {
   X.translate(cx, cy);
   X.globalAlpha = 1 - Math.pow(age, 3);
   /* the first instant of a kill is pure white, which is what makes it snap */
-  X.fillStyle = kill ? (age < 0.09 ? '#fff' : KILL_RED) : Screen.crit ? '#ffcf1f' : '#fff';
+  X.fillStyle = kill ? (age < 0.09 ? '#fff' : KILL_RED) : Screen.crit ? '#a184ff' : '#fff';
   X.strokeStyle = '#121314';
   X.lineWidth = 2 * px;
   for (let i = 0; i < 4; i++) {
@@ -31241,7 +31254,7 @@ function hud(dt) {
     }
     const e = $('#pt');
     e.style.setProperty('--p', (P.contested ? 100 : P.cap * 100) + '%');
-    e.style.setProperty('--c', P.contested ? '#ffcf1f' : color(P.by));
+    e.style.setProperty('--c', P.contested ? '#a184ff' : color(P.by));
     e.style.setProperty('--o', P.open ? (P.owner < 0 ? '#6c7074' : teamCol(P.owner)) : '#33363a');
     setText(e.lastElementChild, P.open ? (P.contested ? '!' : P.n[0] ? String(P.n[0]) : '') : '');
     setText(
@@ -31419,7 +31432,7 @@ const Smears = {
     X.lineCap = 'round';
     for (const [color, wide, to] of [
       ['rgba(18,19,20,.75)', 10, 1],
-      [k < 1 ? '#a5662f' : Math.sin(G.t * 24) > 0 ? '#ffd65a' : '#ff8a2a', 6, k],
+      [k < 1 ? '#a5662f' : Math.sin(G.t * 24) > 0 ? '#a184ff' : '#ff8a2a', 6, k],
     ]) {
       X.strokeStyle = color;
       X.lineWidth = wide * px;
@@ -31455,7 +31468,7 @@ const Overlay = {
         x: 0,
         y: MAP.pointY + 11,
         z: 0,
-        color: G.pt.contested ? '#ffcf1f' : G.pt.owner < 0 ? '#ffffff' : teamCol(G.pt.owner),
+        color: G.pt.contested ? '#a184ff' : G.pt.owner < 0 ? '#ffffff' : teamCol(G.pt.owner),
       });
     const goal = Mode.now?.marker?.();
     if (goal && !u.dead) this.marker(u, cx, goal);
@@ -31511,7 +31524,7 @@ const Overlay = {
         X.fillText(e.dummy ? e.name : e.h.short, p[0], y - 7);
       }
       if (e.mark > t) {
-        X.fillStyle = '#ffcf1f';
+        X.fillStyle = '#a184ff';
         X.beginPath();
         X.moveTo(p[0], y - 22);
         X.lineTo(p[0] - 9, y - 38);
@@ -31537,7 +31550,7 @@ const Overlay = {
     for (const b of Forts.list) {
       if (b.hp >= b.max * 0.97 || dist3(b, u) > 45) continue;
       const p = proj(b.x, b.y + (b.kind === 'platform' ? TILE + 1 : 4.6), b.z);
-      if (p) leanBar(p[0] - 26, p[1], 52, 5, clamp(b.hp / b.max, 0, 1), '#ffcf1f');
+      if (p) leanBar(p[0] - 26, p[1], 52, 5, clamp(b.hp / b.max, 0, 1), '#a184ff');
     }
   },
   numbers(px) {
@@ -31595,7 +31608,7 @@ const Overlay = {
     X.globalAlpha = this.stamK;
     X.fillStyle = 'rgba(18,19,20,.72)';
     X.fillRect(x - 2 * px, y - 2 * px, w + 4 * px, h + 4 * px);
-    X.fillStyle = low ? (Math.sin(G.t * 18) > 0 ? '#ff4b3e' : '#ff8a6a') : '#ffd65a';
+    X.fillStyle = low ? (Math.sin(G.t * 18) > 0 ? '#ff4b3e' : '#ff8a6a') : '#a184ff';
     X.fillRect(x, y, w * clamp(u.stam, 0, 1), h);
     X.textAlign = 'center';
     X.font = `800 ${15 * px}px "Sofia Sans Extra Condensed",sans-serif`;
@@ -31640,7 +31653,7 @@ const Overlay = {
     }
     for (const [color, wide, to] of [
       ['rgba(18,19,20,.6)', 8, 1],
-      [left < 0.25 && Math.sin(t * 16) > 0 ? '#ff4b3e' : '#ffb03a', 4.5, left],
+      [left < 0.25 && Math.sin(t * 16) > 0 ? '#ff4b3e' : '#ff8a5a', 4.5, left],
     ]) {
       X.strokeStyle = color;
       X.lineWidth = wide * px;
@@ -31663,7 +31676,7 @@ const Overlay = {
         X.rotate((1 - k) * 1.2);
         for (const [color, wide] of [
           ['#121314', 8],
-          [ready ? '#ff2e1f' : '#ffd65a', 4.5],
+          [ready ? '#ff2e1f' : '#a184ff', 4.5],
         ]) {
           X.strokeStyle = color;
           X.lineWidth = wide * px;
@@ -31739,7 +31752,7 @@ const Overlay = {
     X.lineWidth = 5 * px;
     X.strokeStyle = '#121314';
     for (const [text, size, dy, color] of [
-      [ev('how', 'Click to drop the bombs', 'Tap Shoot to drop the bombs'), 34, 0, '#ffd65a'],
+      [ev('how', 'Click to drop the bombs', 'Tap Shoot to drop the bombs'), 34, 0, '#a184ff'],
       [ev('how', 'Scroll to turn, right click to cancel', 'Tap Aim to cancel'), 21, 27, '#ffffff'],
     ]) {
       X.font = `italic 900 ${size * px}px "Sofia Sans Extra Condensed",sans-serif`;
@@ -31782,7 +31795,7 @@ const Overlay = {
       /* fills up as the bow is pulled back */
       X.beginPath();
       X.lineWidth = 4 * sz;
-      if (u.draw === 1) X.strokeStyle = '#ffcf1f';
+      if (u.draw === 1) X.strokeStyle = '#a184ff';
       X.arc(cx, cy, 20 * sz, Math.PI * (0.5 - u.draw), Math.PI * (0.5 + u.draw));
       X.stroke();
     }
@@ -32081,7 +32094,7 @@ Object.assign(UI, {
       );
       return;
     }
-    UI.banner(`Wave ${n} cleared`, `$${fmt(pay)} for the team. Build something`, 3.4, '#ffcf1f');
+    UI.banner(`Wave ${n} cleared`, `$${fmt(pay)} for the team. Build something`, 3.4, '#a184ff');
     SND.play('win');
   },
   waveStart(n, boss) {
@@ -32131,7 +32144,7 @@ const Callouts = {
     this.light(u, ult && !again, ally);
     if (u.me) {
       /* ultimates already get the big banner */
-      if (!ult || again) this.mine = { ...n, ult: false, color: '#ffcf1f' };
+      if (!ult || again) this.mine = { ...n, ult: false, color: '#a184ff' };
       CamFeel.zoom.hit((ult ? 60 : 34) * SV.set.shake);
       CamFeel.add(ult ? 0.55 : 0.28);
       SND.play('cast', undefined, undefined, 0.8);
@@ -33508,8 +33521,8 @@ function setMenuHero(id = menuHero) {
   mh.userData.m = m;
   mh.userData.t = performance.now() / 1000;
   const p = new Geo();
-  p.cyl('#fff1d8', 0, -0.35, 0, 2.7, 0.7);
-  p.cyl('#a33526', 0, -0.02, 0, 2.45, 0.1);
+  p.cyl('#f4f2f8', 0, -0.35, 0, 2.7, 0.7);
+  p.cyl('#6a4fd6', 0, -0.02, 0, 2.45, 0.1);
   mh.add(new THREE.Mesh(p.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })));
   G.scene.add(mh);
 }
@@ -33521,7 +33534,7 @@ function menuCam(dt) {
     vf = 2 * Math.atan(Math.tan(hf / 2) / Math.max(1, cam.aspect));
   cam.fov = THREE.MathUtils.radToDeg(vf);
   cam.updateProjectionMatrix();
-  /* on the home screen the animal stands beside the yellow panel, and on its own page right in the middle */
+  /* on the home screen the animal stands beside the list, and on its own page right in the middle */
   const wide = Math.tan(vf / 2) * cam.aspect * (curPage ? 13 : 18),
     want = curPage === 'heroes' ? 0 : wide * (Thumbs.phone ? 0.12 : W < 1000 ? 0.4 : 0.2);
   menuShift = lerp(menuShift, want, 1 - Math.exp(-6 * dt));
@@ -33719,7 +33732,8 @@ function mapPictures() {
   cam.aspect = 512 / 290;
   cam.fov = 58;
   cam.updateProjectionMatrix();
-  for (const id of Object.keys(MAPS).reverse()) {
+  /* the menu's own map goes last, so it is the one that stays */
+  for (const id of [...Object.keys(MAPS).filter((q) => q !== MENU_MAP), MENU_MAP]) {
     loadMap(id, id !== MENU_MAP);
     const [from, to] = MAPS[id].photo || [
       [-34, 34, -74],

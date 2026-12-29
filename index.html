@@ -1608,15 +1608,18 @@ const HEROES = {
       k: 'glide',
       name: 'Soar',
       wings: { hp: 60, regrow: 10, share: 0.5 } /* what one wing can take, seconds to grow back, and how much of a wing hit he feels himself */,
+      auto: 1 /* flaps by himself while jump is held, like the owl */,
+      fast: 0,
       fall: 9,
+      sink: 9 /* gliding down with jump let go */,
       flap: 24,
-      gap: 0.12,
+      gap: 0.2,
       top: 48 /* flaps get weak up here */,
       flaps: 34 /* how many one full bar of stamina is good for */,
       rest: 3 /* seconds to get it all back on the ground */,
       airRest: 11 /* and in the air, while he is not flapping */,
       bonus: 0.15,
-      d: 'Tap jump over and over in the air to flap his wings and climb. Hold it to glide. Flapping uses stamina, and he flies worse when he is hurt. He hits 15% harder while he is off the ground. Enemies can shoot his wings off in the air. One wing barely flies, none means he falls, and each one takes 10 seconds to grow back.',
+      d: 'Hold jump to fly, his wings flap by themselves. Let go to glide down slowly. Tap jump twice in the air to drop straight down, and tap once more to open his wings again. Flapping uses stamina, and he flies worse when he is hurt. He hits 15% harder while he is off the ground. Enemies can shoot his wings off in the air. One wing barely flies, none means he falls, and each one takes 10 seconds to grow back.',
     },
     Q: {
       k: 'launch',
@@ -1694,7 +1697,9 @@ const HEROES = {
       dmg: 70,
       both: 24,
       up: 42,
-      d: 'In the air, dives at the enemy he looks at and rips off an arm for 70 damage, then shoots 42 studs back up into the sky. Takes both arms if he dives from 24 studs up or they are below half health.',
+      again: 'Dive away',
+      window: 4 /* seconds he has to press it a second time */,
+      d: 'In the air, dives at the enemy he looks at and rips off an arm for 70 damage, then shoots 42 studs back up into the sky. Takes both arms if he dives from 24 studs up or they are below half health. Press again in the air to dive to wherever you look and land there.',
     },
     E: {
       k: 'sharpEye',
@@ -18622,6 +18627,7 @@ const AB = {
     return true;
   },
   launch(u, a) {
+    u.drop = false;
     u.vy = Math.sqrt(2 * CFG.gravity * a.h);
     u.ground = false;
     u.flapT = G.t;
@@ -21392,10 +21398,10 @@ function moveUnit(u, dt) {
     if (i.jump && u.ground) i.jumpP = true;
     if (u.ground && t - u.landT > u.h.P.keep) u.hops = 0;
   }
-  /* the owl tucks his wings and drops: tap jump twice in the air. One more tap opens them again */
+  /* a bird tucks his wings and drops: tap jump twice in the air. One more tap opens them again */
   if (u.h.P.auto) {
-    if (u.drop && (u.ground || u.dash || u.nado > t || u.off || u.dead || u.kb > t)) u.drop = false;
-    if (i.jumpP && !u.bot && !u.ground && !u.held && !u.cast && !u.dash && !u.off && !(u.nado > t)) {
+    if (u.drop && (u.ground || u.dive || u.dash || u.nado > t || u.off || u.dead || u.kb > t)) u.drop = false;
+    if (i.jumpP && !u.bot && !u.ground && !u.held && !u.cast && !u.dive && !u.dash && !u.off && !(u.nado > t)) {
       if (u.drop) {
         u.drop = false;
         u.tapT = -9;
@@ -21412,8 +21418,8 @@ function moveUnit(u, dt) {
     }
     if (u.drop) i.jumpP = false;
   }
-  /* the owl only has to hold it */
-  if (u.h.P.auto && i.jump && !u.drop && !u.ground && !u.dash && !(u.nado > t) && u.vy < 8 && t - (u.flapT || 0) > u.h.P.gap && u.stam >= 1 / u.h.P.flaps) i.jumpP = true;
+  /* the birds only have to hold it */
+  if (u.h.P.auto && i.jump && !u.drop && !u.ground && !u.dive && !u.dash && !(u.nado > t) && u.vy < 8 && t - (u.flapT || 0) > u.h.P.gap && u.stam >= 1 / u.h.P.flaps) i.jumpP = true;
   if (i.jumpP && !u.held && !u.cast && legsLeft(u)) {
     if (u.ground) {
       const { k, most, high } = u.h.P;
@@ -21463,7 +21469,7 @@ function moveUnit(u, dt) {
     /* hurt wings hold less air */
     const fall = u.h.P.fall / Math.max(0.4, wingPower(u));
     if (i.jump && !u.drop && u.vy < -fall && !u.off && Wings.left(u)) u.vy = -fall;
-    else if (u.h.P.auto && !u.drop && !(u.glideV > 0) && !i.crouch && !u.ground && !u.off && !u.dash && u.vy < -u.h.P.sink) u.vy = -u.h.P.sink;
+    else if (u.h.P.auto && !u.drop && !(u.glideV > 0) && !i.crouch && !u.ground && !u.off && !u.dash && !u.dive && Wings.left(u)) u.vy = Math.max(u.vy, u.h.P.wings ? -fall : -u.h.P.sink);
     if (t - (u.flapT || 0) > 0.6) u.stam = Math.min(1, u.stam + dt / (u.ground ? u.h.P.rest : u.h.P.airRest));
   }
   if (u.h.P.k === 'climb' && i.jump && u.wall > t && u.climb < u.h.P.time && !u.held) {
@@ -22401,7 +22407,7 @@ function botStep(u, dt) {
       ai.strafe *= -1;
       if (Math.random() < 0.4) ai.goalT = 0;
     }
-  } else if (u.h.P.auto) {
+  } else if (u.h.P.soar) {
     /* the owl climbs over his prey, then dives */
     const above = e ? u.y - e.y : 0,
       ready = u.cds.Q.n > 0;
@@ -22417,9 +22423,8 @@ function botStep(u, dt) {
     } else if (e && ready && u.stam > 0.55 && dist3(u, e) < 72 && !rayWorldUp(u) && Math.random() < dt * 2.6) i.jump = i.jumpP = true;
     if (u.ult >= u.h.X.cost && e && dist3(u, e) < 24 && !(u.nado > t) && Math.random() < dt * 2) useAbility(u, 'X');
   } else if (u.h.P.k === 'glide' && !u.ground) {
-    i.jump = true;
-    /* bots beat their wings a few times to shoot from above */
-    if (e && u.vy < -4 && u.y < e.y + 16 && t - (u.flapT || 0) > 0.28 && Math.random() < 0.3) i.jumpP = true;
+    /* bots climb a little to shoot from above, then glide */
+    i.jump = !!e && u.y < e.y + 16 && u.vy < -4 && t - (u.flapT || 0) > 0.28;
   }
   if (u.h.P.buddy && !u.off && !u.dash && Math.random() < dt * 0.8) {
     /* somebody on his team is hurt and too far away to reach */
@@ -32116,6 +32121,39 @@ function snatchArm(u, a, e, high) {
   feathers(u, u.x, u.y + 2, u.z, 6, { speed: 13, up: 14 });
   SND.play('updraft', u.x, u.z);
   if (u.me) ev('zoomOut', 30);
+  /* pressed again up there, he dives to wherever he looks and lands softly. It hurts nobody, it is only for getting away */
+  offer(
+    u,
+    a,
+    a.window,
+    () => {
+      const p = linePoint(u, { aim: 130 }),
+        to = [p.x - u.x, Math.min(p.y - u.y, -4), p.z - u.z],
+        far = Math.hypot(...to) || 1;
+      u.glideV = u.kb = 0;
+      u.drop = false;
+      SND.play('cry_owl', u.me ? undefined : u.x, u.z, 0.8, { pitch: 1.6 });
+      SND.play('sprint', u.x, u.z, 1.2);
+      feathers(u, u.x, u.y + 2, u.z, 5, { speed: 9, up: 4 });
+      FX.ring(u.x, u.cy, u.z, 5, '#ffffff', 0.35);
+      if (u.me) ev('zoomOut', 34);
+      dive(
+        u,
+        to.map((v) => v / far),
+        a.v,
+        () => {
+          u.pitch = Math.max(u.pitch, -0.3);
+          u.vx *= 0.2;
+          u.vz *= 0.2;
+          SND.play('wingbeat', u.me ? undefined : u.x, u.z, 1.4, { pitch: 0.8 });
+          FX.ring(u.x, u.y, u.z, 7, '#ffffff', 0.4);
+          dustRing(u.x, u.y, u.z, 4, '#e8dcc4', 10);
+          feathers(u, u.x, u.y + 1.5, u.z, 6, { speed: 12, up: 8 });
+        },
+      );
+    },
+    { wait: 0.3, ok: () => !u.ground && !u.off && !u.cast && !(u.nado > G.t) },
+  );
 }
 /* ---------- the tornado ---------- */
 const funnelGeo = once(() => {
@@ -37662,7 +37700,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 15,
+const PARTY_VERSION = 17,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

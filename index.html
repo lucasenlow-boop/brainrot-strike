@@ -18434,6 +18434,16 @@ function makeLid() {
     ring.position.z = -0.14;
     g.add(ring);
   }
+  const shine = new THREE.MeshStandardMaterial({ color: '#f2f6f8', metalness: 0.5, roughness: 0.3 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2,
+      rib = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.13, 0.12), dark),
+      rivet = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), shine);
+    rib.position.set(Math.cos(a) * 0.9, Math.sin(a) * 0.9, -0.14);
+    rib.rotation.z = a;
+    rivet.position.set(Math.cos(a) * 1.65, Math.sin(a) * 1.65, -0.15);
+    g.add(rib, rivet);
+  }
   const knob = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.28, 0.4), dark);
   knob.position.z = -0.34;
   const back = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.3, 0.06), new THREE.MeshBasicMaterial({ color: '#1d1a1a' })),
@@ -18463,33 +18473,78 @@ function drawLid(u, m, dt) {
   d.bar.scale.x = Math.max(0.01, k);
   d.bar.material.color.set(k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff5a3c');
 }
-/* Your own view of the lid: it swings up from the bottom of the screen, above its health bar. */
+/* Your own view of the lid: a dented trash can lid that swings up and covers the bottom of the screen. */
+const lidArt = once(() => {
+  const at = (deg, r) => [200 + Math.cos(rad(deg)) * r, 200 + Math.sin(rad(deg)) * r].map((v) => v.toFixed(1));
+  let ribs = '',
+    rivets = '';
+  for (let d = 0; d < 360; d += 15) ribs += `M${at(d, 78)}L${at(d, 152)}`;
+  for (let d = 7; d < 360; d += 22.5) {
+    const [x, y] = at(d, 178);
+    rivets += `<circle cx="${x}" cy="${y}" r="6" fill="url(#lidKnob)" stroke="#1e2327" stroke-width="1.5"/>`;
+  }
+  return `<svg viewBox="0 0 400 400" width="100%" height="100%" style="overflow:visible">
+<defs>
+<radialGradient id="lidFace" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#eef3f6"/><stop offset=".35" stop-color="#aab5bd"/><stop offset=".7" stop-color="#727e87"/><stop offset="1" stop-color="#3b434a"/></radialGradient>
+<linearGradient id="lidRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7fafc"/><stop offset=".3" stop-color="#7d888f"/><stop offset=".55" stop-color="#d5dde2"/><stop offset="1" stop-color="#2d3338"/></linearGradient>
+<radialGradient id="lidKnob" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#4a535a"/></radialGradient>
+</defs>
+<circle class="glow" cx="200" cy="200" r="198" fill="none" stroke-width="7" style="filter:drop-shadow(0 0 9px currentColor)" stroke="currentColor"/>
+<circle cx="200" cy="200" r="192" fill="url(#lidRim)" stroke="#1e2327" stroke-width="4"/>
+<circle cx="200" cy="200" r="166" fill="url(#lidFace)" stroke="#1e2327" stroke-width="4"/>
+<path d="${ribs}" stroke="#2f363c" stroke-opacity=".45" stroke-width="9" stroke-linecap="round"/>
+<path d="${ribs}" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" transform="translate(-2,-2)"/>
+<circle cx="200" cy="200" r="154" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="4"/>
+<circle cx="200" cy="200" r="72" fill="url(#lidFace)" stroke="#2a3036" stroke-width="6"/>
+${rivets}
+<path d="M58 160q30-70 100-96M70 196q8-34 26-56" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="7" stroke-linecap="round"/>
+<path d="M96 108l38 30M108 100l20 17M296 92l24 44M306 90l12 22M120 250l-30 14" stroke="#2b3238" stroke-opacity=".65" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="290" cy="178" rx="24" ry="15" fill="#000" opacity=".2" transform="rotate(32 290 178)"/>
+<g transform="translate(112 118) rotate(-18)"><path d="M-34-20Q0-36 34-20L0 40Z" fill="#ffcf4a" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M-34-20Q0-36 34-20" fill="none" stroke="#b8722c" stroke-width="11" stroke-linecap="round"/><circle cx="-10" cy="-10" r="7" fill="#c8342a"/><circle cx="13" cy="-7" r="6" fill="#c8342a"/><circle cy="13" r="6" fill="#c8342a"/></g>
+<g transform="translate(286 112) rotate(14)" fill="#1d1a1a" opacity=".75"><ellipse cy="12" rx="17" ry="14"/><circle cx="-20" cy="-8" r="7"/><circle cx="-7" cy="-19" r="7"/><circle cx="9" cy="-18" r="7"/><circle cx="21" cy="-6" r="7"/></g>
+<rect x="146" y="180" width="108" height="34" rx="17" fill="#000" opacity=".35" transform="translate(5,8)"/>
+<rect x="146" y="180" width="108" height="34" rx="17" fill="url(#lidRim)" stroke="#1e2327" stroke-width="4"/>
+<circle cx="164" cy="197" r="7" fill="url(#lidKnob)"/><circle cx="236" cy="197" r="7" fill="url(#lidKnob)"/>
+<g fill="none" stroke="#14171a" stroke-width="5" stroke-linejoin="bevel">
+<path class="c1" d="M318 70l-28 40 16 14-34 38 8 20"/>
+<path class="c2" d="M42 140l48 16 6 24 40 6 14 22M90 156l8-30"/>
+<path class="c3" d="M200 10l-14 52 22 26-18 40 10 44M186 62l-40 22M208 88l46 14 16 30"/>
+</g>
+</svg>`;
+});
 function lidHud(u) {
   let box = document.getElementById('lidhud');
   if (!box) {
     box = document.createElement('div');
     box.id = 'lidhud';
-    box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden';
+    box.style.cssText = 'position:absolute;inset:0;overflow:hidden;text-shadow:none';
     box.innerHTML =
-      '<div style="position:absolute;left:50%;bottom:-24vmin;width:46vmin;height:46vmin;margin-left:-23vmin;border-radius:50%;box-sizing:border-box;border:2vmin solid rgba(95,104,112,.85);background:radial-gradient(circle,rgba(80,88,95,.8) 0 9%,rgba(190,200,208,.3) 10% 34%,rgba(110,120,128,.55) 35% 39%,rgba(190,200,208,.3) 40%);transition:transform .14s ease-out"></div>' +
-      '<div style="position:absolute;left:50%;bottom:15vh;width:200px;margin-left:-100px;text-align:center;color:#fff;font:bold 13px sans-serif;text-shadow:0 1px 3px #000"><span></span><div style="height:9px;margin-top:3px;background:rgba(0,0,0,.6);border-radius:5px;overflow:hidden"><i style="display:block;height:100%"></i></div></div>';
-    document.body.appendChild(box);
-    setInterval(() => {
-      const me = G.me;
-      if (!me || me.h.E.k !== 'lid' || !playing() || me.dead) box.style.display = 'none';
-    }, 200);
+      '<div style="position:absolute;left:50%;width:min(100vh,88vw);height:min(100vh,88vw);margin-left:calc(min(100vh,88vw) / -2);top:56%;transition:transform .18s cubic-bezier(.3,1.5,.6,1),opacity .15s">' +
+      lidArt() +
+      '</div><div style="position:absolute;left:50%;bottom:27%;width:220px;margin-left:-110px;text-align:center;color:#fff;font:bold 14px sans-serif;text-shadow:0 1px 3px #000;background:rgba(12,14,16,.72);border-radius:9px;padding:6px 0 8px"><span></span><div style="height:10px;margin:4px 10px 0;background:#000a;border-radius:5px;overflow:hidden"><i style="display:block;height:100%"></i></div></div>';
+    $('#hud').prepend(box); /* first, so the rest of the screen info stays on top */
   }
-  const on = u && u.h.E.k === 'lid' && !u.dead && playing();
+  const on = u && u.h.E.k === 'lid' && !u.dead;
   box.style.display = on ? '' : 'none';
   if (!on) return;
-  const [disc, info] = box.children,
+  const [lid, info] = box.children,
     k = clamp(u.lidHp / u.h.E.hp, 0, 1),
-    fill = info.lastChild.firstChild;
-  disc.style.transform = u.lidUp ? 'none' : 'translateY(110%)';
-  disc.style.filter = u.lidFlash > G.t ? 'brightness(2)' : '';
+    fill = info.lastChild.firstChild,
+    col = u.lidBroken ? '#ff5a3c' : k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff8a3d',
+    hit = u.lidFlash > G.t;
+  lid.style.transform = u.lidUp
+    ? hit
+      ? `translate(${rnd(-9, 9)}px,${rnd(8, 22)}px) rotate(${rnd(-4, 2)}deg)`
+      : 'rotate(-3deg)'
+    : 'translate(-30%,80%) rotate(-50deg)';
+  lid.style.opacity = u.lidUp ? 0.95 : 0;
+  lid.style.filter = hit ? 'brightness(1.7)' : '';
+  lid.style.color = col;
+  ['c1', 'c2', 'c3'].forEach((c, i) => (lid.querySelector('.' + c).style.display = k < [0.75, 0.5, 0.25][i] ? '' : 'none'));
   setText(info.firstChild, u.lidBroken ? 'Lid broken, recharging' : 'Lid ' + Math.ceil(u.lidHp));
+  info.style.display = u.lidUp || k < 1 ? '' : 'none';
   fill.style.width = k * 100 + '%';
-  fill.style.background = u.lidBroken ? '#ff5a3c' : k > 0.5 ? '#7dff9a' : k > 0.25 ? '#ffcf1f' : '#ff8a3d';
+  fill.style.background = col;
 }
 /* Cheese and pepperoni everywhere. */
 function cheeseSplat(x, y, z, n) {

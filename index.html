@@ -1678,7 +1678,7 @@ const HEROES = {
       fast: 0.4,
       fall: 8,
       sink: 13 /* how fast bots come down */,
-      soar: { cruise: 25, sink: 4.5, pull: 52, drag: 0.62, most: 88, stall: 15, crash: 40 },
+      soar: { cruise: 35, sink: 4.5, pull: 58, drag: 0.62, most: 105, stall: 15, crash: 50 },
       flap: 25,
       gap: 0.29,
       top: 52,
@@ -1704,7 +1704,7 @@ const HEROES = {
     E: {
       k: 'sharpEye',
       name: 'Sharp Vision',
-      cd: 15,
+      cd: 20,
       dur: 7,
       zoom: 1.5,
       wave: 80 /* how fast the scan travels */,
@@ -4949,7 +4949,10 @@ function makeHero(id, teamColor) {
   body.add(pupils);
   gun.position.copy(gunRest(big));
   tilt.add(gun);
+  const extra = {};
+  if (id === 'owl') nightGoggles(Object.assign(extra, { body }));
   return {
+    ...extra,
     root,
     tilt,
     gun,
@@ -21988,7 +21991,9 @@ function botThink(u) {
     ai.lowShot = Math.random() < 0.22;
   }
   ai.seen = !!best;
-  const off = D.err * aimTrouble(u, best) * (u.sharp > t ? 0.42 : 1); /* the owl's goggles help bots too */
+  /* somebody up in the air is 30% harder to hit */
+  const flying = best && !best.ground && best.y - groundY(best.x, best.y + 1, best.z) > 2.5,
+    off = D.err * aimTrouble(u, best) * (flying ? 1.3 : 1) * (u.sharp > t ? 0.42 : 1); /* the owl's goggles help bots too */
   ai.ex = lerp(ai.ex, rnd(-1, 1) * off, 0.45);
   ai.ey = lerp(ai.ey, rnd(-1, 1) * off * 0.7, 0.45);
   const last = remember(u, best);
@@ -22039,12 +22044,15 @@ function botThink(u) {
   ai.way = wedged(u, n, best) || ai.way;
   if (ai.strafeT < t) dodge(u, best);
   ai.flee = outOfHarm(u);
-  /* nobody to fight, so take care of the little soldiers */
-  ai.pest = best
-    ? null
-    : G.props
-        .filter((c) => (c.soldier || c.bird) && c.team !== u.team && c.hp > 0 && dist3(c, u) < 55 && los(u.x, u.eyeY, u.z, c.x, c.y + 1.25, c.z))
-        .sort((p, q) => dist3(p, u) - dist3(q, u))[0];
+  /* The little soldiers count as enemies too. A close one comes before an animal further away,
+     but nobody turns away from somebody who is nearly dead or right in his face. */
+  const pest = G.props
+      .filter((c) => (c.soldier || c.bird) && c.team !== u.team && c.hp > 0 && c.on !== u && dist3(c, u) < 75)
+      .sort((p, q) => dist3(p, u) - dist3(q, u))
+      .find((c) => los(u.x, u.eyeY, u.z, c.x, c.y + 1.25, c.z)),
+    near = pest ? dist3(pest, u) : 0,
+    foe = best ? dist3(u, best) : 0;
+  ai.pest = pest && (!best || (pest.soldier && near < 45 && near < foe * 0.8 && foe > 14 && best.hp > best.max * 0.35)) ? pest : null;
   if (live()) botAbilities(u, best);
 }
 /* When bots use each ability. Each rule returns the chance (0 to 1) of using it right now, checked five times a second.
@@ -22274,9 +22282,12 @@ function botStep(u, dt) {
   if (G.props.some((c) => c.bird && c.on === u) && Math.random() < dt * 1.3) melee(u);
   /* stand back up once there is nobody to chase or run from */
   if (u.h.Q.k === 'prowl' && u.prowl > t && !(u.eater > t) && !u.dash && !u.cast && !prowlWhy(u, ai.tgt && !ai.tgt.dead && ai.seen ? ai.tgt : null)) useAbility(u, 'Q');
-  const e = ai.tgt && !ai.tgt.dead && ai.seen ? ai.tgt : null,
+  const prey = ai.tgt && !ai.tgt.dead && ai.seen ? ai.tgt : null,
     g = u.gun,
-    rush = rushing(u);
+    rush = rushing(u),
+    small = !rush && !u.safe && ai.pest?.hp > 0 && !ai.pest.gone ? ai.pest : null,
+    /* a mouse soldier gets aimed at just like an animal */
+    e = small ? { x: small.x, y: small.y, z: small.z, vx: 0, vz: 0, r: 0.6, cy: small.y + 1.2, h1: 2.4 } : prey;
   let wx = 0,
     wz = 0;
   if (ai.way) {
@@ -22317,8 +22328,8 @@ function botStep(u, dt) {
       wx /= l;
       wz /= l;
     }
-    const hy = ai.headshot ? e.y + e.h1 * 0.88 : ai.lowShot ? e.y + e.h1 * 0.25 : e.cy,
-      k = clamp(d / 45, 0.45, 1.3),
+    const hy = small ? e.y + 1.2 : ai.headshot ? e.y + e.h1 * 0.88 : ai.lowShot ? e.y + e.h1 * 0.25 : e.cy,
+      k = clamp(d / 45, 0.45, 1.3) * (small ? 0.6 : 1),
       far = d / (g.arrow?.v[1] || 700),
       wantY = Math.atan2(-(dx + e.vx * far), -(dz + e.vz * far)) + rad(ai.ex * k),
       drop = g.trait.k === 'lob' && lob({ d, e }, g.blast.v, g.blast.up, g.blast.g),
@@ -22360,13 +22371,7 @@ function botStep(u, dt) {
         if (!ai.look || Math.random() < dt * 0.7) ai.look = Math.atan2(-(rnd(-40, 40) - u.x), -((u.team ? -60 : 60) - u.z));
         look = ai.look;
       }
-      const pest = ai.pest?.hp > 0 && !u.safe ? ai.pest : null;
-      if (pest) {
-        look = Math.atan2(-(pest.x - u.x), -(pest.z - u.z)) + rad(ai.ex);
-        const up = Math.atan2(pest.y + 1.25 - u.eyeY, Math.hypot(pest.x - u.x, pest.z - u.z)) + rad(ai.ey);
-        u.pitch += clamp(up - u.pitch, -5 * dt, 5 * dt);
-        i.fire = Math.abs(angDiff(look, u.yaw)) < 0.06 && Math.abs(up - u.pitch) < 0.06;
-      } else u.pitch *= 0.92;
+      u.pitch *= 0.92;
       u.yaw += clamp(angDiff(look, u.yaw), -5 * dt, 5 * dt);
       if (u.ammo[u.slot] < u.gun.mag * 0.5) startReload(u);
       if (armsLeft(u) === 2 && u.slot === 1 && u.ammo[1] >= u.gun.mag * 0.5) swapGun(u, 0);
@@ -22410,22 +22415,22 @@ function botStep(u, dt) {
     }
   } else if (u.h.P.soar) {
     /* the owl climbs over his prey, then dives */
-    const above = e ? u.y - e.y : 0,
+    const above = prey ? u.y - prey.y : 0,
       ready = u.cds.Q.n > 0;
     if (u.nado > t || u.dash) i.jump = false;
     else if (!u.ground) {
       /* nothing in reach: keep a bit of height and come down on the point */
-      i.jump = e && ready ? above < 30 && u.stam > 0.04 : !!e && above < 9 && u.stam > 0.45;
-      if (ready && e && above > (u.lastHurt > t - 1.2 ? 5 : 11) && dist3(u, e) < 64 && t > (ai.swoopT || 0)) {
+      i.jump = prey && ready ? above < 30 && u.stam > 0.04 : !!prey && above < 9 && u.stam > 0.45;
+      if (ready && prey && above > (u.lastHurt > t - 1.2 ? 5 : 11) && dist3(u, prey) < 64 && t > (ai.swoopT || 0)) {
         ai.swoopT = t + 0.25;
-        setAim(u, e.x, e.cy, e.z);
+        setAim(u, prey.x, prey.cy, prey.z);
         useAbility(u, 'Q');
       }
-    } else if (e && ready && u.stam > 0.55 && dist3(u, e) < 72 && !rayWorldUp(u) && Math.random() < dt * 2.6) i.jump = i.jumpP = true;
-    if (u.ult >= u.h.X.cost && e && dist3(u, e) < 24 && !(u.nado > t) && Math.random() < dt * 2) useAbility(u, 'X');
+    } else if (prey && ready && u.stam > 0.55 && dist3(u, prey) < 72 && !rayWorldUp(u) && Math.random() < dt * 2.6) i.jump = i.jumpP = true;
+    if (u.ult >= u.h.X.cost && prey && dist3(u, prey) < 24 && !(u.nado > t) && Math.random() < dt * 2) useAbility(u, 'X');
   } else if (u.h.P.k === 'glide' && !u.ground) {
     /* bots climb a little to shoot from above, then glide */
-    i.jump = !!e && u.y < e.y + 16 && u.vy < -4 && t - (u.flapT || 0) > 0.28;
+    i.jump = !!prey && u.y < prey.y + 16 && u.vy < -4 && t - (u.flapT || 0) > 0.28;
   }
   if (u.h.P.buddy && !u.off && !u.dash && Math.random() < dt * 0.8) {
     /* somebody on his team is hurt and too far away to reach */
@@ -29073,6 +29078,11 @@ const Characters = {
       if (a.soarK > 0.01) m.tilt.rotation.x = lerp(m.tilt.rotation.x, clamp(-1.15 + Math.atan2(u.vy, Math.hypot(u.vx, u.vz) || 1) * 0.8, -2.5, -0.6), a.soarK);
       Owl.spin(u, m);
       Owl.carry(u, m);
+      if (m.goggles) {
+        a.gogK = clamp((a.gogK || 0) + (u.sharp > t && !u.dead ? 5 : -5) * dt, 0, 1);
+        m.goggles.visible = m.headIs !== 'off';
+        poseGoggles(m, a.gogK);
+      }
     }
     if (u.h.claws && !u.zombie) PawSwipe.pose(u, m, a, dt);
     if (u.h.E.k === 'rake' && !u.zombie) Claws.pose(u, m, a, dt);
@@ -32010,18 +32020,59 @@ Object.assign(SILLY, {
   /* night vision goggles pushed up on his forehead, and a very serious bow tie */
   owl(d, b) {
     d.tor('#30353a', 0, 4.9, -0.2, 0.74, 0.085, 82);
-    d.box('#30353a', 0, 5.0, -0.9, 0.26, 0.12, 0.16, -18);
+    /* the goggles themselves can move, see nightGoggles */
     for (const s of [-1, 1]) {
-      d.cyl('#454c53', s * 0.27, 5.04, -0.92, 0.21, 0.3, 72, s * 4);
-      d.cyl('#22262a', s * 0.27, 5.09, -1.08, 0.235, 0.07, 72, s * 4);
-      d.cyl('#59ff6a', s * 0.27, 5.1, -1.115, 0.17, 0.03, 72, s * 4);
-      d.sph('#d8ffdc', s * 0.27 - 0.06, 5.16, -1.12, 0.035);
       b.add('cyl:0.3', '#7a2036', s * 0.22, 3.2, -1.16, 0.17, 0.34, 0.09, 0, 0, s * 90);
     }
     b.box('#5d1426', 0, 3.2, -1.2, 0.13, 0.15, 0.12);
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.sph('#f3ead6', s * (0.2 + i * 0.12), 3.25 - i * 0.05, -1.26, 0.026, 0.026, 0.012);
   },
 });
+/* His goggles: up on his forehead, and pulled down over both eyes while Sharp Vision is on. */
+const goggleGeo = once(() => {
+  const g = new Geo();
+  g.box('#30353a', 0, 0, 0.06, 0.3, 0.12, 0.16);
+  for (const s of [-1, 1]) {
+    g.cyl('#454c53', s * 0.27, 0, 0, 0.23, 0.3, 90);
+    g.cyl('#22262a', s * 0.27, 0, -0.16, 0.255, 0.07, 90);
+    g.box('#30353a', s * 0.5, 0, 0.1, 0.12, 0.13, 0.22, 0, s * -25);
+  }
+  return g.build();
+});
+const glassGeo = once(() => {
+  const g = new Geo();
+  for (const s of [-1, 1]) {
+    g.cyl('#59ff6a', s * 0.27, 0, -0.195, 0.195, 0.03, 90);
+    g.sph('#d8ffdc', s * 0.27 - 0.07, 0.07, -0.215, 0.035);
+  }
+  return g.build();
+});
+function nightGoggles(m) {
+  const g = (m.goggles = new THREE.Group()),
+    glass = new THREE.Mesh(glassGeo(), new THREE.MeshBasicMaterial({ vertexColors: true })),
+    frame = new THREE.Mesh(goggleGeo(), toyMat());
+  frame.castShadow = true;
+  g.add(frame, glass);
+  g.glass = glass.material;
+  m.body.add(g);
+  poseGoggles(m, 0);
+}
+/* k: 0 on his forehead, 1 over his eyes */
+function poseGoggles(m, k) {
+  const g = m.goggles,
+    [a, b] = animalGeo('owl').eyes.balls,
+    r = Math.max(a.r, b.r),
+    y = (a.at[1] + b.at[1]) / 2,
+    z = Math.min(a.at[2], b.at[2]) - r * 0.95,
+    /* wide enough that both eyes disappear behind them */
+    wide = Math.max(Math.abs(a.at[0]) / 0.27, r / 0.23),
+    q = smooth(k);
+  g.position.set(0, lerp(5.05, y, q), lerp(-0.95, z, q) - Math.sin(q * Math.PI) * 0.35);
+  g.rotation.x = rad(lerp(-18, 0, q));
+  g.scale.set(lerp(1, wide, q), lerp(1, (r * 1.08) / 0.23, q), lerp(1, 1.35, q));
+  /* the glass is dull while they are up, and bright when they are on */
+  g.glass.color.setScalar(lerp(0.55, 1, q));
+}
 GROW.owl = [1.17, 3.5];
 GOOGLY.owl = { size: 2.2, cross: -0.12, lid: 0.18, tint: '#cfb68e', brow: [22, '#2a1c12'] };
 DEAD_FACE.owl = [0.08, 4.04, 0.8];
@@ -32094,6 +32145,45 @@ Object.assign(AB, {
     return true;
   },
 });
+/* Where a bot owl dives after a snatch: a health pack or his own side when he is hurt, the point when he is fine.
+   Null when there is no good spot he can reach in a straight line, and then he stays in the air. */
+function owlLanding(u, foe) {
+  const clear = (x, y, z) => {
+      const dx = x - u.x,
+        dy = y + 0.6 - u.eyeY,
+        dz = z - u.z,
+        d = Math.hypot(dx, dy, dz);
+      return dy < -4 && d > 14 && d < 110 && hasFloor(x, y, z) && rayWorld(u.x, u.eyeY, u.z, dx / d, dy / d, dz / d, d) > d - 2;
+    },
+    gap = (x, z) => Math.hypot(x - foe.x, z - foe.z),
+    now = gap(u.x, u.z);
+  if (u.hp < u.max * 0.6) {
+    const pack = MAP.packs
+      .filter((k) => k.ready <= G.t && gap(k.x, k.z) > 18 && clear(k.x, k.y, k.z))
+      .sort((p, q) => dist3(u, p) - dist3(u, q))[0];
+    if (pack) return [pack.x, pack.y + 0.4, pack.z];
+    /* no pack in sight: the open spot furthest from whoever he just hurt, on the way home */
+    let best = null,
+      far = now + 15;
+    for (let i = 0; i < 14; i++) {
+      const n = pick(NAV.nodes),
+        score = gap(n.x, n.z) + n.z * (u.team ? 1 : -1) * 0.2;
+      if (gap(n.x, n.z) > now + 15 && score > far && clear(n.x, n.y, n.z)) {
+        far = score;
+        best = n;
+      }
+    }
+    return best && [best.x, best.y + 0.4, best.z];
+  }
+  if (!G.pt?.open || Mode.now?.goal) return null;
+  /* any open spot on the point, as the middle often has something standing on it */
+  for (let i = 0; i < 10; i++) {
+    const a = rnd(0, 6.283),
+      n = nodeAt(Math.cos(a) * 12, MAP.pointY, Math.sin(a) * 12, true);
+    if (n && Math.hypot(n.x, n.z) < CFG.point.r - 2 && clear(n.x, n.y, n.z)) return [n.x, n.y + 0.4, n.z];
+  }
+  return null;
+}
 /* He has you. One arm, or both if he fell far enough or you were already hurt. */
 function snatchArm(u, a, e, high) {
   const l = Math.hypot(e.x - u.x, e.z - u.z) || 1,
@@ -32155,7 +32245,12 @@ function snatchArm(u, a, e, high) {
         },
       );
     },
-    { wait: 0.3, ok: () => !u.ground && !u.off && !u.cast && !(u.nado > G.t) },
+    {
+      wait: 0.3,
+      ok: () => !u.ground && !u.off && !u.cast && !(u.nado > G.t),
+      good: (foe) => !!(u.ai.away = owlLanding(u, foe || e)),
+      aim: () => u.ai.away,
+    },
   );
 }
 /* ---------- the tornado ---------- */
@@ -37703,7 +37798,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 18,
+const PARTY_VERSION = 20,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

@@ -2162,13 +2162,13 @@ const HEROES = {
       name: 'Mouse Militia',
       cost: 2200,
       n: 6,
-      hp: 100,
+      hp: 150,
       dur: 20,
-      dmg: 7,
+      dmg: 11,
       reach: 50,
       ring: 6,
-      miss: 6.5,
-      d: 'Calls in 6 tiny mouse soldiers with 100 health each. They guard the spot where he let them out for 20 seconds and shoot at every enemy they see. Their aim is not great.',
+      miss: 3.6,
+      d: 'Calls in 6 mouse soldiers that look just like him with 150 health each. They guard the spot where he let them out for 20 seconds and shoot at every enemy they see. Their aim is decent, not perfect.',
     },
   },
 };
@@ -18929,7 +18929,7 @@ function hopOff(u) {
 }
 
 /* ---------- the mouse soldiers ----------
-   Small copies of him with helmets. They stay around the place they came out of. */
+   Copies of him with helmets. They stay around the place they came out of. */
 const soldierHat = once(() => {
   const g = new Geo();
   g.add('dome', '#5f7038', 0, 4.36, -0.18, 0.92, 0.86, 0.95);
@@ -18943,7 +18943,7 @@ const soldierHat = once(() => {
   g.box('#3c4722', 0, 3.2, -0.18, 1.5, 0.08, 0.1);
   return g.build();
 });
-const SOLDIER_SIZE = 0.32;
+const SOLDIER_SIZE = HEROES.mouse.size; /* the same size as him */
 function addSoldier(u, a, slot, x, y, z, hx, hz) {
   const model = makeHero('mouse', teamCol(u.team)),
     hat = new THREE.Group();
@@ -18951,8 +18951,7 @@ function addSoldier(u, a, slot, x, y, z, hx, hz) {
   model.body.add(hat);
   model.root.scale.setScalar(SOLDIER_SIZE);
   model.root.position.set(x, y, z);
-  holdGun(model, buildGun(gunStats('MP5'), '#3a4048'));
-  model.detail(true);
+  holdGun(model, buildGun(u.guns[0], u.me ? SAVE_COLOR() : '#3a4048')); /* carrying the same gun he is */
   G.scene.add(model.root);
   G.props.push({
     soldier: 1,
@@ -18966,8 +18965,8 @@ function addSoldier(u, a, slot, x, y, z, hx, hz) {
     z,
     hp: a.hp,
     max: a.hp,
-    mid: 0.8,
-    fat: 0.75,
+    mid: 1.25,
+    fat: 1.2,
     vy: 14,
     yaw: Math.atan2(-(hx - x), -(hz - z)),
     pitch: 0,
@@ -19035,7 +19034,7 @@ function stepSoldier(c, dt) {
     const step = Math.min(l, 11 * dt),
       x = c.x + (mx / l) * step,
       z = c.z + (mz / l) * step,
-      free = (px, pz) => !hitBox(px, c.y + 1.05, pz, 0.35, 0.5, c.team) && groundY(px, c.y + 1, pz) > c.y - 3;
+      free = (px, pz) => !hitBox(px, c.y + 1.05, pz, 0.5, 1.2, c.team) && groundY(px, c.y + 1, pz) > c.y - 3;
     if (free(x, c.z)) c.x = x;
     if (free(c.x, z)) c.z = z;
     going = 1;
@@ -19047,7 +19046,7 @@ function stepSoldier(c, dt) {
     c.y = floor;
     c.vy = 0;
   }
-  const from = [c.x, c.y + 1.1, c.z];
+  const from = [c.x, c.y + 1.6, c.z];
   let want = going ? Math.atan2(-mx, -mz) : Math.atan2(-(c.home[0] - c.x) || -1, -(c.home[1] - c.z) || -1),
     tilt = 0;
   if (foe) {
@@ -19075,6 +19074,10 @@ function stepSoldier(c, dt) {
   m.tilt.rotation.z = Math.sin(c.walk) * 0.07 * going;
   m.gun.rotation.set(c.pitch * 0.9 + c.kick * 0.25, 0, 0);
   m.gun.position.z = gunRest(false).z + c.kick * 0.4;
+  /* breathing, loose eyes, and the full model up close, the same as the real one */
+  m.detail(!!G.me && dist3(c, G.me) > 48);
+  m.body.position.y = going ? 0 : Math.sin(t * 2.2 + c.slot) * 0.045;
+  m.pupils.position.set(Math.sin(t * 7 + c.slot * 2) * m.pupils.room * 0.7, Math.cos(c.walk + t * 5) * m.pupils.room * 0.6, 0);
   m.tint(c.hp < (c.was ?? c.hp) ? '#8a2a1c' : '#000000');
   c.was = c.hp;
   poseArms(m);
@@ -19090,7 +19093,7 @@ function soldierShot(c, a, from, yaw, pitch) {
     end = from.map((v, i) => v + dir[i] * r.d);
   c.kick = 1;
   FX.tracer(
-    from.map((v, i) => v + dir[i] * 0.9),
+    from.map((v, i) => v + dir[i] * 1.4),
     end,
     c.team === (G.me?.team ?? 0) ? '#ffe9a8' : '#ff9d6e',
     0.6,
@@ -20005,7 +20008,7 @@ function botThink(u) {
   ai.pest = best
     ? null
     : G.props
-        .filter((c) => c.soldier && c.team !== u.team && c.hp > 0 && dist3(c, u) < 55 && los(u.x, u.eyeY, u.z, c.x, c.y + 0.9, c.z))
+        .filter((c) => c.soldier && c.team !== u.team && c.hp > 0 && dist3(c, u) < 55 && los(u.x, u.eyeY, u.z, c.x, c.y + 1.25, c.z))
         .sort((p, q) => dist3(p, u) - dist3(q, u))[0];
   if (live()) botAbilities(u, best);
 }
@@ -20281,7 +20284,7 @@ function botStep(u, dt) {
       const pest = ai.pest?.hp > 0 && !u.safe ? ai.pest : null;
       if (pest) {
         look = Math.atan2(-(pest.x - u.x), -(pest.z - u.z)) + rad(ai.ex);
-        const up = Math.atan2(pest.y + 0.9 - u.eyeY, Math.hypot(pest.x - u.x, pest.z - u.z)) + rad(ai.ey);
+        const up = Math.atan2(pest.y + 1.25 - u.eyeY, Math.hypot(pest.x - u.x, pest.z - u.z)) + rad(ai.ey);
         u.pitch += clamp(up - u.pitch, -5 * dt, 5 * dt);
         i.fire = Math.abs(angDiff(look, u.yaw)) < 0.06 && Math.abs(up - u.pitch) < 0.06;
       } else u.pitch *= 0.92;
@@ -30211,7 +30214,7 @@ const Overlay = {
   },
   wallBars(u) {
     for (const c of G.props) {
-      const p = c.soldier && c.seen && proj(c.x, c.y + 2, c.z);
+      const p = c.soldier && c.seen && proj(c.x, c.y + 3, c.z);
       if (p) leanBar(p[0] - 14, p[1], 28, 4, clamp(c.hp / c.max, 0, 1), teamCol(c.team));
     }
     for (const w of G.walls) {

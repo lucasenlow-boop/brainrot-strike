@@ -1725,9 +1725,9 @@ const HEROES = {
       dmg: 25,
       tear: 4,
       fast: 1.35,
-      fly: 15,
+      drop: 70 /* how fast it pulls him down to the ground */,
       tough: 0.4,
-      d: 'Spreads his wings and spins into a tornado for 6 seconds. It sucks enemies in from 25 studs, and his feathers slice off their arms and legs until they are in pieces. He takes 40% less damage. Hold jump to rise.',
+      d: 'Spreads his wings and spins into a tornado for 6 seconds. It sucks enemies in from 25 studs, and his feathers slice off their arms and legs until they are in pieces. He takes 40% less damage. It drops him straight to the ground, and he cannot fly or jump until it ends.',
     },
   },
   tiger: {
@@ -21420,7 +21420,7 @@ function moveUnit(u, dt) {
   }
   /* the birds only have to hold it */
   if (u.h.P.auto && i.jump && !u.drop && !u.ground && !u.dive && !u.dash && !(u.nado > t) && u.vy < 8 && t - (u.flapT || 0) > u.h.P.gap && u.stam >= 1 / u.h.P.flaps) i.jumpP = true;
-  if (i.jumpP && !u.held && !u.cast && legsLeft(u)) {
+  if (i.jumpP && !u.held && !u.cast && !(u.nado > t) && legsLeft(u)) {
     if (u.ground) {
       const { k, most, high } = u.h.P;
       if (k === 'hops') u.hops = t - u.landT < u.h.P.keep ? Math.min(most, u.hops + 1) : 0;
@@ -21477,8 +21477,9 @@ function moveUnit(u, dt) {
     u.climb += dt;
     u.grip = t + 0.1;
   }
-  if (u.nado > t) {
-    u.vy = i.jump && u.y - groundY(u.x, u.y, u.z) < u.h.X.fly ? lerp(u.vy, 19, 1 - Math.exp(-14 * dt)) : Math.max(u.vy, -14);
+  if (u.nado > t && !u.ground) {
+    /* the tornado belongs on the ground, and takes him down with it */
+    u.vy = -u.h.X.drop;
   }
   if (u.copter > t && i.jump && u.y - groundY(u.x, u.y, u.z) < u.h.X.fly) u.vy = lerp(u.vy, 22, 1 - Math.exp(-14 * dt));
   if (!u.ground) stomp(u);
@@ -32079,8 +32080,10 @@ Object.assign(AB, {
   owlnado(u, a) {
     growLimbs(u);
     Object.assign(u, { nado: G.t + a.dur, nadoHit: 0, nadoGore: 0, reload: 0, aimK: 0, sharp: 0 });
-    u.vy = Math.max(u.vy, 22);
-    u.ground = false;
+    u.dive = u.dash = null;
+    u.glideV = 0;
+    u.drop = false;
+    u.again.Q = null;
     funnel(u, a);
     SND.play('cry_owl', u.x, u.z, 1.5, { pitch: 0.8 });
     SND.play('blizzard', u.x, u.z, 1.4, { pitch: 1.5 });
@@ -37700,7 +37703,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 17,
+const PARTY_VERSION = 18,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

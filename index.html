@@ -26622,7 +26622,6 @@ vec3 smooth_(vec2 u){ /* smooths jagged edges, and sharpens everything else */
 void main(){
   vec2 u=uv_,m=u-.5;float edge=dot(m,m)*2.;
   u+=vec2(sin(u.y*9.+time*3.1),cos(u.x*8.+time*2.6))*(dizzy*.012+stink*.014);
-  if(sharp>.001)u+=m*dot(m,m)*.2*sharp; /* the glass bends the picture */
   float split=sharp*.0026*edge+hurt*.011*edge*2.+dizzy*.004+low*.0022;
   vec3 c=smooth_(u);
   if(split>.0004){c.r=texture2D(map,u+m*split*2.).r;c.b=texture2D(map,u-m*split*2.).b;}
@@ -26676,14 +26675,11 @@ void main(){
         float front=smoothstep(2.6,0.,abs(d-scan)),wake=smoothstep(scan-22.,scan,d)*step(d,scan);
         c+=vec3(.45,1.,.6)*(front*.8+wake*(.1+.32*line+.16*step(.86,fract(d*.42))))*sharp*(1.-smoothstep(80.,125.,scan));
       }
-      /* two round lenses side by side */
-      vec2 e=(uv_-.5)*vec2(px.y/px.x,1.);
-      float open=sharp*(1.+.12*sin(sharp*3.1416)),r2=min(length(e-vec2(.27,0.)),length(e+vec2(.27,0.)))/max(open,.001);
-      c*=1.-.97*smoothstep(.47,.535,r2)*smoothstep(0.,.25,sharp);
-      c*=1.-.45*smoothstep(.28,.5,r2)*sharp;
-      c+=vec3(.3,1.,.5)*smoothstep(.012,0.,abs(r2-.522))*.5*sharp;
+      /* only the very corners go dark, so nothing is in the way */
+      float r2=length((uv_-.5)*vec2(1.,.92));
+      c*=1.-.5*smoothstep(.5,.72,r2)*sharp;
     }
-    c+=vec3(.5,1.,.65)*flash*.8;
+    c+=vec3(.5,1.,.65)*flash*.35;
   }
   c*=1.-edge*.34;
   /* the tiger is out there: black and white, and barely any light */
@@ -31584,86 +31580,33 @@ const Owl = {
     const k = this.zoom,
       t = G.t,
       C = '150,255,175',
-      R0 = H * lerp(0.42, 0.2, k),
       left = Math.max(0, u.sharp - t);
-    /* the glass bends the picture, so everything drawn on it bends the same way */
-    const bend = (p) => {
-      if (!p || !Picture.on) return p;
-      const x = p[0] / W - 0.5,
-        y = p[1] / H - 0.5,
-        f = 1 - 0.2 * k * (x * x + y * y);
-      return [(x * f + 0.5) * W, (y * f + 0.5) * H];
-    };
     X.save();
     X.shadowColor = 'rgba(0,14,6,.95)';
     X.shadowBlur = 5 * px;
-    /* without the picture effects the wave is a ring on the glass */
+    /* without the picture effects the wave is a thin ring that fades quickly */
     if (this.scan > 0 && Speed.now.lite) {
       const q = this.scan / u.h.E.reach;
       if (q < 1) {
-        X.strokeStyle = `rgba(${C},${0.7 * k * (1 - q)})`;
-        X.lineWidth = (3 + q * 16) * px;
+        X.strokeStyle = `rgba(${C},${0.3 * k * (1 - q)})`;
+        X.lineWidth = 2 * px;
         X.beginPath();
-        X.arc(cx, cy, q * H * 0.6, 0, 7);
+        X.arc(cx, cy, q * H * 0.7, 0, 7);
         X.stroke();
       }
     }
     X.lineCap = 'butt';
-    /* the reticle turns and closes in */
-    for (const [r, w, turn, parts, gap, al] of [
-      [R0, 2, 0.5, 4, 0.62, 0.8],
-      [R0 * 1.13, 1, -0.7, 36, 0.6, 0.45],
-      [R0 * 0.86, 1, 0, 2, 0.55, 0.5],
-    ])
-      for (let i = 0; i < parts; i++) {
-        const a = t * turn + (i / parts) * 6.2832 + (turn ? 0 : -0.35);
-        X.strokeStyle = `rgba(${C},${al * k})`;
-        X.lineWidth = w * px;
-        X.beginPath();
-        X.arc(cx, cy, r, a, a + (6.2832 / parts) * (1 - gap));
-        X.stroke();
-      }
-    X.strokeStyle = `rgba(235,255,240,${0.95 * k})`;
-    X.lineWidth = 2.6 * px;
-    X.beginPath();
-    X.arc(cx, cy, R0 * 1.07, -1.5708, -1.5708 + 6.2832 * clamp(left / u.h.E.dur, 0, 1));
-    X.stroke();
-    /* a compass along the top and a height ladder on the left */
+    /* one small readout on the right side: the zoom, and how much time is left */
+    const rx = W - 26 * px,
+      long = 96 * px;
     X.font = `800 ${19 * px}px "Sofia Sans Extra Condensed",sans-serif`;
-    X.textAlign = 'center';
-    const deg = (((-u.yaw * 180) / Math.PI) % 360 + 360) % 360,
-      top = cy - H * 0.31;
-    for (let i = -6; i <= 6; i++) {
-      const at = Math.round(deg / 10) * 10 + i * 10,
-        x = cx + (at - deg) * 5.2 * px,
-        fade = k * (1 - Math.abs(x - cx) / (68 * 5.2 * px)),
-        big = ((at % 90) + 90) % 90 === 0;
-      if (fade <= 0) continue;
-      X.fillStyle = `rgba(${C},${0.85 * fade})`;
-      X.fillRect(x - px * 0.6, top, 1.3 * px, (big ? 13 : 7) * px);
-      if (big) X.fillText('NESW'[(((at / 90) % 4) + 4) % 4], x, top - 5 * px);
-    }
-    const high = Math.max(0, u.y - groundY(u.x, u.y + 1, u.z)),
-      lx = cx - H * 0.46;
-    for (let i = -5; i <= 5; i++) {
-      const at = Math.round(high / 5) * 5 + i * 5,
-        y = cy - (at - high) * 5 * px;
-      if (at < 0) continue;
-      X.fillStyle = `rgba(${C},${0.7 * k * (1 - Math.abs(y - cy) / (150 * px))})`;
-      X.fillRect(lx, y, (at % 10 ? 8 : 15) * px, 1.2 * px);
-    }
-    X.textAlign = 'left';
-    X.fillStyle = `rgba(${C},${0.95 * k})`;
-    X.fillText(`HEIGHT ${Math.round(high)}`, lx + 20 * px, cy + 4 * px);
     X.textAlign = 'right';
-    X.fillText(`ZOOM ${u.h.E.zoom}x`, cx + H * 0.46, cy - 6 * px);
-    X.fillText(`${left.toFixed(1)}s`, cx + H * 0.46, cy + 15 * px);
-    if (Math.sin(t * 7) > 0) {
-      X.fillStyle = `rgba(255,70,50,${0.9 * k})`;
-      X.beginPath();
-      X.arc(cx + H * 0.46 - 88 * px, cy - 12 * px, 4 * px, 0, 7);
-      X.fill();
-    }
+    X.fillStyle = `rgba(${C},${0.9 * k})`;
+    X.fillText(`${u.h.E.zoom}x   ${left.toFixed(1)}s`, rx, cy - 8 * px);
+    X.fillStyle = `rgba(0,20,8,${0.5 * k})`;
+    X.fillRect(rx - long, cy, long, 4 * px);
+    X.fillStyle = `rgba(${C},${0.9 * k})`;
+    X.fillRect(rx - long * clamp(left / u.h.E.dur, 0, 1), cy, long * clamp(left / u.h.E.dur, 0, 1), 4 * px);
     X.textAlign = 'left';
     for (const e of G.units) {
       if (e.team === u.team || e.dead || hidden(e, u)) continue;
@@ -31674,8 +31617,8 @@ const Owl = {
         continue;
       }
       if (!this.boxes.has(e.id)) this.boxes.set(e.id, t);
-      const a = bend(proj(e.x, e.y + e.h1 + 0.5, e.z)),
-        b = bend(proj(e.x, e.y - 0.1, e.z));
+      const a = proj(e.x, e.y + e.h1 + 0.5, e.z),
+        b = proj(e.x, e.y - 0.1, e.z);
       if (!a || !b) continue;
       /* every box snaps shut around them */
       const snap = 1 + 1.3 * Math.pow(1 - clamp((t - this.boxes.get(e.id)) / 0.22, 0, 1), 2),
@@ -31684,11 +31627,11 @@ const Owl = {
         x = (a[0] + b[0]) / 2,
         y = (a[1] + b[1]) / 2 - h / 2,
         mid = Math.hypot(x - cx, y + h / 2 - cy) < h * 0.55 + 18 * px,
-        n = Math.min(h * 0.24, 18 * px),
+        n = Math.min(h * 0.18, 11 * px),
         col = !seen ? '255,96,70' : mid ? '255,226,120' : C,
-        al = k * (seen ? 0.95 : clamp((e.pingT - t) / 0.4, 0, 1));
+        al = k * (seen ? 0.6 : clamp((e.pingT - t) / 0.4, 0, 1) * 0.9);
       X.strokeStyle = `rgba(${col},${al})`;
-      X.lineWidth = (mid ? 2.8 : 1.9) * px;
+      X.lineWidth = (mid ? 1.9 : 1.4) * px;
       X.beginPath();
       for (const [sx, sy] of [
         [-1, 0],
@@ -31703,21 +31646,11 @@ const Owl = {
         X.lineTo(X0, Y0);
         X.lineTo(X0, Y0 + dy * n);
       }
-      if (mid) {
-        X.moveTo(x - w - 9 * px, y + h / 2);
-        X.lineTo(x - w - 2 * px, y + h / 2);
-        X.moveTo(x + w + 2 * px, y + h / 2);
-        X.lineTo(x + w + 9 * px, y + h / 2);
-      }
       X.stroke();
+      if (seen) continue;
       X.fillStyle = X.strokeStyle;
-      X.fillText(`${Math.round(dist3(u, e))}  ${e.h.short}`, x + w + 7 * px, y + 11 * px);
-      /* health as a thin line down the side */
-      const full = clamp(e.hp / e.max, 0, 1);
-      X.fillStyle = `rgba(0,20,8,${0.55 * al})`;
-      X.fillRect(x - w - 7 * px, y, 3.5 * px, h);
-      X.fillStyle = `rgba(${full < 0.35 ? '255,96,70' : col},${al})`;
-      X.fillRect(x - w - 7 * px, y + h * (1 - full), 3.5 * px, h * full);
+      X.textAlign = 'center';
+      X.fillText(String(Math.round(dist3(u, e))), x, y - 5 * px);
     }
     X.restore();
   },

@@ -1674,7 +1674,7 @@ const HEROES = {
       fast: 0.4,
       fall: 8,
       sink: 13 /* how fast bots come down */,
-      soar: { cruise: 25, sink: 4.5, pull: 52, drag: 0.62, most: 88, stall: 15, crash: 40, hurt: [15, 75] },
+      soar: { cruise: 25, sink: 4.5, pull: 52, drag: 0.62, most: 88, stall: 15, crash: 40 },
       flap: 25,
       gap: 0.29,
       top: 52,
@@ -1682,7 +1682,7 @@ const HEROES = {
       rest: 3,
       airRest: Infinity /* he only gets it back on the ground */,
       bonus: 0,
-      d: 'Thermal vision: enemies within 110 studs glow hot, even through smoke, snow, and the dark. Hold jump to fly, his wings flap by themselves. Let go to soar where you look: level glides a long way, down is a fast dive, and pulling up trades speed for height. Hitting the ground too fast hurts. Stamina only comes back on the ground.',
+      d: 'Thermal vision: enemies within 110 studs glow hot, even through smoke, snow, and the dark. Hold jump to fly, his wings flap by themselves. Let go to soar where you look: level glides a long way, down is a fast dive, and pulling up trades speed for height. Stamina only comes back on the ground.',
     },
     Q: {
       k: 'snatch',
@@ -26680,9 +26680,14 @@ void main(){
         float front=smoothstep(2.6,0.,abs(d-scan)),wake=smoothstep(scan-22.,scan,d)*step(d,scan);
         c+=vec3(.45,1.,.6)*(front*.8+wake*(.1+.32*line+.16*step(.86,fract(d*.42))))*sharp*(1.-smoothstep(80.,125.,scan));
       }
-      /* only the very corners go dark, so nothing is in the way */
-      float r2=length((uv_-.5)*vec2(1.,.92));
-      c*=1.-.5*smoothstep(.5,.72,r2)*sharp;
+      /* two big round lenses side by side. They reach past the top and bottom, so only the rim and the corners are covered */
+      float wide=px.y/px.x;
+      vec2 e=(uv_-.5)*vec2(wide,1.);
+      float gap=wide*.21,open=mix(.35,1.,sharp)*(1.+.1*sin(sharp*3.1416)),size=max(.565,wide*.5-gap-.05),
+        a=length(e-vec2(gap,0.)),b=length(e+vec2(gap,0.)),k=34.,r2=-log(exp(-k*a)+exp(-k*b))/k/(size*open);
+      c*=1.-.98*smoothstep(.955,1.005,r2)*smoothstep(0.,.25,sharp);
+      c*=1.-.32*smoothstep(.72,.97,r2)*sharp;
+      c+=vec3(.3,1.,.5)*smoothstep(.014,0.,abs(r2-.978))*.55*sharp;
     }
     c+=vec3(.5,1.,.65)*flash*.35;
   }
@@ -31414,8 +31419,7 @@ const Owl = {
       ev('shakeAt', u.x, u.z, 0.5 + k * 0.6);
       ev('toast', 'Crash landing');
     }
-    setStat(u, 'down', 0.45 + k * 0.7);
-    damage(u, lerp(...a.hurt, k), null, { kind: 'ability', gun: 'Crash', part: null });
+    setStat(u, 'down', 0.4 + k * 0.2); /* he tumbles, but it never hurts him */
   },
   /* every tick while he spins */
   step(u, dt) {
@@ -31667,7 +31671,7 @@ const Owl = {
     }
     X.lineCap = 'butt';
     /* one small readout on the right side: the zoom, and how much time is left */
-    const rx = W - 26 * px,
+    const rx = Math.min(W - 40 * px, cx + H * 0.72),
       long = 96 * px;
     X.font = `800 ${19 * px}px "Sofia Sans Extra Condensed",sans-serif`;
     X.textAlign = 'right';
@@ -31697,11 +31701,11 @@ const Owl = {
         x = (a[0] + b[0]) / 2,
         y = (a[1] + b[1]) / 2 - h / 2,
         mid = Math.hypot(x - cx, y + h / 2 - cy) < h * 0.55 + 18 * px,
-        n = Math.min(h * 0.18, 11 * px),
+        n = Math.min(h * 0.24, 17 * px),
         col = !seen ? '255,96,70' : mid ? '255,226,120' : C,
-        al = k * (seen ? 0.6 : clamp((e.pingT - t) / 0.4, 0, 1) * 0.9);
+        al = k * (seen ? 0.95 : clamp((e.pingT - t) / 0.4, 0, 1));
       X.strokeStyle = `rgba(${col},${al})`;
-      X.lineWidth = (mid ? 1.9 : 1.4) * px;
+      X.lineWidth = (mid ? 2.7 : 1.9) * px;
       X.beginPath();
       for (const [sx, sy] of [
         [-1, 0],
@@ -31717,10 +31721,14 @@ const Owl = {
         X.lineTo(X0, Y0 + dy * n);
       }
       X.stroke();
-      if (seen) continue;
       X.fillStyle = X.strokeStyle;
-      X.textAlign = 'center';
-      X.fillText(String(Math.round(dist3(u, e))), x, y - 5 * px);
+      X.fillText(`${Math.round(dist3(u, e))}`, x + w + 7 * px, y + 13 * px);
+      /* health as a thin line down the side */
+      const full = clamp(e.hp / e.max, 0, 1);
+      X.fillStyle = `rgba(0,20,8,${0.55 * al})`;
+      X.fillRect(x - w - 7 * px, y, 3.5 * px, h);
+      X.fillStyle = `rgba(${full < 0.35 ? '255,96,70' : col},${al})`;
+      X.fillRect(x - w - 7 * px, y + h * (1 - full), 3.5 * px, h * full);
     }
     X.restore();
   },
@@ -31884,7 +31892,6 @@ const Autopsy = {
     };
   },
   cause(u, src, o, a) {
-    if (o.gun === 'Crash') return 'Flew straight into the ground. Nobody even shot at him';
     if (!src || src === u) return 'Fell off the edge of the world';
     const by = `${src.name} the ${src.h.short}`;
     if (o.flatten) return `Turned into a pancake by ${by}`;

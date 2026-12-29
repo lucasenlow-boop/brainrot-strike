@@ -841,16 +841,16 @@ const GUNS = {
     trait: { k: 'slug', name: 'Slug', d: 'Aim to fire one heavy slug instead of pellets. It knocks people down.' },
     cls: 'Shotgun',
     mode: 'semi',
-    dmg: 21.5,
+    dmg: 16,
     pel: 8,
     rpm: 76,
     mag: 6,
     rel: 3.2,
     hs: 1,
-    fs: 22,
-    fe: 56,
+    fs: 16.5,
+    fe: 42,
     fm: 0.25,
-    range: 120,
+    range: 90,
     hip: 3,
     ads: 2.4,
     sps: 0,
@@ -1777,7 +1777,8 @@ const HEROES = {
       dur: 5,
       rate: 1.5,
       fast: 1.35,
-      d: 'Stuffs a banana in his mouth and reloads on the spot. For 5 seconds he shoots 50% faster and runs 35% faster.',
+      reload: 2,
+      d: 'Stuffs a banana in his mouth and reloads on the spot. For 5 seconds he shoots 50% faster, reloads twice as fast, and runs 35% faster.',
     },
     E: {
       k: 'poop',
@@ -1802,7 +1803,9 @@ const HEROES = {
       every: 0.6,
       flatten: 1,
       frisbee: 100,
-      d: 'Turns red with rage, grabs a bat and goes wild for 6 seconds. One hit flattens anyone into a pancake, and the pancake flies off like a frisbee for 100 damage.',
+      hp: 300,
+      fast: 1.4,
+      d: 'Turns red with rage, heals all the way up to 300 health, grabs a bat and goes wild for 6 seconds. He also runs faster. One hit flattens anyone into a pancake, and the pancake flies off like a frisbee for 100 damage.',
     },
   },
   horse: {
@@ -3167,13 +3170,35 @@ const part = (p, from, to) => smooth(clamp((p - from) / (to - from), 0, 1));
 /* Goes up and comes back: 0, then 1, then 0. */
 const bump = (p, from, mid, to) => part(p, from, mid) * (1 - part(p, mid, to));
 const _prim = {};
-function prim(k) {
+/* While this is on, everything is built from rounder looking but much simpler shapes. For things that are small, far away, or only there for a moment. */
+let THRIFTY = false;
+function thrifty(make) {
+  const was = THRIFTY;
+  THRIFTY = true;
+  try {
+    return make();
+  } finally {
+    THRIFTY = was;
+  }
+}
+function simplePrim(t, a, b) {
+  if (t === 'sph') return new THREE.SphereGeometry(1, 9, 7);
+  if (t === 'low' || t === 'bud') return new THREE.SphereGeometry(1, 5, 4);
+  if (t === 'dome') return new THREE.SphereGeometry(1, 9, 4, 0, 7, 0, Math.PI / 2);
+  if (t === 'cyl') return new THREE.CylinderGeometry(+(a || 1), 1, 1, Math.min(+(b || 18), 8));
+  if (t === 'tor') return new THREE.TorusGeometry(1, +(a || 0.3), 5, 11);
+  return null;
+}
+function prim(name) {
+  const k = THRIFTY ? name + '~' : name;
   if (_prim[k]) return _prim[k];
-  const [t, a, b] = k.split(':');
-  let g;
+  const [t, a, b] = name.split(':');
+  let g = THRIFTY ? simplePrim(t, a, b) : null;
+  if (g) return (_prim[k] = g.toNonIndexed());
   if (t === 'box') g = new THREE.BoxGeometry(1, 1, 1);
   if (t === 'sph') g = new THREE.SphereGeometry(1, 18, 13);
   if (t === 'low') g = new THREE.SphereGeometry(1, 7, 5);
+  if (t === 'bud') g = new THREE.SphereGeometry(1, 5, 4);
   if (t === 'dome') g = new THREE.SphereGeometry(1, 16, 7, 0, 7, 0, Math.PI / 2);
   if (t === 'cyl') g = new THREE.CylinderGeometry(+(a || 1), 1, 1, +(b || 18));
   if (t === 'tube') g = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
@@ -4713,7 +4738,7 @@ function armPiece(spec, a, fore, rough = 1) {
 
 /* Dresses the animal and makes the head bigger. Everything on the head moves with it, and where the mouth is too. */
 const NECK_Z = -0.12;
-function growHead(id, spec) {
+function growHead(id, spec, again) {
   const [k, y0] = GROW[id],
     d = spec.detail,
     move = (P) => {
@@ -4733,7 +4758,7 @@ function growHead(id, spec) {
   const eyes = googlyEyes(id, d.eyes, d);
   for (const list of ['p', 'n', 'c', 'k']) for (const v of spec.trim[list]) d[list].push(v);
   const [x, y, long] = DEAD_FACE[id];
-  DEAD_FACE[id] = [x * k, y0 + (y - y0) * k, long * k];
+  if (!again) DEAD_FACE[id] = [x * k, y0 + (y - y0) * k, long * k];
   spec.paintHead = paint && ((q, x, y, z, n) => paint(q, x / k, y0 + (y - y0) / k, NECK_Z + (z - NECK_Z) / k, n));
   return eyes;
 }
@@ -4742,26 +4767,29 @@ function animalGeo(id) {
   if (_animalGeo[id]) return _animalGeo[id];
   const fine = HEROES[id].role === 'Tank' ? 1.3 : 1,
     spec = ANIMAL[id](),
-    leg = backLeg(spec.leg);
+    leg = backLeg(spec.leg),
+    eyes = growHead(id, spec),
+    /* the same animal again with simple hats, eyes, and claws */
+    [plain, plainLeg] = thrifty(() => {
+      const q = ANIMAL[id]();
+      growHead(id, q, true);
+      return [q, backLeg(q.leg)];
+    });
   const [hx, hy, hz] = spec.hip,
-    legs = (k) =>
-      fuse([leg.c.mesh(0.08 * k, (q, x, y, z, n) => spec.paint?.(q, x + hx, y + hy, z + hz + 0.35, n), spec.coat)], leg.d),
-    bodies = (k) =>
-      fuse(
-        [spec.body.mesh(0.115 * fine * k, spec.paint, spec.coat), spec.head.mesh(0.066 * fine * k, spec.paintHead, spec.coat)],
-        spec.detail,
-      ),
-    /* near is the full model, far is about a third of the triangles */
-    both = (make) => ({ near: make(1), far: make(2.6) });
-  const eyes = growHead(id, spec);
+    legs = (k, q, l) =>
+      fuse([l.c.mesh(0.08 * k, (c, x, y, z, n) => q.paint?.(c, x + hx, y + hy, z + hz + 0.35, n), q.coat)], l.d),
+    bodies = (k, q) =>
+      fuse([q.body.mesh(0.125 * fine * k, q.paint, q.coat), q.head.mesh(0.071 * fine * k, q.paintHead, q.coat)], q.detail),
+    /* near is the full model, far is a small part of the triangles */
+    both = (make) => ({ near: make(1, spec, leg), far: thrifty(() => make(2.3, plain, plainLeg)) });
   return (_animalGeo[id] = {
     spec,
     legClay: leg.c,
     eyes,
     body: both(bodies),
     leg: both(legs),
-    upper: both((k) => armPiece(spec, spec.arm, false, k)),
-    fore: both((k) => armPiece(spec, spec.arm, true, k)),
+    upper: both((k, q) => armPiece(q, q.arm, false, k)),
+    fore: both((k, q) => armPiece(q, q.arm, true, k)),
   });
 }
 function outlineMat(color) {
@@ -4774,6 +4802,8 @@ function outlineMat(color) {
   };
   return m;
 }
+/* Leaves no mark on the picture, it is only there for the sun. */
+const SHADE_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 function makeHero(id, teamColor) {
   const G0 = animalGeo(id),
     { spec } = G0,
@@ -4794,9 +4824,12 @@ function makeHero(id, teamColor) {
     g.mat = mat;
     g.position.set(x, y, z);
     const skin = new THREE.Mesh(geo.near, mat);
-    skin.castShadow = skin.receiveShadow = true;
+    skin.receiveShadow = true;
     g.add(skin);
-    if (out) g.add(new THREE.Mesh(geo.near, out));
+    /* shadows and outlines come from the simple shape, nobody can tell and it is a lot less to draw */
+    const line = new THREE.Mesh(geo.far, out || SHADE_ONLY);
+    line.castShadow = line.simple = true;
+    g.add(line);
     g.shapes = geo;
     parts.push(g);
     tilt.add(g);
@@ -4846,7 +4879,7 @@ function makeHero(id, teamColor) {
       if (this.far === far) return;
       this.far = far;
       for (const g of parts)
-        for (const c of g.children) if (c.isMesh && c !== pupils) c.geometry = g.shapes[far ? 'far' : 'near'];
+        for (const c of g.children) if (c.isMesh && c !== pupils) c.geometry = g.shapes[far || c.simple ? 'far' : 'near'];
     },
     tint(color) {
       for (const x of mats) x.emissive.set(color);
@@ -4978,13 +5011,15 @@ const _hand = new THREE.Vector3(),
   _elbow = new THREE.Vector3(),
   _dirA = new THREE.Vector3(),
   _down = new THREE.Vector3(0, -1, 0);
-/* Bends both arms so the hands stay on the gun wherever it moves. */
-function poseArms(m) {
+/* Bends both arms so the hands stay on the gun wherever it moves.
+   reach is [where the right hand goes instead, the left hand, how much from 0 to 1]. */
+function poseArms(m, reach) {
   m.gun.updateMatrix();
   for (const a of m.arms) {
     _hand.copy(m.flip ? m.arms[0].grip : a.grip).applyMatrix4(m.gun.matrix);
-    const reach = _hand.distanceTo(a.from),
-      bend = Math.max(0.12, 1.15 - reach * 0.36);
+    if (reach) _hand.lerp(reach[a.side > 0 ? 0 : 1], reach[2]);
+    const far = _hand.distanceTo(a.from),
+      bend = Math.max(0.12, 1.15 - far * 0.36);
     _elbow.copy(a.from).add(_hand).multiplyScalar(0.5);
     _elbow.x += a.side * bend * 0.55;
     _elbow.y -= bend * 0.75;
@@ -5675,6 +5710,18 @@ const SILLY = {
     d.box('#f0b72c', -0.09, 4.06, -1.235, 0.085, 0.1, 0.05);
     for (const a of [0, 60, 120]) d.add('dome', '#2c55a5', 0, 4.722, -0.22, 0.664, 0.504, 0.02, 0, a);
     d.sph('#4a1510', 0.02, 4.04, -1.18, 0.25, 0.07, 0.05);
+    /* a big pink bow, tied to the front of the cap */
+    const [x, y, z] = [0.3, 5.12, -0.72];
+    for (const q of [-1, 1]) {
+      const flat = q < 0 ? 12 : -4;
+      d.sph('#ff6fb5', x + q * 0.33, y + 0.05 + q * -0.04, z, 0.3, 0.23, 0.15, 0, q * -12, q * 14 + flat);
+      d.sph('#e0489a', x + q * 0.36, y + 0.05 + q * -0.04, z - 0.07, 0.17, 0.12, 0.11, 0, q * -12, q * 14 + flat);
+      d.sph('#ff9ccd', x + q * 0.3, y + 0.17 + q * -0.03, z - 0.03, 0.2, 0.05, 0.1, 0, q * -12, q * 20 + flat);
+      d.box('#ff6fb5', x + q * 0.17, y - 0.25, z - 0.06, 0.15, 0.36, 0.05, 10, 0, q * 26);
+      d.add('cyl:1:3', '#ff6fb5', x + q * 0.25, y - 0.42, z - 0.09, 0.11, 0.05, 0.11, 100, 0, q * 26);
+    }
+    d.sph('#ff4fa3', x, y, z - 0.05, 0.13, 0.15, 0.14);
+    d.box('#e0489a', x, y, z - 0.18, 0.03, 0.2, 0.02);
   },
   /* cowboy hat and giant teeth */
   horse(d, b) {
@@ -6125,7 +6172,7 @@ function rippedLimb(id, name) {
   const key = id + name;
   if (ripped[key]) return ripped[key];
   const { spec, leg, upper } = animalGeo(id),
-    geo = (name === 'leg' ? leg : upper).far.toNonIndexed();
+    geo = (name === 'leg' ? leg : upper).near.toNonIndexed();
   geo.computeBoundingBox();
   const r = name === 'leg' ? spec.leg.thigh * 0.85 : spec.arm.upper,
     end = tornEnd(r, 11)
@@ -9801,7 +9848,7 @@ MAPS.wedding = {
   ROSES: ['#ffffff', '#ffb3c8', '#ff7fa3', '#ffe3ec'],
   /* small round things, with far fewer triangles than a real ball */
   dot(g, col, x, y, z, r, sy = r, sz = r, rx = 0, ry = 0, rz = 0) {
-    g.add('low', col, x, y, z, r, sy, sz, rx, ry, rz);
+    g.add('bud', col, x, y, z, r, sy, sz, rx, ry, rz);
   },
   /* a ball of leaves with roses in it */
   bunch(g, x, y, z, r, many = 9) {
@@ -15065,7 +15112,7 @@ const Gore = {
     if (limb.startsWith('leg')) this.fling(rippedLimb(u.hero, 'leg'), x, y, z, ...fly(), u.size);
     else {
       this.fling(rippedLimb(u.hero, 'arm'), x, y, z, ...fly(), u.size);
-      this.fling(fore.far, x, y, z, ...fly(), u.size);
+      this.fling(fore.near, x, y, z, ...fly(), u.size);
     }
     this.fling(this.meat, x, y, z, ...fly(), spec.arm.upper * 2.4);
     this.fountain(x, y, z, 1);
@@ -15108,8 +15155,8 @@ const Gore = {
       parts = [];
     if (!u.gone.legL) parts.push(leg);
     if (!u.gone.legR) parts.push(leg);
-    if (!u.gone.armL) parts.push(upper, fore.far);
-    if (!u.gone.armR) parts.push(upper, fore.far);
+    if (!u.gone.armL) parts.push(upper, fore.near);
+    if (!u.gone.armR) parts.push(upper, fore.near);
     for (const g of parts) this.fling(g, u.x, u.y + rnd(1.5, 3.5) * u.size, u.z, ...out(), u.size);
     for (let i = 0; i < 7; i++) this.fling(this.meat, u.x, u.y + rnd(1.5, 4), u.z, ...out(), rnd(0.8, 1.7) * big);
     /* and everything that was inside */
@@ -15240,6 +15287,7 @@ class Unit {
     this.r = (this.big ? 1.5 : 1.1) * this.size;
     this.tall = (this.big ? 6 : 5) * this.size;
     this.max = this.dummy ? 200 : h.hp;
+    this.calmMax = 0;
     if (changed) this.ult = 0;
     const L = load || botLoad(h, this);
     this.fits = L.fit || {};
@@ -15256,6 +15304,8 @@ class Unit {
     holdGun(this.model, b);
   }
   reset() {
+    if (this.calmMax) this.max = this.calmMax;
+    this.calmMax = 0;
     Object.assign(this, {
       hp: this.max,
       temp: 0,
@@ -15900,7 +15950,7 @@ function fire(u) {
 function startReload(u) {
   const g = u.gun;
   if (u.reload || u.ammo[u.slot] >= g.mag || u.off || u.bat > G.t || u.frenzy > G.t || !armsLeft(u)) return;
-  u.reload = G.t + g.rel * (armsLeft(u) < 2 ? 1.5 : 1);
+  u.reload = G.t + (g.rel * (armsLeft(u) < 2 ? 1.5 : 1)) / (u.banana > G.t ? HEROES.monkey.Q.reload : 1);
   u.reloadTime = u.reload - G.t;
   u.burstN = 0;
   if (u.me) ev('reload', g.mag - u.ammo[u.slot]);
@@ -16052,7 +16102,7 @@ function shotStats(u) {
   const g = u.gun,
     aimed = u.aimK > 0.6;
   if (g.trait.k === 'slug' && aimed)
-    return { ...g, pel: 1, dmg: (105 * g.dmg) / GUNS[g.id].dmg, hs: 1.4, ads: 0.35, fs: 60, fe: 130, slug: true };
+    return { ...g, pel: 1, dmg: (79 * g.dmg) / GUNS[g.id].dmg, hs: 1.4, ads: 0.35, fs: 45, fe: 97, slug: true };
   if (g.trait.k === 'last') return { ...g, dmg: g.dmg * (1 + 0.35 * (1 - u.ammo[u.slot] / g.mag)) };
   if (g.trait.k === 'finale' && u.ammo[u.slot] === 1) return { ...g, dmg: g.dmg * g.trait.power };
   if (g.trait.k === 'double' && aimed && u.ammo[u.slot] > 1) return { ...g, pel: g.pel * 2, shells: 2 };
@@ -18880,6 +18930,12 @@ const AB = {
   },
   slugger(u, a) {
     u.bat = G.t + a.dur;
+    /* a bigger health bar, filled to the top, until the rage is over */
+    u.calmMax = u.calmMax || u.max;
+    u.max = Math.max(u.max, a.hp);
+    u.hp = u.max;
+    FX.ring(u.x, u.y + 1, u.z, 6, '#7dff9a', 0.5, 0.9);
+    FX.burst(u.x, u.cy, u.z, '#7dff9a', 22, 13, 0.7, -8);
     u.roarT = G.t + 1.7;
     u.wind = 0;
     FX.ring(u.x, u.y, u.z, 10, '#ff3a20', 0.5, 0.9);
@@ -20541,7 +20597,7 @@ Object.assign(AB, {
     FX.flash(bx, by, bz, u.me ? 1.5 : 3, 2.5);
     FX.burst(bx, by, bz, '#ffb52e', 14, 16, 0.35, 6);
     FX.spray([u.x - dx * 1.2, u.eyeY - 0.2, u.z - dz * 1.2], [-dx, -dy + 0.1, -dz], '#ff9a2e', 22, 26, 0.35);
-    for (let i = 1; i < 6; i++) FX.puff(u.x - dx * i * 1.1, u.eyeY - 0.3 - dy * i, u.z - dz * i * 1.1, 1.4 + i * 0.5, 0.7, i % 2 ? '#fff3dc' : '#e8dcc4', 0.55, 1.4);
+    for (let i = 1; i < 4; i++) FX.puff(u.x - dx * i * 1.1, u.eyeY - 0.3 - dy * i, u.z - dz * i * 1.1, 1.4 + i * 0.5, 0.7, i % 2 ? '#fff3dc' : '#e8dcc4', 0.55, 1.4);
     /* the tube sits on his shoulder, jumps back, and drops out of the way. The rocket leaves smoke and crumbs behind it */
     const m = new THREE.Mesh(bazookaGeo(), critterMat());
     m.rotation.order = 'YXZ';
@@ -20555,8 +20611,8 @@ Object.assign(AB, {
       step(c, dt) {
         const age = G.t - c.born;
         if (!rocket.gone && (wait -= dt) <= 0) {
-          wait = 0.022;
-          FX.puff(rocket.x, rocket.y, rocket.z, rnd(1, 1.7), 0.75, Math.random() < 0.4 ? '#ffe7a3' : '#fff6e6', 0.6, 0.8);
+          wait = 0.05;
+          FX.puff(rocket.x, rocket.y, rocket.z, rnd(0.9, 1.3), 0.55, Math.random() < 0.4 ? '#ffe7a3' : '#fff6e6', 0.6, 0.8);
           FX.burst(rocket.x, rocket.y, rocket.z, Math.random() < 0.5 ? '#ff9a2e' : '#ffd84a', 2, 5, 0.4, 8);
         }
         if (rocket.gone && age > 0.6) c.gone = 1;
@@ -20676,10 +20732,19 @@ const cheeseRocketGeo = once(() => {
     const g = new Geo();
     g.add('cyl:1:3', '#ffc93a', 0, 0, 0, 0.4, 0.4, 0.55);
     g.box('#e0862c', 0, 0, -0.29, 0.7, 0.42, 0.06);
-    g.sph('#d98f1c', 0.05, 0.2, 0.08, 0.12, 0.05, 0.12);
-    g.sph('#d98f1c', 0.2, 0, 0.05, 0.09);
+    g.add('low', '#d98f1c', 0.05, 0.2, 0.08, 0.12, 0.05, 0.12);
+    g.add('low', '#d98f1c', 0.2, 0, 0.05, 0.09, 0.09, 0.09);
     return g.build();
-  });
+  }),
+  /* the chunks are made once and used over and over, so an explosion never has to wait for them */
+  cheeseHeaps = once(() =>
+    Array.from({ length: 5 }, () => {
+      const m = new THREE.Group();
+      for (let i = 0; i < 9; i++) m.add(new THREE.Mesh(cheeseBitGeo(), critterMat()));
+      return m;
+    }),
+  );
+let cheeseHeap = 0;
 /* Puddles of melted cheese: a blob with drips, bubbles, and a shine. */
 const paintCheese = (seed) => (c, s) => {
     const r = (n) => hash3(seed, n, 11),
@@ -20729,30 +20794,27 @@ const paintCheese = (seed) => (c, s) => {
 function cheeseBoom(u, a, x, y, z) {
   area(u, x, y, z, a.r, a.dmg, { name: a.name, kb: a.kb, up: 22 });
   FX.explosion(x, y, z, a.r, '#ffb52e');
-  FX.boom(x, y, z, a.r * 0.75, '#ff7a1f', 0.5, 0.65);
   FX.boom(x, y, z, a.r * 0.35, '#ffffff', 0.16, 1);
   FX.ring(x, y, z, a.r * 1.5, '#ffd84a', 0.55, 0.95);
-  FX.ring(x, y + 0.5, z, a.r * 0.9, '#ffffff', 0.3, 0.9);
-  FX.burst(x, y, z, '#ffd84a', 46, 34, 0.9, 26);
-  FX.burst(x, y, z, '#ff8a1f', 34, 26, 0.7, 14);
-  FX.burst(x, y, z, '#fff6d0', 24, 44, 0.45, 4);
+  FX.burst(x, y, z, '#ffd84a', 40, 34, 0.9, 26);
+  FX.burst(x, y, z, '#ff8a1f', 26, 26, 0.7, 14);
+  FX.burst(x, y, z, '#fff6d0', 18, 44, 0.45, 4);
   splatAt(u, x, y, z, 5.6, { art: cheeseArt(), a: '#ffc93a', b: '#fff0a0' });
   SND.play('boom', x, z, 1.25, { pitch: 0.95 });
   SND.play('splat', x, z, 1.1, { pitch: 0.7 });
   ev('shakeAt', x, z, 0.9);
-  const m = new THREE.Group(),
+  const heaps = cheeseHeaps(),
+    m = heaps[(cheeseHeap = (cheeseHeap + 1) % heaps.length)],
     floor = groundY(x, y + 0.5, z),
-    bits = Array.from({ length: 13 }, (_, i) => {
-      const b = new THREE.Mesh(cheeseBitGeo(), critterMat()),
-        turn = i * 2.4 + Math.random(),
+    bits = m.children.map((b, i) => {
+      const turn = i * 2.4 + Math.random(),
         fast = rnd(8, 21);
       b.scale.setScalar(rnd(0.5, 1.25));
-      b.castShadow = true;
-      m.add(b);
+      b.position.set(0, 0, 0);
       return { b, vx: Math.cos(turn) * fast, vy: rnd(16, 36), vz: Math.sin(turn) * fast, spin: rnd(-14, 14), roll: rnd(-14, 14), hot: Math.random() < 0.6 };
     }),
     /* smaller pops around the big one, one after another */
-    pops = [0.09, 0.17, 0.26, 0.36].map((at, i) => ({ at, turn: i * 1.9 + Math.random() * 2, far: a.r * rnd(0.35, 0.6) }));
+    pops = [0.1, 0.2, 0.31].map((at, i) => ({ at, turn: i * 1.9 + Math.random() * 2, far: a.r * rnd(0.35, 0.6) }));
   addZone(u, {
     shape: m,
     x,
@@ -20767,10 +20829,9 @@ function cheeseBoom(u, a, x, y, z) {
           px = x + Math.cos(p.turn) * p.far,
           pz = z + Math.sin(p.turn) * p.far,
           py = y + rnd(0.5, 3);
-        FX.boom(px, py, pz, 2.6, '#ffc93a', 0.28, 0.75);
         FX.flash(px, py, pz, 3, 1.5);
         FX.burst(px, py, pz, '#fff0a0', 12, 18, 0.45, 12);
-        FX.puff(px, py, pz, 3, 0.9, '#d9b06a', 0.5, 3);
+        FX.puff(px, py, pz, 2.4, 0.6, '#d9b06a', 0.5, 3);
         SND.play('crackle', px, pz, 0.6, { pitch: 1.3 });
       }
       for (const q of bits) {
@@ -20789,8 +20850,7 @@ function cheeseBoom(u, a, x, y, z) {
         }
         q.b.rotation.x += q.spin * dt;
         q.b.rotation.z += q.roll * dt;
-        if (q.hot && age < 1.1 && Math.random() < 0.4) FX.burst(x + o.x, y + o.y, z + o.z, Math.random() < 0.5 ? '#ff9a2e' : '#ffd84a', 1, 2, 0.45, 4);
-        if (q.hot && age < 0.9 && Math.random() < 0.13) FX.puff(x + o.x, y + o.y, z + o.z, 0.9, 0.6, '#c9b48c', 0.4, 1.2);
+        if (q.hot && age < 1.1 && Math.random() < 0.25) FX.burst(x + o.x, y + o.y, z + o.z, Math.random() < 0.5 ? '#ff9a2e' : '#ffd84a', 1, 2, 0.45, 4);
       }
       if (age > 2.1) m.children.forEach((b) => b.scale.multiplyScalar(Math.exp(-9 * dt)));
     },
@@ -21012,7 +21072,7 @@ function stepSoldier(c, dt) {
   m.gun.rotation.set(c.pitch * 0.9 + c.kick * 0.25, 0, 0);
   m.gun.position.z = gunRest(false).z + c.kick * 0.4;
   /* breathing, loose eyes, and the full model up close, the same as the real one */
-  m.detail(!!G.me && dist3(c, G.me) > 48);
+  m.detail(!!G.me && dist3(c, G.me) > 20);
   m.body.position.y = going ? 0 : Math.sin(t * 2.2 + c.slot) * 0.045;
   m.pupils.position.set(Math.sin(t * 7 + c.slot * 2) * m.pupils.room * 0.7, Math.cos(c.walk + t * 5) * m.pupils.room * 0.6, 0);
   m.tint(c.hp < (c.was ?? c.hp) ? '#8a2a1c' : '#000000');
@@ -21266,7 +21326,7 @@ function moveUnit(u, dt) {
   if (u.frenzy > t) sp *= u.h.X.fast || 1;
   if (u.banana > t) sp *= HEROES.monkey.Q.fast;
   if (u.copter > t) sp *= 1.25;
-  if (u.bat > t) sp *= 1.25;
+  if (u.bat > t) sp *= (u.h.X.k === 'slugger' && u.h.X.fast) || 1.25;
   if (u.wired > t) sp *= 1.25;
   if (u.near) sp *= 1.1;
   const wantC = i.crouch && !u.held ? 1 : 0;
@@ -21390,7 +21450,7 @@ function moveUnit(u, dt) {
       u.vz = -Math.cos(u.yaw) * u.h.P.leap;
       u.vy = Math.sqrt(2 * CFG.gravity * CFG.jump) * 1.15;
       u.kb = t + 0.35;
-      u.climb = 0;
+      u.climb = u.grip = 0;
       SND.play('leap', u.me ? undefined : u.x, u.z);
     }
   }
@@ -21405,6 +21465,7 @@ function moveUnit(u, dt) {
   if (u.h.P.k === 'climb' && i.jump && u.wall > t && u.climb < u.h.P.time && !u.held) {
     u.vy = 18;
     u.climb += dt;
+    u.grip = t + 0.1;
   }
   if (u.copter > t && i.jump && u.y - groundY(u.x, u.y, u.z) < u.h.X.fly) u.vy = lerp(u.vy, 22, 1 - Math.exp(-14 * dt));
   if (!u.ground) stomp(u);
@@ -21546,6 +21607,12 @@ function separate() {
     }
 }
 
+/* The rage is over, and so is the extra health. */
+function calmDown(u) {
+  u.max = u.calmMax;
+  u.calmMax = 0;
+  u.hp = Math.min(u.hp, u.max);
+}
 /* ---------- one unit, one tick ---------- */
 function stepUnit(u, dt) {
   const t = G.t,
@@ -21563,6 +21630,7 @@ function stepUnit(u, dt) {
   if (Net.host && Net.remote(u)) Net.follow(u, dt);
   if (u.dead) return;
   if (u.temp > 0 && t > u.tempT) u.temp = 0;
+  if (u.calmMax && u.bat <= t) calmDown(u);
   stepOffers(u);
   stepBurn(u);
   if (u.dead) return;
@@ -21971,7 +22039,7 @@ const BOT_RULES = {
   gasBoost: { leap: 26, want: (s) => (s.hurt && s.low ? 0.8 : s.d < 14 ? 0.3 : !s.e && s.left > 25 && s.left < 110 ? 0.2 : 0) },
   puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.4 : 0), aim: (s) => lob(s, 78, 8, 60) },
   stinkAura: { close: 1, want: (s) => (s.d < 23 ? 0.85 : 0) },
-  slugger: { close: 1, want: (s) => (s.d < 32 ? 0.9 : 0) },
+  slugger: { close: 1, want: (s) => (s.d < 32 ? 0.9 : s.low && s.hurt && s.d < 60 ? 0.7 : 0) },
   banana: { want: (s) => (s.e && s.d < 60 ? 0.6 : 0) },
   poop: { want: (s) => (s.d > 5 && s.d < 60 ? 0.6 : 0), aim: (s) => lob(s, 100, 7, 55) },
   hayBale: {
@@ -26145,6 +26213,8 @@ const Speed = {
   good: 0,
   before: null /* the step it came from, and how long a frame took there */,
   limit: 1 / 60 /* the screen or a battery saver may not go any faster than this */,
+  goal: 1 / 60 /* how fast this screen can show new pictures, measured while loading */,
+  stuck: 0,
   failed: {} /* when each step was last too slow */,
   /* From best to fastest. px is how many pixels are drawn per screen point, lite leaves out the extras, and
      simple draws walls and floors without their finest grain. Sharpness matters most for seeing far away,
@@ -26173,12 +26243,45 @@ const Speed = {
     this.failed = {};
     this.before = null;
     this.limit = 1 / 60;
-    this.go(
-      Math.max(
-        0,
-        this.ladder().findIndex((s) => s.px <= 1.5 && s.lite && SV.set.quality === 'Auto'),
-      ),
+    this.go(this.start());
+  },
+  start() {
+    return Math.max(
+      0,
+      this.ladder().findIndex((s) => s.px <= 1.5 && s.lite && SV.set.quality === 'Auto'),
     );
+  },
+  /* Counts how often the screen asks for a picture while nothing is being drawn. */
+  measure(done) {
+    const gaps = [];
+    let last = 0,
+      over = false;
+    const end = () => {
+        if (over) return;
+        over = true;
+        gaps.sort((a, b) => a - b);
+        const g = gaps[gaps.length >> 1];
+        if (gaps.length > 8) this.goal = clamp(g / 1000, 1 / 165, 1 / 60);
+        done();
+      },
+      look = (now) => {
+        if (over) return;
+        if (last) gaps.push(now - last);
+        last = now;
+        gaps.length < 22 ? requestAnimationFrame(look) : end();
+      };
+    requestAnimationFrame(look);
+    setTimeout(end, 700);
+  },
+  /* The name of the graphics chip that is doing the work. Some laptops pick the slow one. */
+  get chip() {
+    if (this._chip === undefined) {
+      const gl = R.getContext(),
+        x = gl.getExtension('WEBGL_debug_renderer_info'),
+        full = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : '';
+      this._chip = (full.match(/(NVIDIA[^,(/]*|AMD[^,(/]*|Radeon[^,(/]*|Intel[^,/]*|Apple[^,(/]*|Adreno[^,/]*|Mali[^,/]*)/i) || [''])[0].replace(/\(R\)|\(TM\)|GeForce |Laptop GPU.*/gi, '').trim();
+    }
+    return this._chip;
   },
   go(at) {
     this.at = at;
@@ -26199,14 +26302,28 @@ const Speed = {
     this.wait = 0.9;
     const L = this.ladder(),
       { px } = this.now;
-    /* giving up pixels makes far things hard to see, so that needs a better reason */
-    if (this.frame > this.limit * (L[this.at + 1]?.px < px ? 1.33 : 1.11)) {
+    /* The extras and the very sharpest picture are worth giving up to match a fast screen. Below that things far
+       away get hard to see, so it only happens when the game is slower than 60. */
+    const next = L[this.at + 1],
+      goal = Math.min(this.goal, this.limit),
+      top = this.limit > 1 / 50 ? this.limit : goal;
+    if (next && this.frame > (next.px >= Math.min(px, 1.25) ? top * (next.px < px ? 1.2 : 1.12) : this.limit * 1.33)) {
       const half = (f) => Math.abs(f - 1 / 30) < 0.0012;
       if (this.before && half(this.frame) && half(this.before.frame)) {
         /* fewer pixels changed nothing at all, so something is holding it at exactly 30 */
         this.limit = 1 / 30;
         this.go(this.before.at);
         this.before = null;
+        return;
+      }
+      /* a battery saver can hold a fast screen at 60, and then no amount of quality helps */
+      const held = Math.abs(this.frame - 1 / 60) < 0.0008 && this.before && Math.abs(this.before.frame - 1 / 60) < 0.0008;
+      this.stuck = held ? this.stuck + 1 : 0;
+      if (this.stuck > 1) {
+        this.goal = 1 / 60;
+        this.stuck = 0;
+        this.before = null;
+        this.go(this.start());
         return;
       }
       this.before = { at: this.at, frame: this.frame };
@@ -26218,7 +26335,7 @@ const Speed = {
     }
     const up = this.at - 1,
       tried = this.failed[up];
-    if (this.frame > this.limit * 1.05 || up < 0 || (tried && performance.now() - tried < 40000)) return;
+    if (this.frame > top * 1.05 || up < 0 || (tried && performance.now() - tried < 120000)) return;
     if (++this.good >= 7) this.go(up);
   },
 };
@@ -26267,6 +26384,12 @@ function warmUp() {
   show(jetGeo(), jetMat());
   show(iceGeo(1, 0, HEROES.penguin.E.r), iceMat());
   for (const g of [fishGeo(), cannonGeo(), babyEggGeo(), birdGeo(), cheeseRocketGeo(), bazookaGeo(), cheeseBitGeo()]) show(g, critterMat());
+  /* splats, so the first one of each does not have to be painted in the middle of a fight */
+  for (const map of [...cheeseArt(), ...splatArt(), ...eagleArt().yolk]) {
+    show(eagleArt().flat, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 }));
+    s.add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
+  }
+  for (const m of cheeseHeaps()) s.add(m.clone());
   const clear = animalMat();
   clear.transparent = true;
   show(BALL, clear);
@@ -27296,6 +27419,62 @@ const GunView = {
     this.tips.pose(1, diving ? 0.5 : (k < 1 ? 0.12 + flapLift(k) * 0.5 : 0.12 + Math.sin(G.t * 2.3) * 0.05), diving ? 0.8 : 0.1);
   },
   /* Your own front paws: running under you, slashing in a dash, and reaching out in a pounce. */
+  /* A flat hand with spread fingers, seen from behind, for holding on to a wall. Fingers point up. */
+  openHand(side) {
+    const { spec } = animalGeo(this.hero),
+      { col = spec.leg.col } = spec.arm,
+      skin = spec.hand,
+      c = new Clay(),
+      d = new Geo();
+    c.limb(col, [side * 0.12, -0.42, 0.12], 0.2, [side * 0.75, -2.3, 0.75], 0.3, 0.12);
+    c.ball(skin, 0, 0, 0, 0.27, 0.31, 0.12, { k: 0.1 });
+    c.ball(col, side * 0.05, -0.26, 0.05, 0.22, 0.22, 0.17, { k: 0.1 });
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * 0.15,
+        long = [0.5, 0.62, 0.6, 0.48][i],
+        lean = (i - 1.5) * 0.1;
+      c.limb(skin, [x, 0.2, 0], 0.085, [x + lean * 0.6, 0.2 + long * 0.55, 0.05], 0.078, 0.04);
+      c.limb(skin, [x + lean * 0.6, 0.2 + long * 0.55, 0.05], 0.078, [x + lean, 0.2 + long, -0.05], 0.06, 0.03);
+      d.sph('#3b2a22', x + lean, 0.2 + long + 0.01, 0.0, 0.045, 0.06, 0.03);
+    }
+    c.limb(skin, [side * -0.2, -0.08, 0], 0.09, [side * -0.46, 0.16, -0.02], 0.07, 0.05);
+    d.sph('#3b2a22', side * -0.48, 0.19, 0.02, 0.045, 0.05, 0.03);
+    return fuse([c.mesh(0.045, (q, a, b, e, n) => spec.paint?.(q, a * 1.3 + 3.1, b * 1.3 + 1.4, e * 1.3 + 1.1, n), spec.coat)], d);
+  },
+  climbPaws(u, dt, on) {
+    this.gripK = clamp((this.gripK || 0) + (on ? 9 : -7) * dt, 0, 1);
+    if (this.grips?.hero !== u.hero) {
+      if (this.grips) this.scene.remove(...this.grips.sides);
+      this.grips = null;
+      if (!this.gripK) return;
+      this.grips = { hero: u.hero };
+      this.grips.sides = [1, -1].map((side) => {
+        const p = new THREE.Group();
+        p.add(new THREE.Mesh(this.openHand(side), this.skin));
+        p.scale.setScalar(0.4);
+        p.side = side;
+        this.scene.add(p);
+        return p;
+      });
+    }
+    if (on) this.reachPh = (this.reachPh || 0) + dt * 11;
+    const k = smooth(this.gripK),
+      up = Math.sin(this.reachPh || 0),
+      side = up > 0 ? 1 : -1;
+    if (on && side !== this.reachSide) {
+      this.reachSide = side;
+      CamFeel.lean.hit(side * 1.6);
+      CamFeel.up.hit(1.1);
+    }
+    for (const p of this.grips.sides) {
+      const s = p.side,
+        ph = (this.reachPh || 0) + (s > 0 ? 0 : Math.PI),
+        lift = Math.max(0, Math.cos(ph));
+      p.visible = k > 0.01 && !u.gone[s > 0 ? 'armR' : 'armL'];
+      p.position.set(s * (0.37 + lift * 0.05), -0.14 + Math.sin(ph) * 0.27 - (1 - k) * 0.9, -1.02 + lift * 0.2);
+      p.rotation.set(-0.12 + lift * 0.35, s * 0.1, s * -0.1);
+    }
+  },
   frontPaws(u, dt) {
     const t = G.t,
       hunting = u.frenzy > t,
@@ -27466,12 +27645,14 @@ const GunView = {
       ease = (rate) => 1 - Math.exp(-rate * dt);
     if (moving > 0.1) this.walk += dt * (5 + speed * 0.42);
     this.lower = Math.max(0, this.lower - dt * 3.6);
-    const busy = u.frenzy > G.t || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36);
+    const climbing = Climbing.on(u) && !Climbing.busy(u),
+      busy = climbing || u.frenzy > G.t || (u.hero === 'cheetah' && G.t - (u.dashAt || -9) < 0.36);
     this.robbed = clamp(this.robbed + (busy ? 9 : u.disarmed > G.t || u.lidUp ? 6 : -4) * dt, 0, 1);
     this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
     this.monkeyHands(u, dt);
     this.eagleTips(u, dt);
     this.frontPaws(u, dt);
+    this.climbPaws(u, dt, climbing);
     this.swing = Math.max(0, this.swing - dt / this.swingTime);
     this.run = lerp(this.run, u.running && G.t - u.lastShot > 0.4 && this.mode === 'gun' ? 1 : 0, ease(9));
     this.dip = lerp(this.dip, u.ground ? 0 : clamp(u.vy / 60, -1, 1), ease(8));
@@ -28191,6 +28372,96 @@ const Necks = {
     if (m.face && how === 'off') m.face.angry.visible = m.face.snack.visible = false;
   },
 };
+/* ---------- climbing a wall ---------- */
+const Climbing = {
+  SIDES: [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+  ],
+  /* Which way to turn to face the wall he is holding, or null if there is none. */
+  wall(u) {
+    let best = null,
+      off = 9;
+    for (const [x, z] of this.SIDES) {
+      if (!hitBox(u.x + x * 0.5, u.y + 0.7, u.z + z * 0.5, u.r, 2.2, walkTeam(u))) continue;
+      const yaw = Math.atan2(-x, -z),
+        d = Math.abs(angDiff(yaw, u.yaw));
+      if (d < off) [best, off] = [yaw, d];
+    }
+    return best;
+  },
+  /* People on other computers only send how fast they move, so a steady climb next to a wall counts too. */
+  on(u) {
+    if (u.h.P.k !== 'climb' || u.dead || u.ground) return false;
+    if (u.grip > G.t) return true;
+    return Net.on && !u.me && Math.abs(u.vy - 18) < 5 && this.wall(u) !== null;
+  },
+  /* Needs his hands for something else right now. */
+  busy: (u) => G.t - u.lastShot < 0.45 || u.aimK > 0.2 || !!u.reload || u.bat > G.t || u.wind || u.swing > 0.05,
+  pose(u, m, a, dt) {
+    const on = this.on(u),
+      c = (a.climb = a.climb || { k: 0, arms: 0, ph: 0, yaw: 0, side: 0 }),
+      ease = (rate) => 1 - Math.exp(-rate * dt);
+    c.k = lerp(c.k, on ? 1 : 0, ease(on ? 18 : 11));
+    c.arms = lerp(c.arms, on && !this.busy(u) ? 1 : 0, ease(16));
+    if (c.k < 0.01) {
+      if (c.used) this.done(m);
+      c.used = 0;
+      return;
+    }
+    c.used = 1;
+    if (on) {
+      const w = this.wall(u);
+      if (w !== null) c.yaw = w;
+      c.ph += dt * 11;
+    }
+    const { k, ph } = c,
+      up = Math.sin(ph),
+      /* the hand on its way up comes off the wall, the other one holds on and pulls */
+      hand = (side) => {
+        const p = ph + (side > 0 ? 0 : Math.PI),
+          lift = Math.max(0, Math.cos(p));
+        return V3(side * (0.62 + lift * 0.2), 4.15 + Math.sin(p) * 1.15, -1.16 + lift * 0.42);
+      };
+    m.root.rotation.y = u.yaw + angDiff(c.yaw, u.yaw) * k;
+    const { tilt } = m;
+    tilt.rotation.x = lerp(tilt.rotation.x, 0.1, k);
+    tilt.rotation.y = lerp(tilt.rotation.y, up * 0.16, k);
+    tilt.rotation.z = lerp(tilt.rotation.z, up * 0.15, k);
+    tilt.position.x = up * -0.14 * k;
+    tilt.position.y = lerp(tilt.position.y, Math.abs(up) * 0.22, k);
+    m.body.position.y *= 1 - k;
+    /* knees up to his chest, one after the other */
+    m.legL.rotation.x = lerp(m.legL.rotation.x, 0.75 + up * 0.62, k);
+    m.legR.rotation.x = lerp(m.legR.rotation.x, 0.75 - up * 0.62, k);
+    m.legL.rotation.z = -0.3 * k;
+    m.legR.rotation.z = 0.3 * k;
+    /* the gun hangs across his back while both hands are busy */
+    if (c.arms > 0.01) {
+      const q = smooth(c.arms);
+      poseArms(m, [hand(1), hand(-1), q]);
+      m.gun.position.lerp(V3(0.35, 3, 1.25), q);
+      m.gun.quaternion.slerp(this.BACK, q);
+    }
+    /* a slap on the wall every time a hand lands */
+    const side = up > 0 ? 1 : -1;
+    if (on && side !== c.side) {
+      c.side = side;
+      const x = u.x - Math.sin(c.yaw) * u.r + Math.cos(c.yaw) * side * 0.7,
+        z = u.z - Math.cos(c.yaw) * u.r - Math.sin(c.yaw) * side * 0.7;
+      FX.puff(x, u.y + 4.6, z, 0.9, 0.4, '#d8c3a2', 0.4, 0.4);
+      FX.burst(x, u.y + 4.4, z, '#b9a88c', 4, 5, 0.4, 30);
+      SND.play('step', x, z, 0.9, { pitch: rnd(1.25, 1.5) });
+    }
+  },
+  done(m) {
+    m.legL.rotation.z = m.legR.rotation.z = 0;
+    m.tilt.position.x = 0;
+  },
+  BACK: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0.75, 'ZYX')),
+};
 /* ---------- running on all fours ---------- */
 const AllFours = {
   /* Bends an animal down onto its hands and runs it, legs, spine and all. */
@@ -28553,8 +28824,9 @@ const Characters = {
     if (!m.root.visible) return;
     /* far away animals use the simple model and skip their shadow */
     const away = me ? dist3(me, u) / (me.gun.zoom > 1 ? 1 + (me.gun.zoom - 1) * me.aimK : 1) : 0;
-    m.detail(away > 48);
-    Flesh.far(m, away > 48);
+    const plain = away > (m.fleshy ? 48 : 36);
+    m.detail(plain);
+    Flesh.far(m, plain);
     Gore.trail(u);
     this.chatter(u, a);
     const speed = Math.hypot(u.vx, u.vz),
@@ -28576,6 +28848,7 @@ const Characters = {
     this.posture(u, m, a, stride, dt);
     this.eyes(m, a, dt, forward, sideways, u);
     this.gun(u, m, a, dt);
+    if (u.h.P.k === 'climb' && !u.zombie) Climbing.pose(u, m, a, dt);
     if (u.hero === 'cheetah' && !u.zombie) AllFours.pose(u, m, a, dt);
     if (u.burn?.bleed && Gore.on() && Math.random() < dt * 14) FX.burst(u.x, u.cy, u.z, pick(BLOOD), 2, 4, 0.55, 30);
     this.colors(u, m, a, ally, unseen);
@@ -28765,7 +29038,13 @@ const Characters = {
       angry.add(new THREE.Mesh(g.build(), toyMat()));
       snack.position.set(0, 3.95, -1.38);
       snack.scale.setScalar(0.85);
-      m.body.add(angry, snack);
+      /* everything here was measured on the small head, so it grows the same way */
+      const [k, y0] = GROW[u.hero],
+        onHead = new THREE.Group();
+      onHead.scale.setScalar(k);
+      onHead.position.set(0, y0 * (1 - k), NECK_Z * (1 - k));
+      onHead.add(angry, snack);
+      m.body.add(onHead);
       m.face = { angry, snack };
     }
     if (!m.face) return;
@@ -34291,7 +34570,7 @@ function frame(now) {
   Speed.step(gap);
   if (SV.set.fps === 'On' && (fpsT -= dt) < 0) {
     fpsT = 0.4;
-    $('#fps').textContent = Math.round(1 / Speed.frame) + ' FPS, ' + Math.round(Speed.now.px * 100) + '% sharp';
+    $('#fps').textContent = Math.round(1 / Speed.frame) + ' FPS, ' + Math.round(Speed.now.px * 100) + '% sharp' + (Speed.chip ? ', ' + Speed.chip : '');
   }
 }
 function tick(dt) {
@@ -34447,7 +34726,7 @@ function boot() {
     $('#load').hidden = true;
     openInvite();
     SND.warmUp();
-    requestAnimationFrame(frame);
+    Speed.measure(() => requestAnimationFrame(frame));
   }, 60);
 }
 boot();

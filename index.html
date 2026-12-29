@@ -1607,6 +1607,7 @@ const HEROES = {
     P: {
       k: 'glide',
       name: 'Soar',
+      wings: { hp: 60, regrow: 10, share: 0.5 } /* what one wing can take, seconds to grow back, and how much of a wing hit he feels himself */,
       fall: 9,
       flap: 24,
       gap: 0.12,
@@ -1615,7 +1616,7 @@ const HEROES = {
       rest: 3 /* seconds to get it all back on the ground */,
       airRest: 11 /* and in the air, while he is not flapping */,
       bonus: 0.15,
-      d: 'Tap jump over and over in the air to flap his wings and climb. Hold it to glide. Flapping uses stamina, and he flies worse when he is hurt. He hits 15% harder while he is off the ground.',
+      d: 'Tap jump over and over in the air to flap his wings and climb. Hold it to glide. Flapping uses stamina, and he flies worse when he is hurt. He hits 15% harder while he is off the ground. Enemies can shoot his wings off in the air. One wing barely flies, none means he falls, and each one takes 10 seconds to grow back.',
     },
     Q: {
       k: 'launch',
@@ -1625,18 +1626,18 @@ const HEROES = {
       window: 5,
       speed: 85,
       again: 'Dive bomb',
-      slam: { r: 13, dmg: 115, up: 36 },
-      d: 'Beats his wings and shoots 35 studs straight up. Press again in the air to dive at whatever you are looking at for 115 damage.',
+      slam: { r: 13, dmg: 100, up: 36 },
+      d: 'Beats his wings and shoots 35 studs straight up. Press again in the air to dive at whatever you are looking at for 100 damage. Needs both wings to take off.',
     },
     E: {
       k: 'bomb',
       name: 'Egg Bomb',
       cd: 12,
-      dmg: 95,
+      dmg: 75,
       r: 13,
       chicks: 3,
       again: 'Blow it up',
-      d: 'Throws an egg that explodes for 95 damage. Press again to blow it up in the air. Three angry chicks hatch out of it and run at the nearest enemy.',
+      d: 'Throws an egg that explodes for 75 damage. Press again to blow it up in the air. Three angry chicks hatch out of it and run at the nearest enemy.',
     },
     X: {
       k: 'bombLine',
@@ -15504,6 +15505,10 @@ class Unit {
       burstN: 0,
       limbHurt: freshLimbs(),
       gone: freshLimbs(),
+      wingL: 0 /* shot off, and back at this time */,
+      wingR: 0,
+      wingHurt: { wingL: 0, wingR: 0 },
+      wingWas: { wingL: false, wingR: false },
       fallen: 0,
       mark: 0,
       exposed: 0,
@@ -15676,9 +15681,15 @@ function damage(t, amt, src, o = {}) {
   if (src && src !== t) amt *= Passive.power(src, t, o);
   amt *= Passive.guard(t, src, amt, o);
   if (src && src !== t && dealsLimb(o, amt)) o.part = o.part || pick(LIMBS);
+  const wing = o.part?.startsWith('wing') ? o.part : null;
+  if (wing) o.part = null;
   if (t.frozen > now) amt *= 1.6;
   if (t.cast?.drag && src !== t && t.eater <= now) amt *= 1 - t.h.E.cut;
   if ((t.frenzy > now || t.eater > now || t.nado > now) && src !== t) amt *= 1 - (t.h.X.tough || 0);
+  if (wing) {
+    Wings.hurt(t, wing, amt);
+    amt *= t.h.P.wings?.share ?? 1;
+  }
   /* big guns rip limbs off, but the rest of the body survives the first time */
   const tear = o.tear || 1,
     raw = amt;
@@ -15873,7 +15884,9 @@ function shootRay(u, ox, oy, oz, dx, dy, dz, max, skip) {
   }
   for (const e of G.units) {
     if (e.team === u.team || e.dead || e === skip) continue;
-    const r = rayUnit(e, ox, oy, oz, dx, dy, dz, d);
+    const body = rayUnit(e, ox, oy, oz, dx, dy, dz, d),
+      wing = body ? null : Wings.ray(e, ox, oy, oz, dx, dy, dz, d),
+      r = body || (wing && [wing[0], false, wing[1]]);
     if (r) {
       d = r[0];
       hit = e;
@@ -15973,6 +15986,8 @@ function traceBullet(u, g, spread) {
   b.dmg = g.dmg * falloff(g, b.d) * (b.hit && b.crit ? g.hs : 1);
   return b;
 }
+/* The body comes before a wing when pellets hit both. */
+const mixPart = (a, b) => (a?.startsWith('wing') ? (b?.startsWith('wing') ? a : b) : a || (b?.startsWith('wing') ? a : b));
 /* Pellets that hit the same target count as one hit. */
 function applyBullets(u, g, bullets) {
   if (Net.guest) {
@@ -15987,7 +16002,7 @@ function applyBullets(u, g, bullets) {
       sum.at.push(b.at);
       sum.head = sum.head || b.crit;
       sum.full = b.full;
-      sum.part = sum.part || b.part;
+      sum.part = mixPart(sum.part, b.part);
       totals.set(b.hit, sum);
     } else if (b.shield) lidBlock(b.shield, u, b.dmg, b.at, 1);
     else if (b.wall) hurtWall(b.wall, b.dmg, u.team);
@@ -17240,7 +17255,72 @@ function dustRing(x, y, z, r, color, n = 14) {
 }
 /* How well he can fly, from 1 when healthy down to less than half. Below 85% health it gets worse and worse,
    and every missing arm is a missing wing. */
-const wingPower = (u) => lerp(0.4, 1, clamp(u.hp / u.max / 0.85, 0, 1)) * [0.45, 0.75, 1][armsLeft(u)];
+const wingPower = (u) => lerp(0.4, 1, clamp(u.hp / u.max / 0.85, 0, 1)) * (u.h.P.wings ? [0, 0.45, 1][Wings.left(u)] : [0.45, 0.75, 1][armsLeft(u)]);
+/* The eagle's wings can be shot off while they are open, and they grow back after a while. */
+const WING_SIDES = [
+  ['wingL', -1],
+  ['wingR', 1],
+];
+const Wings = {
+  lost: (u, k) => u[k] > G.t,
+  left: (u) => (u.h.P.wings ? 2 - (u.wingL > G.t) - (u.wingR > G.t) : 2),
+  /* 0 when it is gone, sprouting in the last two seconds, 1 when it is whole */
+  grown: (u, side) => {
+    if (!u.h.P.wings) return 1;
+    const left = u[side > 0 ? 'wingR' : 'wingL'] - G.t;
+    return left <= 0 ? 1 : left < 2 ? (1 - left / 2) * 0.6 : 0;
+  },
+  /* where a bullet meets an open wing: [how far, which one] */
+  ray(u, ox, oy, oz, dx, dy, dz, max) {
+    if (!u.h.P.wings || u.ground || u.zombie) return null;
+    const c = Math.cos(u.yaw),
+      s = Math.sin(u.yaw),
+      k = u.size || 1,
+      px = ox - u.x,
+      pz = oz - u.z,
+      o = [px * c - pz * s, oy - u.y - 3.7 * k, px * s + pz * c],
+      d = [dx * c - dz * s, dy, dx * s + dz * c];
+    let best = null;
+    for (const [name, side] of WING_SIDES) {
+      if (this.lost(u, name)) continue;
+      let lo = 0,
+        hi = max;
+      const box = [side > 0 ? [0.9, 5.4] : [-5.4, -0.9], [-1.2, 1.2], [-0.6, 2.2]];
+      for (let i = 0; i < 3; i++) {
+        const a = box[i][0] * k,
+          b = box[i][1] * k;
+        if (Math.abs(d[i]) < 1e-7) {
+          if (o[i] < a || o[i] > b) hi = -1;
+          continue;
+        }
+        const p = (a - o[i]) / d[i],
+          q = (b - o[i]) / d[i];
+        lo = Math.max(lo, Math.min(p, q));
+        hi = Math.min(hi, Math.max(p, q));
+      }
+      if (lo <= hi && lo < (best ? best[0] : max)) best = [lo, name];
+    }
+    return best;
+  },
+  hurt(u, k, amount) {
+    if (!u.h.P.wings || this.lost(u, k)) return;
+    u.wingHurt[k] += amount;
+    if (u.wingHurt[k] < u.h.P.wings.hp) return;
+    u.wingHurt[k] = 0;
+    u[k] = G.t + u.h.P.wings.regrow;
+  },
+  /* notices when one goes or comes back, on every computer in the match */
+  step(u) {
+    if (!u.h.P.wings || u.dead) return;
+    if (G.t - u.lastHurt > CFG.regenDelay) u.wingHurt.wingL = u.wingHurt.wingR = 0;
+    for (const [k, side] of WING_SIDES) {
+      const gone = this.lost(u, k);
+      if (gone === u.wingWas[k]) continue;
+      u.wingWas[k] = gone;
+      ev(gone ? 'wingLost' : 'wingBack', u, side);
+    }
+  },
+};
 /* Where each bomb of the run will land, from first to last. */
 function bombSpots(u, a) {
   const [dx, dy, dz] = u.dir(),
@@ -18185,6 +18265,13 @@ function useAbility(u, k) {
   const a = u.h[k];
   if (k === 'X' && u.frenzy > G.t) return false; /* already hunting */
   if ((u.held || !legsLeft(u) || u.snared > G.t) && ['stampede', 'dash', 'maul', 'snatch', 'drag', 'prowl', 'deathRoll', 'launch', 'gasBoost'].includes(a.k)) return false;
+  if (a.k === 'launch' && Wings.left(u) < 2) {
+    if (u.me) {
+      SND.play('no');
+      ev('toast', 'You need both wings to take off');
+    }
+    return false;
+  }
   if (k === 'X') {
     if (u.ult < a.cost) {
       if (u.me) SND.play('no');
@@ -18579,7 +18666,7 @@ const AB = {
       },
       {
         wait: 0.35,
-        ok: () => !u.ground && !u.off,
+        ok: () => !u.ground && !u.off && Wings.left(u) > 0,
         good: (e) => e && dist3(u, e) < 60 && e.y < u.y - 6 && hasFloor(e.x, e.y, e.z),
         aim: (e) => [e.x + e.vx * 0.3, e.y + 0.4, e.z + e.vz * 0.3],
       },
@@ -21341,13 +21428,13 @@ function moveUnit(u, dt) {
     } else if (u.h.P.k === 'glide' && !u.dive && !u.dash && !u.off && t - (u.flapT || 0) > u.h.P.gap) {
       /* every tap is one beat of his wings, and he sinks again if he stops */
       const { flap, flaps, top } = u.h.P;
-      if (u.stam >= 1 / flaps) {
+      if (u.stam >= 1 / flaps && Wings.left(u)) {
         u.flapT = t;
         u.stam -= 1 / flaps;
         u.vy = Math.max(u.vy, flap * wingPower(u) * clamp((top + 12 - u.y) / 12, 0.12, 1));
         /* with one wing gone he gets thrown to that side */
-        if (armsLeft(u) === 1) {
-          const side = u.gone.armR ? 1 : -1;
+        if (u.h.P.wings ? Wings.left(u) === 1 : armsLeft(u) === 1) {
+          const side = (u.h.P.wings ? Wings.lost(u, 'wingR') : u.gone.armR) ? 1 : -1;
           u.vx += Math.cos(u.yaw) * side * 7;
           u.vz -= Math.sin(u.yaw) * side * 7;
         }
@@ -21373,7 +21460,7 @@ function moveUnit(u, dt) {
   if (u.h.P.k === 'glide') {
     /* hurt wings hold less air */
     const fall = u.h.P.fall / Math.max(0.4, wingPower(u));
-    if (i.jump && !u.drop && u.vy < -fall && !u.off) u.vy = -fall;
+    if (i.jump && !u.drop && u.vy < -fall && !u.off && Wings.left(u)) u.vy = -fall;
     else if (u.h.P.auto && !u.drop && !(u.glideV > 0) && !i.crouch && !u.ground && !u.off && !u.dash && u.vy < -u.h.P.sink) u.vy = -u.h.P.sink;
     if (t - (u.flapT || 0) > 0.6) u.stam = Math.min(1, u.stam + dt / (u.ground ? u.h.P.rest : u.h.P.airRest));
   }
@@ -21537,6 +21624,7 @@ function calmDown(u) {
 }
 /* ---------- one unit, one tick ---------- */
 function stepUnit(u, dt) {
+  Wings.step(u);
   const t = G.t,
     i = u.input;
   if (u.dead) {
@@ -22717,7 +22805,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
   ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed', 'lidUp', 'lidHp'],
-  ...['sharp', 'nado', 'nadoGore', 'snatchAt', 'swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt'],
+  ...['sharp', 'nado', 'nadoGore', 'snatchAt', 'swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt', 'wingL', 'wingR'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -23159,7 +23247,7 @@ const Net = {
     u.hp = Math.min(u.max, s.hp);
     for (const k of DONE_TO_YOU) {
       const left = s.timed[k] || 0;
-      if (left > 0 && u[k] < G.t && k !== 'slow') ev('status', u, k);
+      if (left > 0 && u[k] < G.t && k !== 'slow' && !k.startsWith('wing')) ev('status', u, k);
       u[k] = left ? G.t + left : Math.min(u[k], G.t);
     }
     if (s.timed.slow) u.slowK = 0.35;
@@ -23347,6 +23435,7 @@ const Net = {
       const h = found.get(who) || { dmg: 0, crit: 0, part: b.part, d: b.d, at: b.at, n: 0, full: b.full };
       h.dmg += b.dmg;
       h.crit = h.crit || (b.crit ? 1 : 0);
+      h.part = mixPart(h.part, b.part);
       h.n++;
       found.set(who, h);
     }
@@ -23355,7 +23444,7 @@ const Net = {
       who,
       Math.round(h.dmg * 10),
       h.crit,
-      LIMBS.indexOf(h.part),
+      HIT_PARTS.indexOf(h.part),
       Math.round(h.d),
       h.n,
       h.full ? 1 : 0,
@@ -23363,7 +23452,7 @@ const Net = {
     ]);
     this.tell('h', (g.slug ? 1 : 0) + (g.shells ? 2 : 0), list);
     /* show the hit right away instead of waiting to hear back */
-    for (const [who, h] of found) if (who >= 0) ev('hit', G.units[who], h.dmg, !!h.crit, false, { kind: 'bullet', gun: g.name });
+    for (const [who, h] of found) if (who >= 0) ev('hit', G.units[who], h.dmg * (h.part?.startsWith('wing') ? 0.5 : 1), !!h.crit, false, { kind: 'bullet', gun: g.name });
   },
   /* A hit that somebody across the wire should know about: they did it, or it happened to them. */
   hurt(t, src, dealt, o, dead) {
@@ -23437,8 +23526,9 @@ const Net = {
   },
 };
 const TIMED =
-    'snared stun frozen down groove slow sick disarmed mark exposed rotten wired splat invis bat copter dance frenzy under quick banana'.split(' '),
-  DONE_TO_YOU = TIMED.slice(0, 13),
+    'snared stun frozen down groove slow sick disarmed mark exposed rotten wired splat invis bat copter dance frenzy under quick banana wingL wingR'.split(' '),
+  DONE_TO_YOU = [...TIMED.slice(0, 13), 'wingL', 'wingR'],
+  HIT_PARTS = [...LIMBS, 'wingL', 'wingR'],
   STATES = ['setup', 'live', 'roundEnd', 'over'],
   KINDS = ['bullet', 'melee', 'ability', 'round'],
   NOTE_ROOM = 3100;
@@ -23498,7 +23588,7 @@ const FROM_GUEST = {
         /* no single hit in the game does more than this */
         const share = Math.min(dmg / 10, 420) / Math.max(1, n);
         for (let i = 0; i < Math.min(20, n); i++)
-          bullets.push({ hit: t, dmg: share, crit: !!crit, head: !!crit, part: LIMBS[part], dir, at, d, full: !!full });
+          bullets.push({ hit: t, dmg: share, crit: !!crit, head: !!crit, part: HIT_PARTS[part], dir, at, d, full: !!full });
         if (g.arrow) t.arrows++;
       }
     }
@@ -27482,6 +27572,7 @@ const GunView = {
     if (!root.visible) return;
     root.position.y = -1.25 + this.tipOpen * 0.55;
     this.tips.pose(1, diving ? 0.5 : (k < 1 ? 0.12 + flapLift(k) * 0.5 : 0.12 + Math.sin(G.t * 2.3) * 0.05), diving ? 0.8 : 0.1);
+    Characters.trimWings(u, this.tips.sides);
   },
   /* Your own front paws: running under you, slashing in a dash, and reaching out in a pounce. */
   /* A flat hand with spread fingers, seen from behind, for holding on to a wall. Fingers point up. */
@@ -29071,6 +29162,13 @@ const Characters = {
     poseArms(m);
   },
   /* wings come out in the air: they beat, spread to glide, and fold back for a dive */
+  trimWings(u, sides) {
+    for (const [side, g] of sides) {
+      const k = Wings.grown(u, side);
+      g.visible = k > 0;
+      if (k < 1) g.scale.multiplyScalar(Math.max(0.05, k));
+    }
+  },
   eagleWings(u, m, a, dt) {
     const spin = u.nado > G.t,
       air = (!u.ground || spin) && !u.dead,
@@ -29105,6 +29203,7 @@ const Characters = {
     if (!w.root.visible) return;
     const glide = 0.2 + Math.sin(G.t * 2.3 + u.id) * 0.06;
     w.pose(w.open * (diving ? 0.72 : 1), diving ? -0.35 : spin ? 0.05 : w.beat < 1 ? flapLift(w.beat) : glide, spin ? 0 : w.sweep);
+    this.trimWings(u, w.sides);
   },
   /* a banana in his mouth, and a very angry face for the ultimate */
   monkeyFace(u, m, furious) {
@@ -34950,6 +35049,28 @@ Object.assign(UI, {
     UI.banner('You lost your ' + LIMB_NAME[limb] + '!', text + '. Heal to full to grow it back', 2.4, '#ff4b3e');
     CamFeel.add(0.9);
   },
+  wingLost(u, side) {
+    const ahead = u.me ? 2.8 : 0,
+      x = u.x + Math.cos(u.yaw) * side * 1.6 - Math.sin(u.yaw) * ahead,
+      y = u.y + 3.3,
+      z = u.z - Math.sin(u.yaw) * side * 1.6 - Math.cos(u.yaw) * ahead;
+    SND.play('tear', u.me ? undefined : x, z);
+    feathers(u, x, y, z, 16, { speed: 16, up: 12 });
+    if (Gore.on()) {
+      Gore.fling(wingGeo(''), x, y, z, Math.cos(u.yaw) * side * 12, 15, -Math.sin(u.yaw) * side * 12, 1.3);
+      Gore.fountain(x, y, z, 0.8);
+    }
+    if (!u.me) return void HitNumbers.tag(u, 'Wing off');
+    const left = Wings.left(u);
+    UI.banner('You lost a wing!', (left ? 'You can barely fly' : 'You cannot fly') + '. It grows back in ' + u.h.P.wings.regrow + ' seconds', 2.4, '#ff4b3e');
+    CamFeel.add(0.9);
+  },
+  wingBack(u, side) {
+    feathers(u, u.x + Math.cos(u.yaw) * side * 1.6, u.y + 3.3, u.z - Math.sin(u.yaw) * side * 1.6, 6, { speed: 7, up: 5 });
+    if (!u.me) return;
+    UI.toast(Wings.left(u) > 1 ? 'Your wings grew back' : 'One wing grew back');
+    SND.play('spawn', undefined, undefined, 0.5);
+  },
   limbsBack(u) {
     FX.burst(u.x, u.cy, u.z, '#7dff9a', 18, 9, 0.6, -4);
     if (u.me) {
@@ -35943,7 +36064,7 @@ const Overlay = {
   },
   /* the eagle's stamina: a small bar under the crosshair that hides once it is full and he has landed */
   stamina(u, px, cx, cy, dt) {
-    const need = !u.ground || u.stam < 0.995;
+    const need = !u.ground || u.stam < 0.995 || Wings.left(u) < 2;
     this.stamK = clamp((this.stamK || 0) + (need ? 7 : -2.5) * dt, 0, 1);
     if (this.stamK <= 0) return;
     const w = 118 * px,
@@ -35951,7 +36072,9 @@ const Overlay = {
       x = cx - w / 2,
       y = cy + 62 * px,
       low = u.stam < 0.25,
-      hurt = wingPower(u) < 0.95;
+      hurt = wingPower(u) < 0.95,
+      off = 2 - Wings.left(u),
+      wait = Math.ceil(Math.max(u.wingL, u.wingR) - G.t);
     X.save();
     X.globalAlpha = this.stamK;
     X.fillStyle = 'rgba(18,19,20,.72)';
@@ -35963,7 +36086,7 @@ const Overlay = {
     X.lineWidth = 3.5 * px;
     X.strokeStyle = '#121314';
     X.fillStyle = hurt ? '#ff8a7a' : '#ffffff';
-    const text = hurt ? 'HURT WINGS' : 'STAMINA';
+    const text = off ? (off > 1 ? 'NO WINGS ' : 'ONE WING ') + wait : hurt ? 'HURT WINGS' : 'STAMINA';
     X.strokeText(text, cx, y + h + 15 * px);
     X.fillText(text, cx, y + h + 15 * px);
     X.restore();
@@ -37529,7 +37652,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 12,
+const PARTY_VERSION = 13,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

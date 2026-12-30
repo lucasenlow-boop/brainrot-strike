@@ -1784,7 +1784,8 @@ const HEROES = {
       below: 0.5,
       range: 60,
       fast: 0.15,
-      d: 'He smells blood. Enemies below half health show up through walls within 60 studs, and he runs 15% faster toward them.',
+      heal: 50 /* what a kill gives back */,
+      d: 'He smells blood. Enemies below half health show up through walls within 60 studs, and he runs 15% faster toward them. Every kill heals him 50.',
     },
     Q: {
       k: 'prowl',
@@ -20196,6 +20197,7 @@ const Passive = {
   killed(src, t) {
     t.grudge = src;
     if (src.grudge === t) src.grudge = null;
+    if (src.h.P.k === 'freshMeat') heal(src, src.h.P.heal);
     if (src.h.P.k !== 'killHeal') return;
     heal(src, src.h.P.heal);
     const c = src.cds.E;
@@ -38718,7 +38720,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 27,
+const PARTY_VERSION = 28,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

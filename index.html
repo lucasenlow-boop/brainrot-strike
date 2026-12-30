@@ -2041,10 +2041,10 @@ const HEROES = {
       cd: 12,
       v: 28,
       life: 3,
-      r: 9,
+      r: 11,
       dmg: 40,
       dur: 2,
-      d: 'Blows a slow floating bubble that lasts 3 seconds. When it pops, every enemy close to it takes 40 damage and falls asleep for 2 seconds.',
+      d: 'Blows a big slow floating bubble that lasts 3 seconds. When it pops, every enemy close to it takes 40 damage and falls asleep for 2 seconds.',
     },
     X: {
       k: 'stampede',
@@ -17247,7 +17247,7 @@ function stepProjs(dt) {
       p.age = (p.age || 0) + dt;
       p.m.rotation.set(Math.sin(p.age * 18 + p.frisbee) * 0.3, p.age * 26 + p.frisbee, Math.cos(p.age * 18 + p.frisbee) * 0.3);
       p.m.scale.setScalar(1.45 * Math.min(1, 0.4 + p.age * 8));
-    } else p.m.rotation.x += dt * 9;
+    } else if (!p.calm) p.m.rotation.x += dt * 9;
     if (p.rope) ev('ropeTo', p.u, p.x, p.y, p.z);
     if (p.trail && Math.random() < 0.6) FX.burst(p.x, p.y, p.z, p.trail, 1, 2, 0.35, 2);
     if (what === 'lid') {
@@ -17501,20 +17501,195 @@ function plantedTree() {
   g.rotation.y = Math.random() * 6.28;
   return g;
 }
-const bubbleSkin = once(() => new THREE.MeshStandardMaterial({ color: '#bfe9ff', emissive: '#6fb8e8', emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.42, depthWrite: false }));
-const bubbleShine = once(() => new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+/* A soap bubble: colors slide over the film, the edge glows, and the whole thing jiggles.
+   pop runs from 0 (whole) to 1: the film stretches out and holes eat through it. */
+const BUBBLE_R = 2.5;
+const filmMat = (add) =>
+  new THREE.ShaderMaterial({
+    uniforms: { t: { value: 0 }, pop: { value: 0 }, jelly: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    side: add ? THREE.BackSide : THREE.FrontSide,
+    vertexShader: `uniform float t, jelly; varying vec3 vN, vV, vP;
+void main() {
+  vec3 p = position;
+  float w = sin(p.y * 4. + t * 5.) * .035 + sin(p.x * 5. - t * 4.) * .03 + sin(p.z * 6. + t * 6.3) * .025;
+  p *= 1. + w * jelly;
+  vec4 q = modelViewMatrix * vec4(p, 1.);
+  vN = normalize(normalMatrix * normal); vV = normalize(-q.xyz); vP = position;
+  gl_Position = projectionMatrix * q;
+}`,
+    fragmentShader: `uniform float t, pop; varying vec3 vN, vV, vP;
+float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void main() {
+  vec3 N = normalize(vN), V = normalize(vV);
+  float f = pow(1. - abs(dot(N, V)), 1.7);
+  float swirl = n(vP * 2.2 + vec3(0., t * .5, t * .25)) + .5 * n(vP * 5. - vec3(t * .4));
+  vec3 rain = .5 + .5 * cos(6.283 * (swirl * 1.3 + f * .9 + vec3(0., .33, .67)));
+  vec3 c = mix(vec3(.62, .85, 1.), rain, .62) + f * .35;
+  float a = .13 + f * .72 + smoothstep(.85, 1.2, swirl) * .16;
+  /* the shine of a window, and a small one opposite */
+  float s1 = smoothstep(.955, .985, dot(N, normalize(vec3(-.5, .62, .62)))), s2 = smoothstep(.985, .995, dot(N, normalize(vec3(.5, -.55, .66))));
+  c = mix(c, vec3(1.), max(s1, s2 * .8)); a = max(a, max(s1 * .95, s2 * .7));
+  if (pop > 0.) {
+    float hole = n(vP * 3.4 + 7.) * .7 + n(vP * 8.) * .3, edge = hole - pop * 1.15;
+    if (edge < 0.) discard;
+    float lip = 1. - smoothstep(0., .09, edge);
+    c = mix(c, vec3(1.), lip); a = max(a, lip * .95) * (1. - pop * .55);
+  }
+  gl_FragColor = vec4(c, a);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`,
+  });
+const filmBall = once(() => new THREE.SphereGeometry(1, 48, 32));
+const bubbleShine = once(() => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false }));
+const moonGeo = once(() => {
+  const g = new Geo();
+  /* a crescent moon in a night cap, fast asleep */
+  for (let i = 0; i <= 16; i++) {
+    const a = -1.95 + (i / 16) * 3.9,
+      fat = 0.07 + 0.2 * Math.cos((i / 16 - 0.5) * Math.PI);
+    g.sph('#ffe07a', 0.18 - Math.cos(a) * 0.62, Math.sin(a) * 0.66, 0, fat, fat, fat * 0.8);
+  }
+  for (const s of [-1, 1]) {
+    g.box('#6b4a1c', -0.52, 0.12, s * 0.2, 0.15, 0.03, 0.03, 0, 0, -12);
+    g.sph('#ff9d8a', -0.5, -0.08, s * 0.18, 0.06, 0.045, 0.04);
+  }
+  g.cone('#5a7be0', -0.12, 0.92, 0, 0.3, 0.62, 0, 0, 24);
+  g.tor('#ffffff', -0.03, 0.66, 0, 0.28, 0.28, 90, 0, 0);
+  g.sph('#ffffff', -0.27, 1.22, 0, 0.11);
+  return g.build();
+});
 function bubbleMesh() {
   const g = new THREE.Group(),
-    skin = new THREE.Mesh(BALL, bubbleSkin()),
-    shine = new THREE.Mesh(BALL, bubbleShine()),
-    z = new THREE.Sprite(zMat());
-  skin.scale.setScalar(1.5);
-  shine.scale.set(0.24, 0.34, 0.12);
-  shine.position.set(-0.6, 0.75, 1.05);
-  z.scale.setScalar(1.3);
-  g.add(skin, shine, z);
+    back = new THREE.Mesh(filmBall(), filmMat(true)),
+    skin = new THREE.Mesh(filmBall(), filmMat(false)),
+    moon = new THREE.Mesh(moonGeo(), critterMat()),
+    zs = [0, 1, 2].map((i) => {
+      const z = new THREE.Sprite(zMat());
+      z.scale.setScalar(0.85 - i * 0.18);
+      g.add(z);
+      return z;
+    }),
+    beads = Array.from({ length: 7 }, (_, i) => {
+      const m = new THREE.Mesh(BALL, bubbleShine());
+      m.scale.setScalar(0.06 + (i % 3) * 0.035);
+      g.add(m);
+      return m;
+    }),
+    born = G.t;
+  moon.scale.setScalar(1.05);
+  back.renderOrder = 1;
+  skin.renderOrder = 3;
+  g.add(back, moon, skin);
+  skin.onBeforeRender = () => {
+    const t = G.t - born,
+      size = BUBBLE_R * (1 - Math.exp(-7 * t) * Math.cos(t * 13)); /* blown up with a bounce */
+    for (const m of [skin, back]) {
+      m.material.uniforms.t.value = t;
+      m.scale.set(size * (1 + Math.sin(t * 4.2) * 0.035), size * (1 - Math.sin(t * 4.2) * 0.045), size * (1 + Math.cos(t * 3.7) * 0.035));
+    }
+    moon.rotation.set(Math.sin(t * 1.7) * 0.2, t * 1.3, Math.sin(t * 2.3) * 0.25);
+    zs.forEach((z, i) => {
+      const a = t * 1.5 + i * 2.1;
+      z.position.set(Math.cos(a) * 1.35, Math.sin(t * 1.9 + i * 2) * 0.8, Math.sin(a) * 1.35);
+    });
+    beads.forEach((m, i) => {
+      const a = t * (0.8 + i * 0.13) + i * 1.9;
+      m.position.set(Math.cos(a) * 1.7, Math.sin(a * 1.3 + i) * 1.2, Math.sin(a) * 1.7);
+    });
+  };
+  g.film = [skin.material, back.material];
   return g;
 }
+/* The pop: the film stretches and tears apart, a wave rolls over the ground, drops fly, and little bubbles and Z's float off. */
+function bubblePop(u, x, y, z, r) {
+  const g = new THREE.Group(),
+    mats = [filmMat(true), filmMat(false)],
+    films = mats.map((m) => new THREE.Mesh(filmBall(), m)),
+    ground = groundY(x, y, z) - y + 0.25,
+    waveMat = () => new THREE.MeshBasicMaterial({ color: '#d5f2ff', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
+    waves = [0, 1].map((i) => {
+      const m = new THREE.Mesh(popRing(), waveMat());
+      m.position.y = ground + i * 0.04;
+      g.add(m);
+      return m;
+    }),
+    dome = new THREE.Mesh(filmBall(), new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })),
+    /* small bubbles that drift up and pop one by one */
+    kids = Array.from({ length: 16 }, (_, i) => {
+      const m = new THREE.Mesh(filmBall(), mats[1].clone());
+      Object.assign(m, { a: i * 2.4 + Math.random(), far: rnd(0.35, 0.95) * r, up: rnd(1.5, 5), size: rnd(0.16, 0.5), end: rnd(0.55, 1.25) });
+      g.add(m);
+      return m;
+    }),
+    zs = Array.from({ length: 7 }, (_, i) => {
+      const s = new THREE.Sprite(zMat().clone());
+      s.a = (i / 7) * 6.283;
+      s.size = rnd(1.1, 1.9);
+      g.add(s);
+      return s;
+    });
+  g.add(...films, dome);
+  FX.burst(x, y, z, '#ffffff', 26, 20, 0.6);
+  FX.burst(x, y, z, '#bfe9ff', 34, 15, 0.8);
+  FX.burst(x, y, z, '#ffc4ec', 18, 12, 0.8);
+  FX.burst(x, y, z, '#c9b8ff', 14, 10, 0.9);
+  FX.flash(x, y, z, 5);
+  for (let i = 0; i < 8; i++) FX.puff(x + rnd(-2, 2), y + rnd(-1.5, 1.5), z + rnd(-2, 2), rnd(2, 3.4), rnd(0.5, 0.9), pick(['#dff5ff', '#ffe3f6', '#e6deff']), 0.4, 1.5);
+  addZone(u, {
+    shape: g,
+    x,
+    y,
+    z,
+    r: 0,
+    dur: 1.35,
+    step(c) {
+      const t = G.t - c.born,
+        q = clamp(t / 0.34, 0, 1),
+        out = 1 - Math.pow(1 - clamp(t / 0.45, 0, 1), 3);
+      films.forEach((m, i) => {
+        m.visible = q < 1;
+        m.scale.setScalar(BUBBLE_R * (1 + q * 0.75 + i * 0.03));
+        mats[i].uniforms.pop.value = Math.max(0.01, q);
+        mats[i].uniforms.t.value = t + 3;
+        mats[i].uniforms.jelly.value = 1 + q * 5;
+      });
+      dome.scale.setScalar(Math.max(0.01, r * out));
+      dome.material.opacity = 0.28 * (1 - clamp(t / 0.5, 0, 1));
+      dome.visible = t < 0.5;
+      waves.forEach((m, i) => {
+        const k = 1 - Math.pow(1 - clamp((t - i * 0.12) / 0.5, 0, 1), 3);
+        m.scale.setScalar(Math.max(0.01, r * k));
+        m.material.opacity = 0.85 * (1 - clamp((t - i * 0.12) / 0.7, 0, 1));
+      });
+      for (const m of kids) {
+        const k = clamp(t / 0.6, 0, 1),
+          d = m.far * (1 - (1 - k) * (1 - k)),
+          left = m.end - t;
+        m.position.set(Math.cos(m.a) * d + Math.sin(t * 5 + m.a) * 0.2, m.up * t - 0.6 * t * t, Math.sin(m.a) * d);
+        m.scale.setScalar(m.size * Math.min(1, t * 9) * (left < 0.1 ? 1.5 : 1));
+        m.material.uniforms.t.value = t + m.a;
+        m.material.uniforms.pop.value = left < 0.1 ? clamp(1 - left / 0.1, 0.01, 1) : 0;
+        m.visible = left > 0;
+      }
+      for (const s of zs) {
+        const d = r * 0.7 * out;
+        s.position.set(Math.cos(s.a + t) * d, 0.8 + t * 3.4, Math.sin(s.a + t) * d);
+        s.scale.setScalar(s.size * Math.min(1, t * 7));
+        s.material.opacity = 1 - clamp((t - 0.7) / 0.6, 0, 1);
+      }
+    },
+    end() {
+      for (const m of [...mats, dome.material, ...waves.map((w) => w.material), ...kids.map((k) => k.material), ...zs.map((k) => k.material)]) m.dispose();
+    },
+  });
+}
+const popRing = once(() => new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2));
 const zMat = once(
   () =>
     new THREE.SpriteMaterial({
@@ -19843,10 +20018,10 @@ const AB = {
     const pop = (p) => {
       if (popped) return;
       popped = true;
-      FX.ring(p.x, groundY(p.x, p.y, p.z) + 0.3, p.z, a.r, '#bfe9ff', 0.5, 0.9);
-      FX.burst(p.x, p.y, p.z, '#d9f3ff', 30, 14, 0.7);
-      FX.burst(p.x, p.y, p.z, '#ffc4ec', 14, 10, 0.7);
+      bubblePop(u, p.x, p.y, p.z, a.r);
+      ev('shakeAt', p.x, p.z, 0.25);
       SND.play('splat', p.x, p.z, 0.7, { pitch: 2.2 });
+      SND.play('squish', p.x, p.z, 0.8, { pitch: 2.4 });
       for (const e of enemies(u))
         if (!e.safe && Math.hypot(e.x - p.x, e.cy - p.y, e.z - p.z) < a.r + e.r && los(p.x, p.y + 0.3, p.z, e.x, e.cy, e.z)) {
           damage(e, a.dmg, u);
@@ -19858,7 +20033,8 @@ const AB = {
       shape: bubbleMesh(),
       v: a.v,
       life: a.life,
-      pad: 1.1,
+      pad: 1.9,
+      calm: 1,
       quiet: 1,
       onFoe: (e, p) => pop(p),
       end: pop,
@@ -40566,7 +40742,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 43,
+const PARTY_VERSION = 44,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

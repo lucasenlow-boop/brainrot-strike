@@ -1538,12 +1538,12 @@ const HEROES = {
       again: 'Shatter',
       shards: 95,
       reach: 34,
-      d: 'Raises a 900 health wall of ice for 7 seconds. Your team can shoot and walk through it, enemies cannot. Press again to shatter it into shards that fly forward for 95 damage.',
+      d: 'Raises a 900 health wall of ice for 7 seconds. Your team can shoot and walk through it, enemies cannot. Press again to shatter it into shards that fly forward for 95 damage. The wait for another one starts once the wall is gone.',
     },
     E: {
       k: 'rake',
       name: 'Claw Swipe',
-      cd: 9,
+      cd: 10,
       dmg: 40,
       range: 8.5,
       arc: 110,
@@ -1556,16 +1556,16 @@ const HEROES = {
     X: {
       k: 'whiteout',
       name: 'Whiteout',
-      cost: 2200,
+      cost: 2500,
       dur: 8,
       r: 34,
       tall: 17,
       fast: 1.35,
       finish: 0.5,
-      quick: 2,
+      quick: 3,
       see: 50,
       slow: 0.15,
-      d: 'A snowstorm follows him for 8 seconds. Enemies inside can barely see and are 15% slower. He smells them through the snow and walls, moves 35% faster, gets his claws back every 2 seconds, and tears people in half at 50% health.',
+      d: 'A snowstorm follows him for 8 seconds. Enemies inside can barely see and are 15% slower. He smells them through the snow and walls, moves 35% faster, gets his claws back every 3 seconds, and tears people in half at 50% health.',
     },
   },
   cheetah: {
@@ -22392,6 +22392,8 @@ function actUnit(u, dt) {
     const c = u.cds[k],
       a = u.h[k],
       n = a.n || 1;
+    /* his wait does not start while the last wall is still standing */
+    if (a.k === 'barrier' && c.n < n && G.walls.some((w) => w.u === u && !w.bags && !w.gone && w.hp > 0 && w.until > t)) c.t = t + a.cd;
     if (c.n < n && t >= c.t) {
       c.n++;
       if (c.n < n) c.t = t + a.cd;
@@ -38881,7 +38883,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 30,
+const PARTY_VERSION = 31,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

@@ -22695,6 +22695,8 @@ function botThink(u) {
   let best = null,
     bs = 1e9;
   const [fx, , fz] = u.dir();
+  /* an owl with his goggles down hunts whoever is closest to dying */
+  const hunting = u.h.E.k === 'sharpEye' && u.sharp > t;
   for (const e of enemies(u)) {
     if (hidden(e, u) || e.safe) continue;
     const d = dist3(u, e);
@@ -22707,9 +22709,11 @@ function botThink(u) {
         (d < 34 * D.hear && !(e.crouch > 0.5) && Math.hypot(e.vx, e.vz) > 4) ||
         (ai.hurtBy === e && t - (ai.hurtT || 0) < 2) ||
         e.mark > t;
-    if (!front && !noisy && ai.tgt !== e) continue;
-    if (!canSee(u, e) || smoked(u, e, u)) continue;
-    const s = d * (e === ai.tgt ? 0.65 : 1) * (0.55 + (0.45 * e.hp) / e.max) * (e.h.role === 'Tank' ? 1.2 : 1) * teamFocus(u, e);
+    if (!front && !noisy && ai.tgt !== e && !(hunting && d < u.h.E.reach)) continue;
+    if (!canSee(u, e) || (!hunting && smoked(u, e, u))) continue;
+    const s = hunting
+      ? (e.hp + (e.temp || 0)) * 100 + d - (e === ai.tgt ? 800 : 0)
+      : d * (e === ai.tgt ? 0.65 : 1) * (0.55 + (0.45 * e.hp) / e.max) * (e.h.role === 'Tank' ? 1.2 : 1) * teamFocus(u, e);
     if (s < bs) {
       bs = s;
       best = e;
@@ -22807,9 +22811,13 @@ const BOT_RULES = {
   bombLine: { want: (s) => (s.d < 120 ? 0.6 : 0), aim: (s) => s.feet },
   drag: { leap: 15, close: 1, want: (s) => (s.d < (s.u.eater > G.t ? 36 : 30) ? (s.u.eater > G.t || s.e.hp < s.e.max * 0.75 ? 0.95 : 0.5) : 0), aim: (s) => s.chest },
   prowl: { want: (s) => (prowlWhy(s.u, s.e, true) ? 0.7 : 0) },
-  snatch: { want: (s) => (!s.u.ground && s.d < 66 && s.u.y > s.e?.y + (s.hurt ? 5 : 11) ? 1 : 0), aim: (s) => s.chest },
-  sharpEye: { want: (s) => (s.d > 14 && s.d < 150 ? 0.85 : 0) },
-  owlnado: { close: 1, want: (s) => (s.foes(26) >= 2 ? 1 : s.d < 24 ? 0.7 : 0) },
+  snatch: { want: () => 0 } /* the flying code picks who to dive on, see owlMark */,
+  sharpEye: {
+    /* somebody hurt nearby, even out of sight: goggles down and go find them */
+    want: (s) =>
+      enemies(s.u).some((x) => !x.safe && !hidden(x, s.u) && x.hp < x.max * 0.65 && dist3(s.u, x) < s.u.h.E.reach) ? 1 : s.d > 14 && s.d < 150 ? 0.45 : 0,
+  },
+  owlnado: { close: 1, want: (s) => (s.foes(26) >= 2 ? 1 : s.d < 20 && (s.low || s.e.hp < s.e.max * 0.6) ? 0.9 : s.d < 12 ? 0.5 : 0) },
   manEater: { close: 1, want: (s) => (s.d < 55 ? 0.8 : 0) },
   gasBoost: { leap: 26, want: (s) => (s.hurt && s.low ? 0.8 : s.d < 14 ? 0.3 : !s.e && s.left > 25 && s.left < 110 ? 0.2 : 0) },
   puddle: { want: (s) => (s.d > 6 && s.d < 80 ? 0.4 : 0), aim: (s) => lob(s, 78, 8, 60) },
@@ -22990,6 +22998,15 @@ function botAbilities(u, e) {
     return;
   }
 }
+/* Who a bot owl dives on: the one with the least health that he is high enough above. Somebody the dive would
+   finish off only needs a little height. */
+function owlMark(u) {
+  const a = u.h.Q,
+    hurt = G.t - u.lastHurt < 1.2;
+  return enemies(u)
+    .filter((e) => !e.safe && !e.riding && !hidden(e, u) && dist3(u, e) < a.range - 4 && u.y - e.y > (e.hp <= a.dmg ? 3 : hurt ? 5 : 9) && canSee(u, e))
+    .sort((p, q) => p.hp + (p.temp || 0) - q.hp - (q.temp || 0) || dist3(u, p) - dist3(u, q))[0];
+}
 /* Is there a ceiling right above? */
 const rayWorldUp = (u) => rayWorld(u.x, u.y + 4, u.z, 0, 1, 0, 14) < 13.5;
 function botStep(u, dt) {
@@ -23157,13 +23174,16 @@ function botStep(u, dt) {
     else if (!u.ground) {
       /* nothing in reach: keep a bit of height and come down on the point */
       i.jump = prey && ready ? above < 30 && u.stam > 0.04 : !!prey && above < 9 && u.stam > 0.45;
-      if (ready && prey && above > (u.lastHurt > t - 1.2 ? 5 : 11) && dist3(u, prey) < 64 && t > (ai.swoopT || 0)) {
-        ai.swoopT = t + 0.25;
-        setAim(u, prey.x, prey.cy, prey.z);
-        useAbility(u, 'Q');
+      if (ready && t > (ai.swoopT || 0)) {
+        ai.swoopT = t + 0.2;
+        const mark = owlMark(u);
+        if (mark) {
+          setAim(u, mark.x, mark.cy, mark.z);
+          useAbility(u, 'Q');
+        }
       }
-    } else if (prey && ready && u.stam > 0.55 && dist3(u, prey) < 72 && !rayWorldUp(u) && Math.random() < dt * 2.6) i.jump = i.jumpP = true;
-    if (u.ult >= u.h.X.cost && prey && dist3(u, prey) < 24 && !(u.nado > t) && Math.random() < dt * 2) useAbility(u, 'X');
+    } else if (prey && ready && u.stam > 0.45 && dist3(u, prey) < 80 && !rayWorldUp(u) && Math.random() < dt * 4.5) i.jump = i.jumpP = true;
+    if (u.ult >= u.h.X.cost && prey && !(u.nado > t) && Math.random() < dt * 3 && Math.random() < BOT_RULES.owlnado.want(readFight(u, prey))) useAbility(u, 'X');
   } else if (u.h.P.k === 'glide' && !u.ground) {
     /* bots climb a little to shoot from above, then glide */
     i.jump = !!prey && u.y < prey.y + 16 && u.vy < -4 && t - (u.flapT || 0) > 0.28;
@@ -33559,9 +33579,9 @@ const Owl = {
       const c = new Geo(),
         root = new THREE.Group();
       /* one foot: a scaly leg, three toes ahead and one behind, all with hooked claws */
-      c.cyl('#d8b876', 0, 0.5, 0.62, 0.17, 1.2, 50);
-      for (let i = 0; i < 5; i++) c.tor('#a8803a', 0, 0.2 + i * 0.16, 0.26 + i * 0.19, 0.17, 0.12, -40);
-      c.sph('#7f664f', 0, 1.0, 1.2, 0.42, 0.42, 0.6);
+      c.cyl('#d8b876', 0, -0.5, 0.62, 0.17, 1.2, 130);
+      for (let i = 0; i < 5; i++) c.tor('#a8803a', 0, -0.2 - i * 0.16, 0.26 + i * 0.19, 0.17, 0.12, 40);
+      c.sph('#7f664f', 0, -1.0, 1.2, 0.34, 0.34, 0.5);
       c.sph('#c9a04a', 0, 0, 0, 0.22, 0.17, 0.24);
       root.foot = c.build();
       const toe = new Geo();
@@ -33599,14 +33619,14 @@ const Owl = {
     view.talon.root.visible = true;
     for (const { f, toes, arm, s } of view.talon.feet) {
       const got = up && u.loot && (s > 0 || u.loot.n > 1) && Gore.on();
-      f.position.set(s * lerp(0.42, 0.34, k), lerp(-1.3, up ? -0.42 : -0.26, k) + Math.sin(G.t * 21 + s) * 0.012, lerp(-0.7, -1.15, k));
+      f.position.set(s * lerp(0.7, 0.6, k), lerp(-1.3, up ? -0.55 : -0.46, k) + Math.sin(G.t * 21 + s) * 0.012, lerp(-0.8, -1.2, k));
       f.rotation.set(up ? 0.35 : 0.75, s * 0.1, s * -0.08);
       for (const q of toes) q.rotation.x = lerp(0.5 + Math.sin(G.t * 17 + s) * 0.05, -0.75, shut);
       arm.visible = !!got;
       if (got) {
         const geo = rippedLimb(u.loot.hero, 'arm');
         if (arm.geometry !== geo) arm.geometry = geo;
-        arm.position.set(0, -0.15, -0.35);
+        arm.position.set(0, -0.3, -0.3);
         arm.scale.setScalar(1.25);
         arm.rotation.set(1.2 + Math.sin(G.t * 9) * 0.2, 0, s * 1.35 + Math.sin(G.t * 12) * 0.2);
       }
@@ -38883,7 +38903,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 31,
+const PARTY_VERSION = 32,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

@@ -2020,10 +2020,10 @@ const HEROES = {
       k: 'babyOrange',
       name: 'Baby on Board',
       heal: 25,
-      every: 2,
+      every: 2.5,
       range: 32,
       below: 0.5,
-      d: 'A baby capybara rides on his back. Every 2 seconds it throws an orange to a hurt teammate close by, healing 25. It only feeds him when he is below half health.',
+      d: 'A baby capybara rides on his back. Every 2.5 seconds it throws an orange to a hurt teammate close by, healing 25. It only feeds him when he is below half health.',
     },
     Q: {
       k: 'plant',
@@ -2053,10 +2053,10 @@ const HEROES = {
       dur: 5,
       every: 0.04,
       speed: 34,
-      dmg: 30,
+      dmg: 20,
       stun: 0.25,
       safe: 0.4,
-      d: 'For 5 seconds a huge herd of capybaras pours out of your spawn and spreads across the whole map, all the way to the enemy spawn. Each hit does 30 damage and staggers them.',
+      d: 'For 5 seconds a huge herd of capybaras pours out of your spawn and spreads across the whole map, all the way to the enemy spawn. Each hit does 20 damage and staggers them.',
     },
   },
   penguin: {
@@ -2252,7 +2252,7 @@ const HEROES = {
     Q: {
       k: 'pizza',
       name: 'Pizza Party',
-      cd: 10,
+      cd: 8,
       slices: 5,
       fan: 30,
       heal: 80,
@@ -40742,7 +40742,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 45,
+const PARTY_VERSION = 46,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

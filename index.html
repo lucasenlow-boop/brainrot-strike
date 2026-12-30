@@ -1472,25 +1472,25 @@ const HEROES = {
       d: 'Nothing can shove him around or knock him off his feet. Teammates right behind him take 20% less damage.',
     },
     Q: {
-      k: 'tuskSlap',
-      name: 'Tusk Slap',
+      k: 'trunkSmack',
+      name: 'Trunk Smack',
       cd: 8,
-      range: 13,
+      range: 22,
       arc: 140,
       dmg: 75,
       up: 15,
       kb: 50,
-      d: 'Swings his tusks all the way across from one side. Every enemy in the way takes 75 damage and gets slapped sideways. Reaches a bit farther than a punch.',
+      d: 'Stretches out his trunk and whips it all the way across from one side. Every enemy in the way takes 75 damage and gets smacked sideways. It reaches a long way.',
     },
     E: {
       k: 'earShield',
       name: 'Ear Shield',
       cd: 14,
-      dur: 3,
+      dur: 5,
       cut: 0.8,
       slow: 0.3,
       again: 'Close',
-      d: 'His ears pop open like a pair of doors for 3 seconds. He only takes 20% of any damage, and his ears catch bullets for whoever is behind him. He walks slower and cannot shoot, but he can still slap. Press again to close them early.',
+      d: 'His ears pop open like a pair of doors for up to 5 seconds. He only takes 20% of any damage, and his ears catch bullets for whoever is behind him. He walks slower and cannot shoot, but he can still smack. Press again to close them whenever you want.',
     },
     X: {
       k: 'hose',
@@ -15664,9 +15664,9 @@ class Unit {
       flung: null /* kicked through the air */,
       again: {} /* second parts of abilities that are waiting for the key */,
       ears: 0 /* his ears are open until then */,
-      tuskAt: -9,
-      tuskN: -1,
-      tuskHit: null,
+      smackAt: -9,
+      smackN: -1,
+      smackHit: null,
       wet: 0 /* soaked until then */,
       chill: 0,
       chillT: 0,
@@ -19468,34 +19468,6 @@ function behind(u, e) {
     return;
   }
 }
-/* Water that is thin at the trunk and wide at the far end. The length is 1, so it can be stretched. */
-const jetGeo = once(() => {
-  const g = new Geo();
-  for (let i = 0; i < 9; i++) {
-    const a = i * 0.698,
-      out = i % 3 ? 0.55 : 0.2;
-    g.cone(
-      ['#ffffff', '#bfeefa', '#6fcbe6'][i % 3],
-      Math.sin(a) * out * 0.8,
-      Math.cos(a) * out * 0.8,
-      0.5,
-      0.42 + (i % 4) * 0.1,
-      1,
-      -90,
-    );
-  }
-  return g.build();
-});
-const jetMat = once(
-  () =>
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-);
 /* ---------- the igloo ----------
    Every block is its own piece with its own health. How many there are in each row, from the ground up. */
 const ICE_ROWS = [16, 16, 16, 12, 8, 1];
@@ -22316,7 +22288,7 @@ function actUnit(u, dt) {
       FX.puff(u.x + Math.cos(u.yaw) * side * 1.1, u.y + u.h1 * 0.95, u.z - Math.sin(u.yaw) * side * 1.1, 1.5, 0.5, '#ffffff', 0.65, 4);
     }
   }
-  if (u.tuskAt > t - TUSK_TIME) IceWall.as(u, () => Tusker.step(u));
+  if (u.smackAt > t - SMACK_TIME) IceWall.as(u, () => Tusker.step(u));
   if (u.wet > t && !u.me && Math.random() < 0.22) FX.burst(u.x + rnd(-0.8, 0.8), u.cy + rnd(-1, 1.6), u.z + rnd(-0.8, 0.8), '#a9e4f6', 1, 2, 0.55, 34);
   if (u.banana > t && Math.random() < 0.35) FX.burst(u.x, u.y + 1.5, u.z, '#ffe14f', 1, 5, 0.5, 8);
   Owl.step(u, dt);
@@ -22671,7 +22643,7 @@ function botThink(u) {
    s is what the bot knows: e its target, d the distance, hurt, low health, travel distance left, and helpers.
    aim is where to look first, when it matters. */
 const BOT_RULES = {
-  tuskSlap: { close: 1, want: (s) => (s.d < 13.5 ? 0.9 : 0), aim: (s) => s.chest },
+  trunkSmack: { close: 1, want: (s) => (s.d < 21 ? 0.85 : 0), aim: (s) => s.chest },
   earShield: { want: (s) => (s.e && s.hurt && s.d < 75 ? (s.low ? 0.85 : s.u.hp < s.u.max * 0.75 ? 0.3 : 0) : 0), aim: (s) => s.chest },
   hose: { close: 1, want: (s) => (s.foes(30) >= 2 ? 0.95 : s.d < 26 ? 0.55 : 0), aim: (s) => s.chest },
   barrier: { want: (s) => (s.e && s.d < 85 && (s.hurt || s.onPoint) ? 0.7 : 0), aim: (s) => s.chest },
@@ -23487,7 +23459,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
   ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed', 'lidUp', 'lidHp'],
-  ...['sharp', 'nado', 'nadoGore', 'snatchAt', 'swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt', 'wingL', 'wingR', 'ears', 'tuskAt', 'tuskN', 'wet'],
+  ...['sharp', 'nado', 'nadoGore', 'snatchAt', 'swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt', 'wingL', 'wingR', 'ears', 'smackAt', 'smackN', 'wet'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -26062,7 +26034,7 @@ function earnGunXp(id, amount) {
 /* ==================== MENUS ==================== */
 /* ---------- icons ---------- */
 const IC = {
-  tuskSlap: 'M3 5c1 8 7 13 16 12M3 5c4 1 6 4 8 6M19 17l-4-3M19 17l-5 2M14 4c3 1 5 3 6 6M17 2c2 1 4 3 5 5',
+  trunkSmack: 'M3 4c0 7 3 12 9 13 4 1 7-1 8-5M7 4c0 5 2 8 6 9 2 0 3-1 3-3M16 10c1-1 3 0 4 2M14 4c3 0 5 1 6 3M17 2c2 0 3 1 4 2',
   earShield: 'M12 7c-2-4-9-4-10 1-1 5 3 7 4 11 3 0 5-2 6-5M12 7c2-4 9-4 10 1 1 5-3 7-4 11-3 0-5-2-6-5M12 7v13M6 9c0 2 1 4 2 5M18 9c0 2-1 4-2 5',
   hose: 'M3 6c5 0 6 3 6 7M3 10c2 0 3 1 3 3M11 12l9-6M11 14h11M11 16l9 6',
   barrier: 'M4 5h16v14H4zM4 12h16M10 5v7M15 12v7',
@@ -27158,14 +27130,13 @@ function warmUp() {
   for (const k in CRITTER) show(critterGeo(k), critterMat());
   show(batGeo(), makeGunMat());
   show(BALL, pmat('#ffffff'));
-  show(jetGeo(), jetMat());
   show(iceGeo(1, 0, HEROES.penguin.E.r), iceMat());
   for (let i = 0; i < ICE_PARTS; i++) show(iceWallGeo(i, HEROES.bear.Q.w, HEROES.bear.Q.h).ice, iceWallMat('#ffffff'));
   show(iceBitGeo(), iceBitMat());
   s.add(pawTrail());
-  show(tuskGeo(), ivoryMat());
+  s.add(Water.make(false));
   show(bigEarGeo(1), animalMat());
-  show(tuskArcGeo(), tuskArcMat());
+  show(smackArcGeo(), smackArcMat());
   show(funnelGeo(), funnelMat(1));
   for (const map of [RedEyes.dot()]) s.add(new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false })));
   s.add(snowLook(5, 5));
@@ -32087,11 +32058,10 @@ const PawSwipe = {
 </script>
 <script>
 /* ==================== THE ELEPHANT ====================
-   Tusks that sweep across, ears that open like a pair of doors, and a trunk that sprays the whole street. */
-const TUSK_TIME = 0.56,
-  IVORY = { root: '#b99a68', mid: '#efe3c4', tip: '#fffaf0' };
+   A trunk that whips across and sprays the whole street, and ears that open like a pair of doors. */
+const SMACK_TIME = 0.62;
 /* A bent tube with rings of skin around it. Give it new points and it bends. inner: a hole at the end. */
-function bendyTube({ steps = 26, around = 12, colors, rings = 0, inner = false, fur = 0 }) {
+function bendyTube({ steps = 26, around = 12, colors, rings = 0, inner = false, fur = 0, old = 0 }) {
   const rows = steps + 1 + (inner ? 3 : 1),
     g = new THREE.BufferGeometry(),
     P = new THREE.BufferAttribute(new Float32Array(rows * around * 3), 3),
@@ -32105,7 +32075,15 @@ function bendyTube({ steps = 26, around = 12, colors, rings = 0, inner = false, 
       const k = Math.min(1, i / steps) * (tones.length - 1),
         a = Math.min(tones.length - 2, Math.floor(k)),
         c = i > steps && inner ? hole[i - steps - 1] : tones[a].map((v, n) => lerp(v, tones[a + 1][n], k - a)),
-        crease = i <= steps && rings ? 1 - 0.2 * Math.pow(Math.abs(Math.cos((i / steps) * rings * Math.PI)), 8) : 1;
+        /* old skin: deep folds that wander, blotches, and paler underneath */
+        spot = i * 0.07,
+        turn = (j / around) * 6.2832,
+        bent = old ? (noise3(Math.cos(turn) * 1.3 + 5, Math.sin(turn) * 1.3 + 5, spot * 2) - 0.5) * 1.1 : 0,
+        crease =
+          i <= steps && rings
+            ? (1 - (old ? 0.5 : 0.2) * Math.pow(Math.abs(Math.cos(((i / steps) * rings + bent) * Math.PI)), 8)) *
+              (old ? 0.72 + 0.5 * noise3(Math.cos(turn) * 2.4 + 9, Math.sin(turn) * 2.4 + 9, spot * 4) : 1)
+            : 1;
       C.set(
         c.map((v) => v * crease),
         (i * around + j) * 3,
@@ -32156,17 +32134,6 @@ function bendyTube({ steps = 26, around = 12, colors, rings = 0, inner = false, 
   };
   return g;
 }
-/* One tusk, pointing forward and curling up. It is 1 long. */
-const tuskGeo = once(() =>
-  bendyTube({ steps: 22, around: 14, colors: [IVORY.root, IVORY.mid, IVORY.mid, IVORY.tip] }).bend([
-    [0, 0, 0.06, 0.105],
-    [0, -0.1, -0.2, 0.1],
-    [0, -0.13, -0.5, 0.082],
-    [0, -0.05, -0.78, 0.052],
-    [0, 0.13, -1, 0.012],
-  ]),
-);
-const ivoryMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.02 });
 /* One big ear, spread out flat to the side. It starts at the head and is about 3 wide and 4 tall.
    side 1 is his right. The front is pink skin with veins, and the rim is wavy. */
 const _bigEar = {};
@@ -32253,8 +32220,8 @@ const nearEar = once(() =>
     return g;
   }),
 );
-/* The white blur that follows the tusks around, flat over the ground. */
-const tuskArcGeo = once(() => {
+/* The white blur that follows the trunk around, flat over the ground. */
+const smackArcGeo = once(() => {
   const P = [],
     K = [],
     I = [],
@@ -32277,7 +32244,7 @@ const tuskArcGeo = once(() => {
   g.setIndex(I);
   return g;
 });
-const tuskArcMat = () =>
+const smackArcMat = () =>
   new THREE.ShaderMaterial({
     uniforms: { head: { value: 0 }, fade: { value: 1 } },
     transparent: true,
@@ -32288,16 +32255,280 @@ const tuskArcMat = () =>
       'uniform float head,fade;varying vec2 k_;void main(){float b=head-k_.x;if(b<0.||b>.5)discard;gl_FragColor=vec4(1.,.97,.88,fade*.6*pow(1.-b*2.,1.6)*pow(k_.y,.7));}',
   });
 
+/* ---------- the water ----------
+   Everything the water does is worked out on the graphics card. Water that left the trunk a moment ago keeps flying the way
+   it was going, so the whole stream bends when he turns. Streams for the body of it, then drops, then mist. */
+const WATER_LANES = 7,
+  WATER_PAST = 10,
+  WATER_FLY = 0.34 /* seconds from the trunk to the far end */;
+const WATER_PATH = `
+uniform vec3 past[${WATER_PAST}];uniform vec2 aims[${WATER_PAST}];uniform float far[${WATER_LANES}];uniform float now,wide,power,range;
+float h1(float n){return fract(sin(n*91.345)*47453.5453);}
+/* where the water of one lane is after flying for part s of the way */
+vec3 waterAt(float lane,float s,vec2 off,out vec3 way){
+  float q=clamp(s,0.,.999)*float(${WATER_PAST - 1});int i=int(q);float f=q-float(i);
+  vec3 o=past[0];vec2 a=aims[0];
+  for(int k=0;k<${WATER_PAST - 1};k++)if(k==i){o=mix(past[k],past[k+1],f);a=mix(aims[k],aims[k+1],f);}
+  float turn=a.x+(lane/float(${WATER_LANES - 1})*2.-1.)*wide+off.x,up=a.y+.07+off.y;
+  way=vec3(-sin(turn)*cos(up),sin(up),-cos(turn)*cos(up));
+  vec3 p=o+way*s*range;p.y-=s*s*4.2;way.y-=s*8.4/range;way=normalize(way);return p;
+}
+float reach(float lane){int i=int(lane+.5);for(int k=0;k<${WATER_LANES};k++)if(k==i)return far[k]/range;return 1.;}`;
+const WATER_NOISE = `
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
+float fbm2(vec2 p){return n2(p)*.55+n2(p*2.1+7.)*.29+n2(p*4.3+3.)*.16;}`;
+const waterUniforms = () => ({
+  past: { value: Array.from({ length: WATER_PAST }, () => V3(0, 0, 0)) },
+  aims: { value: Array.from({ length: WATER_PAST }, () => new THREE.Vector2()) },
+  far: { value: Array(WATER_LANES).fill(1) },
+  now: { value: 0 },
+  wide: { value: 0.5 },
+  power: { value: 0 },
+  range: { value: 34 },
+  mine: { value: 0 },
+});
+/* long bendy tubes, one for each lane */
+const streamGeo = once(() => {
+  const P = [],
+    I = [],
+    LONG = 44,
+    ROUND = 12;
+  for (let l = 0; l < WATER_LANES; l++)
+    for (let i = 0; i <= LONG; i++)
+      for (let j = 0; j <= ROUND; j++) {
+        if (i < LONG && j < ROUND) {
+          const n = P.length / 3;
+          I.push(n, n + 1, n + ROUND + 1, n + 1, n + ROUND + 2, n + ROUND + 1);
+        }
+        P.push(l, i / LONG, j / ROUND);
+      }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex(I);
+  return g;
+});
+const streamMat = (uniforms) =>
+  new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `${WATER_PATH}${WATER_NOISE}
+varying vec3 vN,vV;varying vec3 vK;
+void main(){
+  float lane=position.x,s=position.y*min(1.,reach(lane))*power,a=position.z*6.28318;
+  vec3 way,p=waterAt(lane,s,vec2(sin(now*11.+lane*2.3-s*9.)*.035*s,cos(now*9.+lane*1.7-s*8.)*.03*s),way);
+  vec3 side=normalize(cross(way,vec3(0.,1.,0.))),up=cross(side,way);
+  float lump=n2(vec2(position.y*7.-now*15.+lane*5.,a*.6+lane*3.));
+  float r=mix(.17,2.35,pow(s,.82))*(.62+.75*lump);
+  vN=side*cos(a)+up*sin(a);
+  p+=side*cos(a)*r*1.2+up*sin(a)*r*.7;
+  vec4 v=viewMatrix*vec4(p,1.);vV=normalize(cameraPosition-p);vK=vec3(s,position.z,lane);
+  gl_Position=projectionMatrix*v;
+}`,
+    fragmentShader: `uniform float now,mine;${WATER_NOISE}
+varying vec3 vN,vV;varying vec3 vK;
+void main(){
+  float s=vK.x,round_=abs(vK.y*2.-1.),y=s*34.;
+  /* streaks that race along the water, much longer than they are wide */
+  vec2 q=vec2(round_*(3.+s*7.)+vK.z*11.,y*.42-now*30.);
+  float n=fbm2(q),fine=fbm2(q*vec2(2.7,2.1)+31.);
+  float rip=mix(.2,.64,smoothstep(.0,.9,s)),body=smoothstep(rip,rip+.2,n*.7+fine*.36);
+  float rim=1.-abs(dot(normalize(vN),normalize(vV)));
+  float foam=smoothstep(.47,.7,fine*.62+n*.42+s*.16),glint=pow(smoothstep(.5,.95,n2(q*vec2(1.6,.8)+9.)),3.);
+  vec3 c=mix(vec3(.09,.26,.31),vec3(.5,.72,.78),rim*.8+n*.4);
+  c=mix(c,vec3(.93,.98,1.),foam*.92);c+=vec3(1.,.98,.9)*glint*.5;
+  float a=body*(.2+rim*.34+foam*.5+glint*.3)*smoothstep(1.,.75,s)*smoothstep(-.02,.05,s)*mix(1.,smoothstep(.0,.42,1.-rim),smoothstep(.05,.3,s)); /* no hard outline */
+  a*=mix(1.,.62,mine);
+  if(a<.01)discard;
+  gl_FragColor=vec4(c,min(a,.92));
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`,
+  });
+/* flat little squares that always face you, stretched the way they fly */
+const waterBits = (count) => {
+  const g = new THREE.InstancedBufferGeometry(),
+    seeds = new Float32Array(count * 4);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = hash3(i, 5, 11);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4));
+  g.instanceCount = count;
+  return g;
+};
+const dropsGeo = once(() => waterBits(950)),
+  mistGeo = once(() => waterBits(70));
+const bitsMat = (uniforms, mist) =>
+  new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `attribute vec4 seed;${WATER_PATH}
+varying vec2 vUv_;varying vec3 vK;
+void main(){
+  float speed=${mist ? '1.5' : '(1.7+seed.z*1.3)'},life=now*speed+seed.y,ph=fract(life),turn=floor(life);
+  float lane=floor(fract(seed.x+turn*.37)*${WATER_LANES}.),r1=h1(seed.w*7.+turn),r2=h1(seed.z*13.+turn*1.7),r3=h1(seed.x*17.+turn*2.3);
+  vec2 off=(vec2(r1,r2)-.5)*vec2(.36,.5)*(.4+ph*.6);
+  float s=ph*min(1.,reach(lane))*(.82+r3*.2)*power;
+  vec3 way,p=waterAt(lane,s,off,way);p.y-=s*s*r2*r3*8.;
+  vec4 v=viewMatrix*vec4(p,1.);
+  ${
+    mist
+      ? 'float size=mix(.5,3.7,s)*(.7+r1*.7);v.xy+=position.xy*size;vK=vec3(smoothstep(.08,.4,ph)*(1.-smoothstep(.7,1.,ph)),r1,r2);'
+      : `vec3 way2,p2=waterAt(lane,max(0.,s-.018-.02*r3),off,way2);p2.y-=(s-.03)*(s-.03)*r2*r3*8.;
+  vec4 w=viewMatrix*vec4(p2,1.);vec2 d=v.xy/-v.z-w.xy/-w.z;float l=length(d);d=l>1e-5?d/l:vec2(0.,1.);
+  float thick=mix(.06,.2,r1*r1)*(1.+s*1.1),long_=thick+min(1.1,distance(v.xyz,w.xyz)*.45);
+  /* round when you look along it, long when you see it from the side */
+  long_=mix(thick*1.3,long_,smoothstep(.0,.05,l));
+  v.xy+=d*position.y*long_+vec2(-d.y,d.x)*position.x*thick;vK=vec3(smoothstep(0.,.06,ph)*(1.-smoothstep(.88,1.,ph)),r1,r2);`
+  }
+  vUv_=position.xy;gl_Position=projectionMatrix*v;if(power<.05||-v.z<.6)gl_Position=vec4(2.,2.,2.,1.);
+}`,
+    fragmentShader: mist
+      ? `uniform float now,mine;varying vec2 vUv_;varying vec3 vK;${WATER_NOISE}
+void main(){
+  float d=length(vUv_),n=fbm2(vUv_*1.6+vK.yz*20.+now*.7),a=smoothstep(1.,.1,d+(n-.5)*.7)*vK.x*mix(.17,.075,mine);
+  if(a<.004)discard;gl_FragColor=vec4(.84,.94,.98,a);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`
+      : `varying vec2 vUv_;varying vec3 vK;
+void main(){
+  /* clear in the middle, bright on the upper edge, like a real drop */
+  float d=length(vUv_);if(d>1.)discard;
+  float edge=smoothstep(.35,.95,d),shine=smoothstep(.55,.0,length(vUv_-vec2(-.25,.35)));
+  vec3 c=mix(vec3(.3,.62,.74),vec3(.9,.98,1.),clamp(edge*.55+shine+vK.y*.3,0.,1.));
+  gl_FragColor=vec4(c,vK.x*(.45+shine*.5+edge*.2)*smoothstep(1.,.82,d));
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`,
+  });
+/* What is left on the ground: a thin, dark, shiny puddle. */
+const puddleArt = once(() =>
+  [1, 2, 3].map((n) =>
+    paintTexture(256, (c, s) => {
+      const blob = (k, x, y) => {
+        c.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * 6.2832,
+            r = s * k * (0.34 + 0.05 * Math.sin(a * 3 + n * 2) + 0.035 * Math.sin(a * 5 + n * 5) + 0.02 * Math.sin(a * 9 + n));
+          c.lineTo(s / 2 + x * s + Math.cos(a) * r, s / 2 + y * s + Math.sin(a) * r);
+        }
+        c.closePath();
+      };
+      c.filter = 'blur(3px)';
+      blob(1.12, 0, 0);
+      c.fillStyle = 'rgba(28,44,54,.34)';
+      c.fill();
+      blob(1, 0, 0);
+      const g = c.createLinearGradient(0, 0, s, s);
+      g.addColorStop(0, 'rgba(150,205,225,.55)');
+      g.addColorStop(0.5, 'rgba(48,92,112,.5)');
+      g.addColorStop(1, 'rgba(120,180,205,.5)');
+      c.fillStyle = g;
+      c.fill();
+      c.filter = 'blur(2px)';
+      c.strokeStyle = 'rgba(240,252,255,.75)';
+      c.lineWidth = s * 0.012;
+      c.beginPath();
+      c.arc(s * 0.46, s * 0.47, s * 0.24, 3.5, 4.7);
+      c.stroke();
+      c.filter = 'none';
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7 + n,
+          r = s * (0.41 + 0.05 * hash3(i, n, 2));
+        c.beginPath();
+        c.arc(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r, s * (0.008 + 0.018 * hash3(i, n, 4)), 0, 6.3);
+        c.fillStyle = 'rgba(110,170,195,.6)';
+        c.fill();
+      }
+    }),
+  ),
+);
+const Water = {
+  make(mine) {
+    const uniforms = waterUniforms(),
+      m = new THREE.Group();
+    uniforms.mine.value = mine ? 1 : 0;
+    [
+      [mistGeo(), bitsMat(uniforms, true)],
+      [streamGeo(), streamMat(uniforms)],
+      [dropsGeo(), bitsMat(uniforms, false)],
+    ].forEach(([geo, mat], i) => {
+      const part = new THREE.Mesh(geo, mat);
+      part.frustumCulled = false;
+      part.renderOrder = 4 + i;
+      m.add(part);
+    });
+    m.u = uniforms;
+    m.past = [];
+    m.throwAway = () => m.children.forEach((c) => c.material.dispose());
+    return m;
+  },
+  /* at is the end of the trunk. The oldest water is at the back of the list. */
+  aim(m, at, yaw, pitch, wide, range) {
+    const t = G.t,
+      U = m.u,
+      list = m.past;
+    if (list.length) yaw = list[0].yaw + angDiff(yaw, list[0].yaw);
+    list.unshift({ t, at, yaw, pitch });
+    while (list.length > 2 && list[list.length - 2].t < t - WATER_FLY) list.pop();
+    for (let i = 0, k = 0; i < WATER_PAST; i++) {
+      const want = t - (i / (WATER_PAST - 1)) * WATER_FLY;
+      while (k < list.length - 2 && list[k + 1].t > want) k++;
+      const a = list[k],
+        b = list[k + 1] || a,
+        f = a === b ? 0 : clamp((a.t - want) / (a.t - b.t || 1), 0, 1);
+      U.past.value[i].set(...a.at.map((v, n) => lerp(v, b.at[n], f)));
+      U.aims.value[i].set(lerp(a.yaw, b.yaw, f), lerp(a.pitch, b.pitch, f));
+    }
+    U.now.value = t % 500;
+    U.wide.value = wide;
+    U.range.value = range;
+    /* how far each stream gets before it runs into something */
+    m.ends = m.ends || [];
+    for (let l = 0; l < WATER_LANES; l++) {
+      const y = yaw + ((l / (WATER_LANES - 1)) * 2 - 1) * wide,
+        up = pitch + 0.02,
+        d = [-Math.sin(y) * Math.cos(up), Math.sin(up), -Math.cos(y) * Math.cos(up)],
+        far = Math.max(1.5, Math.min(range, rayWorld(...at, ...d, range)));
+      U.far.value[l] = lerp(U.far.value[l], far, 0.4);
+      m.ends[l] = { x: at[0] + d[0] * far, y: at[1] + d[1] * far, z: at[2] + d[2] * far, hit: far < range - 0.5 };
+    }
+  },
+  splash(u, m) {
+    const e = pick(m.ends);
+    if (e.hit) {
+      FX.burst(e.x, e.y, e.z, pick(['#e9fbff', '#bfe9f6', '#ffffff']), 5, 13, 0.4, 34);
+      if (Math.random() < 0.3) FX.puff(e.x, e.y, e.z, rnd(1.6, 2.8), 0.4, '#eefaff', 0.4, 1);
+    }
+    /* and what falls short lands on the ground */
+    const o = m.past[0].at,
+      k = Math.sqrt(rnd(0.12, 0.95)),
+      x = lerp(o[0], e.x, k) + rnd(-1.5, 1.5),
+      z = lerp(o[2], e.z, k) + rnd(-1.5, 1.5),
+      y = groundY(x, u.y + 2, z);
+    if (Math.abs(y - u.y) > 5) return;
+    FX.burst(x, y + 0.2, z, '#d8f4fc', 3, 8, 0.35, 34);
+    if (!(m.wetT > G.t)) {
+      m.wetT = G.t + 0.2;
+      FX.ring(x, y, z, rnd(1, 1.9), '#e4f8ff', 0.4, 0.4);
+      floorPicture(u, x, y, z, rnd(1.7, 3.4), pick(puddleArt()), 6, 0.85);
+    }
+  },
+};
 const Tusker = {
-  is: (u) => u.h.Q.k === 'tuskSlap',
+  is: (u) => u.h.Q.k === 'trunkSmack',
   /* how far through the sweep he is, or -1 */
   at(u) {
-    const q = (G.t - (u.tuskAt ?? -9)) / TUSK_TIME;
+    const q = (G.t - (u.smackAt ?? -9)) / SMACK_TIME;
     return q >= 0 && q < 1 ? q : -1;
   },
   busy: (u) => Tusker.is(u) && Tusker.at(u) >= 0,
   spraying: (u) => u.h.X.k === 'hose' && !!u.cast?.timer && !u.dead,
-  /* where the tusks point, from 0 on the side they start to 1 on the other */
+  /* where the trunk points, from 0 on the side they start to 1 on the other */
   sweep: (q) => smooth(clamp((q - 0.24) / 0.42, 0, 1)),
   /* a springy 0 to 1 that shoots past the end a little, for ears that pop open */
   pop(o, open, dt) {
@@ -32311,20 +32542,34 @@ const Tusker = {
     return s.x;
   },
 
-  /* ---------- the tusks ---------- */
-  slap(u, a) {
-    u.tuskN = u.tuskN === 1 ? -1 : 1;
-    u.tuskAt = G.t;
-    u.tuskHit = new Set();
+  /* ---------- the smack ---------- */
+  /* The trunk at one moment, as points in front of him. The end is always a little late, so it cracks like a whip.
+     long is how far it stretches, and hang are the points it starts from and goes back to. */
+  whip(u, q, { long, fat, root, rise, hang }) {
+    const out = smooth(clamp(q / 0.2, 0, 1)) * (1 - smooth(clamp((q - 0.74) / 0.26, 0, 1))),
+      N = hang.length;
+    return hang.map((h, i) => {
+      const k = i / (N - 1),
+        way = u.smackN * lerp(-1.3, 1.3, this.sweep(q - k * k * 0.13)),
+        /* it pulls in at the sides and stretches in the middle */
+        l = long * k * lerp(0.72, 1, Math.cos(way * 0.9)),
+        p = [root[0] - Math.sin(way) * l, root[1] + rise(k), root[2] - Math.cos(way) * l, fat(k)];
+      return h.map((v, n) => lerp(v, p[n], out));
+    });
+  },
+  smack(u, a) {
+    u.smackN = u.smackN === 1 ? -1 : 1;
+    u.smackAt = G.t;
+    u.smackHit = new Set();
     SND.play('heavySwing', u.me ? undefined : u.x, u.z, 1.2, { pitch: 0.8 });
     SND.play('cry_elephant', u.me ? undefined : u.x, u.z, 0.45, { pitch: 1.5 });
     if (u.me) {
-      CamFeel.lean.hit(u.tuskN * -3);
+      CamFeel.lean.hit(u.smackN * -3);
       return true;
     }
-    const mat = tuskArcMat(),
-      m = new THREE.Mesh(tuskArcGeo(), mat);
-    m.scale.set(a.range * u.tuskN, 1, a.range);
+    const mat = smackArcMat(),
+      m = new THREE.Mesh(smackArcGeo(), mat);
+    m.scale.set(a.range * u.smackN, 1, a.range);
     m.rotation.y = u.yaw;
     m.renderOrder = 6;
     addZone(null, {
@@ -32332,10 +32577,10 @@ const Tusker = {
       x: u.x,
       y: u.y + 3.4,
       z: u.z,
-      dur: TUSK_TIME * 1.2,
+      dur: SMACK_TIME * 1.2,
       end: () => mat.dispose(),
       step(z) {
-        const q = (G.t - z.born) / TUSK_TIME;
+        const q = (G.t - z.born) / SMACK_TIME;
         m.position.set(u.x, u.y + 3.4, u.z);
         mat.uniforms.head.value = Tusker.sweep(q) * 1.02;
         mat.uniforms.fade.value = 1 - clamp((q - 0.6) / 0.5, 0, 1);
@@ -32343,24 +32588,24 @@ const Tusker = {
     });
     return true;
   },
-  /* everyone gets hit the moment the tusks reach them */
+  /* everyone gets hit the moment the trunk reaches them */
   step(u) {
     const q = this.at(u);
-    if (q < 0.24 || !u.tuskHit) return;
+    if (q < 0.24 || !u.smackHit) return;
     const a = u.h.Q,
       half = a.arc / 2,
       now = lerp(-half, half, this.sweep(q)),
       [fx, fz] = [-Math.sin(u.yaw), -Math.cos(u.yaw)];
     for (const e of enemies(u)) {
-      if (e.safe || u.tuskHit.has(e)) continue;
+      if (e.safe || u.smackHit.has(e)) continue;
       const dx = e.x - u.x,
         dz = e.z - u.z,
         d = Math.hypot(dx, dz),
-        /* degrees from the side the tusks come from */
-        turn = angDiff(Math.atan2(-dx, -dz), u.yaw) * 57.3 * u.tuskN;
+        /* degrees from the side the trunk comes from */
+        turn = angDiff(Math.atan2(-dx, -dz), u.yaw) * 57.3 * u.smackN;
       if (d - e.r > a.range || Math.abs(e.cy - u.cy) > 6 || (d > 2.5 && (Math.abs(turn) > half || turn > now + 12)) || !canSee(u, e)) continue;
-      u.tuskHit.add(e);
-      const dir = [fx * 0.55 + fz * u.tuskN, 0, fz * 0.55 - fx * u.tuskN];
+      u.smackHit.add(e);
+      const dir = [fx * 0.55 + fz * u.smackN, 0, fz * 0.55 - fx * u.smackN];
       damage(e, a.dmg, u, { kind: 'melee', gun: a.name, dir, tear: 0.5 });
       if (!e.dead) push(e, dir[0], dir[2], a.up, a.kb);
       SND.play('thwack', u.me || e.me ? undefined : e.x, e.z, 1.3, { pitch: 0.8 });
@@ -32432,7 +32677,7 @@ const Tusker = {
           const x = P.getX(i),
             y = P.getY(i),
             z = P.getZ(i);
-          if (z > -1.62 * k || y > 4.95 * k) continue;
+          if (z > (y > 4.55 * k ? -1.62 : -1.36) * k || y > 4.95 * k) continue; /* the back of it hides under his chin */
           for (const [a, b, c, r] of line)
             if (Math.hypot(x - a, y - b, z - c) < r + loose) {
               gone[i] = 1;
@@ -32471,7 +32716,7 @@ const Tusker = {
         if (m.out) g.add(new THREE.Mesh(geo, m.out));
         return g;
       },
-      t = { mat, ears: [], tusks: [], trunk: null };
+      t = { mat, ears: [], trunk: null };
     m.mats.push(mat);
     for (const s of [1, -1]) {
       const e = both(bigEarGeo(s));
@@ -32479,19 +32724,13 @@ const Tusker = {
       e.side = s;
       m.body.add(e);
       t.ears.push(e);
-      /* in a group, because bare meshes in here get swapped for the simple model far away */
-      const f = new THREE.Group(),
-        tooth = new THREE.Mesh(tuskGeo(), (t.ivory = t.ivory || ivoryMat()));
-      tooth.castShadow = true;
-      f.add(tooth);
-      f.position.set(s * 0.55, up(4.5), -1.35);
-      f.rotation.set(0.1, s * -0.22, s * -0.25);
-      m.body.add(f);
-      t.tusks.push(f);
     }
-    t.tube = bendyTube({ steps: 30, around: 12, colors: ['#7a787e', '#7a787e', '#85797c'], rings: 15, inner: true, fur: -0.7 });
+    t.tube = bendyTube({ steps: 48, around: 14, colors: ['#7a787e', '#7a787e', '#85797c'], rings: 19, inner: true, fur: -0.7 });
     t.trunk = both(t.tube);
     for (const c of t.trunk.children) c.frustumCulled = false;
+    /* covers the spot where the old one came out */
+    const chin = new THREE.Mesh(new Geo().sph('#7f7d83', 0, up(4.42), -1.33, 0.62, 0.8, 0.5).build(), mat);
+    t.trunk.add(chin);
     m.body.add(t.trunk);
     return (m.tusker = t);
   },
@@ -32515,6 +32754,20 @@ const Tusker = {
       return [x * gk, y0 + (y - y0) * gk, NECK_Z + (z - NECK_Z) * gk, r * gk];
     });
   },
+  /* the smack on his own body: it stretches most of the way to whoever it can hit */
+  reach(u, q) {
+    return this.whip(u, q, {
+      long: u.h.Q.range * 0.86,
+      fat: (k) => lerp(0.62, 0.42, k) * (k > 0.9 ? 1.25 : 1),
+      root: [0, 5, -1.25],
+      rise: (k) => -2.1 * Math.sin(Math.min(1, k * 1.25) * 1.57) + Math.max(0, k - 0.8) * 3.4,
+      hang: this.hung(),
+    });
+  },
+  hung: once(() => {
+    const [k, y0] = GROW.elephant;
+    return Tusker.HANG.map(([x, y, z, r]) => [x * k, y0 + (y - y0) * k, NECK_Z + (z - NECK_Z) * k, r * k]);
+  }),
   wear(u, m, dt) {
     const a = animOf(u),
       open = u.ears > G.t && !u.dead,
@@ -32536,14 +32789,9 @@ const Tusker = {
       e.rotation.set(0, s * (lerp(-1.35, 0.06, k) + flap), s * lerp(-0.25, 0.06, k));
       e.scale.setScalar(lerp(0.45, 1, clamp(k, 0, 1.15)));
     });
-    this.swap(m, a.trunkK > 0.01 && !off);
-    t.trunk.visible = !!m.trunkOff && a.trunkK > 0;
-    if (t.trunk.visible) t.tube.bend(this.aim(u, smooth(a.trunkK)));
-    const big = q < 0 ? 0 : Math.min(smooth(clamp(q / 0.2, 0, 1)), 1 - smooth(clamp((q - 0.72) / 0.28, 0, 1)));
-    for (const f of t.tusks) {
-      f.visible = big > 0.02 && !off;
-      f.scale.set(1.6 + big * 1.5, 1.6 + big * 1.5, 1 + big * 3.6);
-    }
+    this.swap(m, (a.trunkK > 0.01 || q >= 0) && !off);
+    t.trunk.visible = !!m.trunkOff;
+    if (t.trunk.visible) t.tube.bend(q >= 0 && !spray ? this.reach(u, q) : this.aim(u, smooth(a.trunkK)));
   },
   /* his whole body winds up and whips around */
   pose(u, m, a) {
@@ -32551,25 +32799,25 @@ const Tusker = {
     if (q >= 0) {
       const back = smooth(clamp(q / 0.22, 0, 1)) * (1 - this.sweep(q)),
         done = this.sweep(q) * (1 - smooth(clamp((q - 0.7) / 0.3, 0, 1)));
-      m.tilt.rotation.y += u.tuskN * (done * 1.05 - back * 0.95);
-      m.tilt.rotation.x -= 0.22 * Math.sin(q * Math.PI);
-      m.tilt.rotation.z -= u.tuskN * 0.16 * (done - back);
+      m.tilt.rotation.y += u.smackN * (done * 0.5 - back * 0.5);
+      m.tilt.rotation.x -= 0.1 * Math.sin(q * Math.PI);
+      m.tilt.rotation.z -= u.smackN * 0.12 * (done - back);
     }
     if (u.ears > G.t) m.tilt.rotation.x -= 0.1;
     if (this.spraying(u)) m.tilt.rotation.x += 0.12 + Math.sin(G.t * 40) * 0.008;
   },
 
   /* ---------- in front of his own eyes ---------- */
-  /* The points come in first and the long part follows, then they drop out of view: time, x, y, z, tilt, turn, roll.
-     This is from the right, the other side is mirrored. The thick ends always stay off the screen. */
-  PATH: [
-    [0, 3.5, -0.55, -0.9, 0, 0.75, 0],
-    [0.22, 2.75, -0.3, -0.9, 0.04, 0.92, -0.1],
-    [0.42, 1.75, -0.36, -0.9, 0.05, 1.2, -0.06],
-    [0.62, 0.98, -0.56, -0.9, 0.04, 1.46, 0.06],
-    [0.8, 0.5, -1.05, -0.85, 0, 1.6, 0.14],
-    [1, 0.2, -1.9, -0.8, 0, 1.7, 0.2],
-  ],
+  /* Up close it comes up from under his eyes, off to one side, and whips across. */
+  near(u, q) {
+    return this.whip(u, q, {
+      long: 2.75,
+      fat: (k) => lerp(0.235, 0.125, Math.pow(k, 0.7)) * (k > 0.9 ? 1.2 : 1),
+      root: [0, -0.74, -0.36],
+      rise: (k) => 0.52 * Math.sin(Math.min(1, k * 1.15) * 1.57) + Math.max(0, k - 0.75) * 0.7,
+      hang: [0, 1, 2, 3, 4, 5].map((i) => [u.smackN * 0.5, -1.15 - i * 0.05, -0.4 - i * 0.12, 0.2]),
+    });
+  },
   first(view, u, dt) {
     const mine = this.is(u);
     if (!mine) {
@@ -32583,27 +32831,18 @@ const Tusker = {
     if (!view.tusker) {
       if (!open && !spray && q < 0) return;
       const root = new THREE.Group(),
-        v = { root, ears: [], tusks: new THREE.Group(), k: 0 };
+        v = { root, ears: [], k: 0 };
       for (const s of [1, -1]) {
         const e = new THREE.Mesh(nearEar()[s > 0 ? 0 : 1], view.skin);
         e.side = s;
         v.ears.push(e);
         root.add(e);
       }
-      const ivory = ivoryMat();
-      ivory.color.set('#b9ab90');
-      for (const s of [1, -1]) {
-        const f = new THREE.Mesh(tuskGeo(), ivory);
-        f.position.set(0, s * 0.17, s * 0.1);
-        f.rotation.set(s * 0.05, 0, s > 0 ? -0.35 : 0.25);
-        f.scale.set(1.35, 1.35, 2.6);
-        v.tusks.add(f);
-      }
       v.streak = clawStreaks();
-      v.tube = bendyTube({ steps: 30, around: 16, colors: ['#4c4a4f', '#4c4a4f', '#554b4d'], rings: 14, inner: true, fur: -0.7 });
+      v.tube = bendyTube({ steps: 130, around: 22, colors: ['#3f3b3a', '#433f3e', '#4d4341'], rings: 34, old: 1, inner: true, fur: -0.7 });
       v.trunk = new THREE.Mesh(v.tube, view.skin);
       v.trunk.frustumCulled = false;
-      root.add(v.tusks, v.streak, v.trunk);
+      root.add(v.streak, v.trunk);
       view.scene.add(root);
       view.tusker = v;
     }
@@ -32620,8 +32859,9 @@ const Tusker = {
       e.scale.setScalar(0.3);
     }
     v.k = clamp(v.k + (spray ? 6 : -5) * dt, 0, 1);
-    v.trunk.visible = v.k > 0.01;
-    if (v.trunk.visible) {
+    v.trunk.visible = v.k > 0.01 || q >= 0;
+    if (q >= 0 && !spray) v.tube.bend(this.near(u, q));
+    else if (v.trunk.visible) {
       const c = smooth(v.k),
         t = G.t,
         down = (1 - c) * 0.75,
@@ -32634,39 +32874,33 @@ const Tusker = {
         [w(3), -0.35 - down, -1.95, 0.13 * (1 + Math.max(0, Math.sin(t * 24 - 3)) * 0.12)],
       ]);
     }
-    v.tusks.visible = q >= 0;
     v.streak.visible = false;
     if (q < 0) return;
-    this.swing(u, q, v.tusks);
     this.streak(u, v, q);
   },
-  swing(u, q, into) {
-    const [x, y, z, tilt, turn, roll] = swingAt(this.PATH, q),
-      s = u.tuskN;
-    into.position.set(s * x, y, z);
-    into.rotation.set(tilt, s * turn, s * roll, 'YXZ');
-    into.updateMatrix();
-    return into;
-  },
-  ghost: new THREE.Object3D(),
   streak(u, v, q) {
     const fade = clamp((q - 0.22) / 0.1, 0, 1) * (1 - clamp((q - 0.55) / 0.3, 0, 1)),
       s = v.streak;
     s.visible = fade > 0.01;
     if (!s.visible) return;
-    s.material.uniforms.fade.value = fade * 0.5;
+    s.material.uniforms.fade.value = fade * 0.4;
     s.material.uniforms.tint.value.set('#fff6e2');
     const at = s.geometry.attributes.position,
-      spots = [V3(0.06, 0.44, -2.45), V3(0.02, 0.2, -2), V3(-0.04, -0.12, -2.65), V3(0, -0.28, -2.1)],
-      line = spots.map(() => []);
+      line = [0, 1, 2, 3].map(() => []);
+    /* soft lines of wind behind the end of it */
     for (let i = 0; i <= CLAW_TAIL; i++) {
-      this.swing(u, Math.max(0.05, q - i * 0.012), this.ghost);
-      spots.forEach((p, c) => line[c].push(p.clone().applyMatrix4(this.ghost.matrix)));
+      const p = this.near(u, Math.max(0.1, q - i * 0.011));
+      line.forEach((l, c) => {
+        const a = p[c < 2 ? 5 : 4],
+          b = p[c < 2 ? 4 : 3],
+          k = c % 2 ? 0.45 : 0.05;
+        l.push(V3(lerp(a[0], b[0], k), lerp(a[1], b[1], k) + (c % 2 ? 0.09 : -0.07), lerp(a[2], b[2], k) - 0.02));
+      });
     }
     line.forEach((dots, c) => {
       for (let i = 0; i <= CLAW_TAIL; i++) {
         const a = dots[i],
-          wide = (c % 2 ? 0.07 : 0.035) * (1 - (i / CLAW_TAIL) * 0.8),
+          wide = 0.022 * (1 - (i / CLAW_TAIL) * 0.8),
           n = (c * (CLAW_TAIL + 1) + i) * 2;
         at.setXYZ(n, a.x, a.y - wide, a.z);
         at.setXYZ(n + 1, a.x, a.y + wide, a.z);
@@ -32677,39 +32911,36 @@ const Tusker = {
 };
 /* ---------- the elephant's abilities ---------- */
 Object.assign(AB, {
-  tuskSlap: (u, a) => Tusker.slap(u, a),
+  trunkSmack: (u, a) => Tusker.smack(u, a),
   earShield(u, a) {
     Tusker.open(u, a.dur);
     SND.play('cry_elephant', u.me ? undefined : u.x, u.z, 0.7, { pitch: 0.75 });
-    offer(u, a, a.dur, () => (u.ears = G.t), { wait: 0.4 });
+    offer(u, a, a.dur, () => (u.ears = G.t), { wait: 0.12 });
     return true;
   },
-  /* Five streams side by side, so it covers the whole street. */
   hose(u, a) {
     let tick = 0,
       last = G.t,
       noise = 0;
-    const fan = new THREE.Group(),
-      jets = [-1, -0.5, 0, 0.5, 1].map((k) => {
-        const m = new THREE.Mesh(jetGeo(), jetMat());
-        m.k = k;
-        fan.add(m);
-        return m;
-      });
+    const start = G.t,
+      water = Water.make(u.me);
     addZone(u, {
-      shape: fan,
+      shape: water,
       x: 0,
       y: 0,
       z: 0,
       r: 0,
-      dur: a.dur,
+      dur: a.dur + 0.4,
       step(c) {
-        fan.position.set(0, 0, 0);
-        if (!u.cast?.timer) c.gone = 1;
-      },
-      end() {
+        /* the last of it still flies on after he stops */
+        if (u.cast?.timer) return;
+        c.offT = c.offT || G.t;
+        water.u.now.value = G.t % 500;
+        water.u.power.value = clamp(1 - (G.t - c.offT) / 0.22, 0, 1);
         if (u.ears > G.t + 0.15) u.ears = G.t + 0.15;
+        if (G.t - c.offT > 0.22) c.gone = 1;
       },
+      end: () => water.throwAway(),
     });
     Tusker.open(u, a.dur);
     u.again.E = null;
@@ -32721,43 +32952,12 @@ Object.assign(AB, {
         const dt = G.t - last,
           pitch = clamp(u.pitch, -0.7, 0.8),
           flat = Math.cos(pitch),
-          ahead = u.me ? 3.1 : 4.2,
-          x = u.x - Math.sin(u.yaw) * flat * ahead,
-          y = u.eyeY - (u.me ? 0.62 : 0.3) + Math.sin(pitch) * ahead,
-          z = u.z - Math.cos(u.yaw) * flat * ahead,
-          wide = rad(a.ang / 2) * 0.86;
+          ahead = u.me ? 2.6 : 4.2,
+          at = [u.x - Math.sin(u.yaw) * flat * ahead, u.eyeY - (u.me ? 0.62 : 0.3) + Math.sin(pitch) * ahead, u.z - Math.cos(u.yaw) * flat * ahead];
         last = G.t;
-        for (const jet of jets) {
-          const yaw = u.yaw + jet.k * wide + Math.sin(G.t * 9 + jet.k * 5) * 0.05,
-            up = pitch + 0.03 + Math.sin(G.t * 7 + jet.k * 9) * 0.03,
-            dx = -Math.sin(yaw) * Math.cos(up),
-            dy = Math.sin(up),
-            dz = -Math.cos(yaw) * Math.cos(up),
-            far = Math.min(a.range, rayWorld(x, y, z, dx, dy, dz, a.range)),
-            thick = 0.3 + far * 0.036;
-          jet.position.set(x, y, z);
-          jet.lookAt(x + dx, y + dy, z + dz);
-          jet.scale.set(thick, thick, far);
-          jet.rotateZ(G.t * 9 + jet.k);
-          for (let i = 0; i < 2; i++) {
-            const w = far * 0.13,
-              k = rnd(0.7, 1.1);
-            FX.fly(
-              ...[x, y, z],
-              x + dx * far * k + rnd(-w, w),
-              y + dy * far * k + rnd(-w, w) * 0.6,
-              z + dz * far * k + rnd(-w, w),
-              pick(['#7fd4ec', '#c9f1fb', '#ffffff', '#4fb9dc']),
-              0.12 + far * 0.007,
-            );
-          }
-          /* it breaks up into mist, and splashes where it lands */
-          if (Math.random() < 0.4) {
-            const run = rnd(0.45, 1);
-            FX.puff(x + dx * far * run, y + dy * far * run, z + dz * far * run, 1 + run * 2.4, 0.32, '#dff6fc', 0.4, 0.3);
-          }
-          if (Math.random() < 0.3) FX.puff(x + dx * far, y + dy * far, z + dz * far, rnd(2.5, 4.5), 0.5, '#dff6fc', 0.45, 1);
-        }
+        water.u.power.value = clamp((G.t - start) / 0.28, 0.02, 1);
+        Water.aim(water, at, u.yaw, pitch, rad(a.ang / 2) * 0.88, a.range);
+        if (Math.random() < 0.75) Water.splash(u, water);
         if ((noise -= dt) <= 0) {
           noise = 0.42;
           SND.play('hose', u.me ? undefined : u.x, u.z, 1.2);
@@ -32783,7 +32983,8 @@ Object.assign(AB, {
           e.wet = G.t + a.wet;
           if (!bite) continue;
           damage(e, a.dps * tick, u, { kind: 'ability', gun: a.name });
-          FX.burst(e.x, e.cy, e.z, '#c9f1fb', 5, 12, 0.4);
+          FX.burst(e.x, e.cy, e.z, '#e2f8ff', 9, 15, 0.45, 34);
+          FX.puff(e.x, e.cy, e.z, 2.2, 0.35, '#eefaff', 0.35, 1);
         }
         if (bite) tick = 0;
       },
@@ -39672,7 +39873,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 37,
+const PARTY_VERSION = 38,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

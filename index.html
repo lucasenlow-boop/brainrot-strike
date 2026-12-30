@@ -2049,7 +2049,7 @@ const HEROES = {
     X: {
       k: 'stampede',
       name: 'Capybara Stampede',
-      cost: 2200,
+      cost: 3000,
       dur: 5,
       every: 0.04,
       speed: 34,
@@ -16353,6 +16353,9 @@ function falloff(g, d) {
   return lerp(1, g.fm, (d - g.fs) / (g.fe - g.fs));
 }
 /* Send one bullet and report what it hit. */
+const OWL_BOT_MISS = 0.35,
+  OWL_BOT_HEAD = 0.12, /* how often he goes for the head */
+  owlSniper = (u) => u.bot && u.hero === 'owl' && !!u.gun.scoped;
 function traceBullet(u, g, spread) {
   const turn = Math.random() * 6.283,
     off = spread * Math.sqrt(Math.random()),
@@ -16360,8 +16363,20 @@ function traceBullet(u, g, spread) {
     pitch = u.pitch + Math.sin(turn) * off,
     flat = Math.cos(pitch),
     straight = [-Math.sin(yaw) * flat, Math.sin(pitch), -Math.cos(yaw) * flat],
-    dir = g.does.homing ? homeIn(u, g, [u.x, u.eyeY, u.z], straight) : straight,
+    owlMiss = owlSniper(u) && Math.random() < OWL_BOT_MISS;
+  let dir = g.does.homing ? homeIn(u, g, [u.x, u.eyeY, u.z], straight) : straight,
     b = shootRay(u, u.x, u.eyeY, u.z, ...dir, g.range);
+  /* a bot owl was far too good with a sniper: some shots that would have hit go just past instead */
+  if (owlMiss && b.hit) {
+    const side = Math.random() < 0.5 ? -1 : 1,
+      far = Math.max(b.d, 4),
+      wide = b.hit.r + rnd(0.7, 1.8);
+    for (let i = 0; i < 6 && b.hit; i++) {
+      const y = yaw + (i % 2 ? -side : side) * Math.atan((wide + i * 0.9) / far);
+      dir = [-Math.sin(y) * flat, Math.sin(pitch), -Math.cos(y) * flat];
+      b = shootRay(u, u.x, u.eyeY, u.z, ...dir, g.range);
+    }
+  }
   b.dir = dir;
   b.at = [u.x + dir[0] * b.d, u.eyeY + dir[1] * b.d, u.z + dir[2] * b.d];
   bounce(u, g, b);
@@ -16444,6 +16459,7 @@ function fire(u) {
   const wait = 60 / g.rpm + (g.burst && !u.burstN ? g.pause : 0);
   u.nextShot = Math.max(u.nextShot, G.t - 0.02) + wait / fireSpeed(u, g);
   if (!(Math.random() < g.does.lucky)) u.ammo[u.slot] -= g.shells || 1;
+  if (u.ai && owlSniper(u)) u.ai.headshot = Math.random() < OWL_BOT_HEAD; /* picks again for every shot */
   u.lastShot = G.t;
   u.shots = (u.shots || 0) + 1;
   u.invis = 0;
@@ -23216,7 +23232,7 @@ function botThink(u) {
     const ready = best && ai.last?.who === best;
     ai.react = t + D.react * rnd(0.8, 1.4) * (ready ? 0.45 : 1);
     ai.lined = ready ? t - D.settle : t;
-    ai.headshot = Math.random() < D.head * 3;
+    ai.headshot = Math.random() < (owlSniper(u) ? OWL_BOT_HEAD : D.head * 3);
     ai.lowShot = Math.random() < 0.22;
   }
   ai.seen = !!best;
@@ -40550,7 +40566,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 42,
+const PARTY_VERSION = 43,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

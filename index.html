@@ -2039,7 +2039,7 @@ const HEROES = {
       k: 'bubble',
       name: 'Sleepy Bubble',
       cd: 12,
-      v: 28,
+      v: 35,
       life: 3,
       r: 11,
       dmg: 40,
@@ -23516,7 +23516,7 @@ const BOT_RULES = {
   oak: { want: (s) => (s.pain(24) > 170 ? 0.9 : s.foes(30) >= 2 ? 0.75 : 0), aim: (s) => s.feet },
   plant: { want: (s) => (s.pain(13) > 35 ? 0.8 : s.onPoint && s.e ? 0.3 : 0), pitch: -1.1 },
   hook: { want: (s) => (s.d > 9 && s.d < 58 ? 0.75 : 0), aim: (s) => lead(s, 105) },
-  bubble: { want: (s) => (s.e && s.d > 5 && s.d < 55 ? 0.7 : 0), aim: (s) => lead(s, 28) },
+  bubble: { want: (s) => (s.e && s.d > 5 && s.d < 55 ? 0.7 : 0), aim: (s) => lead(s, 35) },
   stampede: { want: (s) => (s.foes(60) >= 2 ? 0.9 : s.e ? 0.4 : 0) },
   copter: { close: 1, want: (s) => (s.d < 18 ? 0.85 : s.pain(24) > 200 ? 0.6 : 0) },
   fishCannon: {
@@ -40742,7 +40742,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 44,
+const PARTY_VERSION = 45,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

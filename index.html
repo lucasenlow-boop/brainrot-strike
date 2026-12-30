@@ -1585,7 +1585,7 @@ const HEROES = {
       k: 'killHeal',
       name: 'Fresh Meat',
       heal: 40,
-      d: 'Every kill heals her for 40 and gets Pounce ready again right away. Her melee is three fast paw swipes: right, left, then both for 60. They hit everyone in front of her, leave gashes, and make them bleed. Hit the same arm or leg twice and it comes off, up to two per enemy.',
+      d: 'Every kill heals her for 40 and gets Claw Rip ready again right away. Her melee is three fast paw swipes: right, left, then both for 60. They hit everyone in front of her, leave gashes, and make them bleed. Hit the same arm or leg twice and it comes off, up to two per enemy.',
     },
     Q: {
       k: 'dash',
@@ -1601,14 +1601,19 @@ const HEROES = {
     },
     E: {
       k: 'maul',
-      name: 'Pounce',
-      cd: 13,
-      dist: 17,
-      dmg: 40,
-      bites: 3,
-      heal: 25,
+      name: 'Claw Rip',
+      cd: 10,
+      dist: 14,
+      time: 0.18,
+      range: 9,
+      arc: 120,
+      dmg: 90,
+      tear: 1.4,
+      bleed: 14,
+      bleedTime: 4,
+      heal: 50,
       finish: 0.2,
-      d: 'Leaps on someone, pins them down, and bites 3 times for 40 each. Every bite heals her for 25. Anyone under 20% health gets finished off.',
+      d: 'Lunges forward and rakes everyone in front of her with her claws for 90. It leaves gashes, makes them bleed for 14 a second for 4 seconds, and takes an arm or leg off most enemies, up to two per enemy. Nobody gets pinned. Hitting anyone heals her for 50, and anyone under 20% health gets finished off.',
     },
     X: {
       k: 'headhunt',
@@ -1721,8 +1726,9 @@ const HEROES = {
       flaps: 40,
       rest: 3,
       airRest: Infinity /* he only gets it back on the ground */,
+      snatchGlide: 1 /* he can only glide after a snatch, until he lands */,
       bonus: 0,
-      d: 'Hold jump to fly, his wings flap by themselves. Let go to soar where you look: level glides a long way, down is a fast dive, and pulling up trades speed for height. Tap jump twice in the air to drop straight down, and tap once more to fly again. Stamina only comes back on the ground.',
+      d: 'Hold jump to fly, his wings flap by themselves. Let go and he drops. Only after a Snatch can he glide, until he lands: let go to soar where you look, down for a fast dive, up to trade speed for height. Stamina only comes back on the ground.',
     },
     Q: {
       k: 'snatch',
@@ -15686,6 +15692,7 @@ class Unit {
       sharp: 0,
       glideV: 0,
       glideP: 0,
+      canGlide: 0,
       drop: false,
       tapT: -9,
       pingT: 0,
@@ -18904,40 +18911,20 @@ const AB = {
     return true;
   },
   maul(u, a) {
+    if (!armsLeft(u)) {
+      if (u.me) SND.play('no');
+      return false;
+    }
     const [x, , z] = u.dir(),
       l = Math.hypot(x, z) || 1,
-      time = 0.22,
-      v = a.dist / time;
-    u.dash = {
-      t: G.t + time,
-      vx: (x / l) * v,
-      vz: (z / l) * v,
-      /* pins them down and bites */
-      touch(e) {
-        let n = 0;
-        e.downSafe = 0;
-        knockDown(e, 0.5 + a.bites * 0.25);
-        u.cast = {
-          t: G.t + a.bites * 0.25,
-          step() {
-            if (n >= a.bites || G.t < this.t - (a.bites - n) * 0.25 || e.dead) return;
-            n++;
-            damage(e, e.hp < e.max * a.finish ? 999 : a.dmg, u, {
-              kind: 'melee',
-              gun: a.name,
-              tear: 1.6,
-              dir: [e.x - u.x, 0, e.z - u.z],
-            });
-            heal(u, a.heal, u);
-            SND.play('bite', e.x, e.z);
-            if (u.me) ev('swing', 'fist', 0.2);
-          },
-          f() {},
-        };
-      },
-    };
+      v = a.dist / a.time,
+      /* one big swipe when she gets there, and nobody is held */
+      swipe = () => IceWall.as(u, () => clawRip(u, a));
+    u.dash = { t: G.t + a.time, vx: (x / l) * v, vz: (z / l) * v, rip: 1, touch: swipe, land: swipe };
+    u.meleeT = G.t + 0.5;
+    PawSwipe.start(u, 2, 1);
+    FX.burst(u.x, u.y + 0.4, u.z, '#d8c3a2', 12, 12, 0.45, 30);
     SND.play('cry_' + u.hero, u.x, u.z, 0.8, { pitch: 1.6 });
-    if (u.me) ev('swing', 'fist');
     return true;
   },
   headhunt(u, a) {
@@ -22075,7 +22062,7 @@ function moveUnit(u, dt) {
     if (u.ground && t - u.landT > u.h.P.keep) u.hops = 0;
   }
   /* a bird tucks his wings and drops: tap jump twice in the air. One more tap opens them again */
-  if (u.h.P.auto) {
+  if (u.h.P.auto && !u.h.P.snatchGlide) {
     if (u.drop && (u.ground || u.dive || u.dash || u.nado > t || u.off || u.dead || u.kb > t)) u.drop = false;
     if (i.jumpP && !u.bot && !u.ground && !u.held && !u.cast && !u.dive && !u.dash && !u.off && !(u.nado > t)) {
       if (u.drop) {
@@ -22144,8 +22131,8 @@ function moveUnit(u, dt) {
   if (u.h.P.k === 'glide') {
     /* hurt wings hold less air */
     const fall = u.h.P.fall / Math.max(0.4, wingPower(u));
-    if (i.jump && !u.drop && u.vy < -fall && !u.off && Wings.left(u)) u.vy = -fall;
-    else if (u.h.P.auto && !u.drop && !(u.glideV > 0) && !i.crouch && !u.ground && !u.off && !u.dash && !u.dive && Wings.left(u)) u.vy = Math.max(u.vy, u.h.P.wings ? -fall : -u.h.P.sink);
+    if (i.jump && !u.drop && u.vy < -fall && !u.off && Wings.left(u) && (!u.h.P.snatchGlide || u.canGlide || u.stam >= 1 / u.h.P.flaps)) u.vy = -fall;
+    else if (u.h.P.auto && (!u.h.P.snatchGlide || u.canGlide) && !u.drop && !(u.glideV > 0) && !i.crouch && !u.ground && !u.off && !u.dash && !u.dive && Wings.left(u)) u.vy = Math.max(u.vy, u.h.P.wings ? -fall : -u.h.P.sink);
     if (t - (u.flapT || 0) > 0.6) u.stam = Math.min(1, u.stam + dt / (u.ground ? u.h.P.rest : u.h.P.airRest));
   }
   if (u.h.P.k === 'climb' && i.jump && u.wall > t && u.climb < u.h.P.time && !u.held) {
@@ -22231,7 +22218,7 @@ function moveUnit(u, dt) {
     u.climb = 0;
     if (!was) u.landT = t;
     if (u.glideV > 0 && fall < -u.h.P.soar.crash) Owl.crash(u, Math.max(-fall, u.glideV));
-    u.glideV = 0;
+    u.glideV = u.canGlide = 0;
     if (!was && fall < -30) {
       SND.play('land', u.me ? undefined : u.x, u.z, Math.min(1, -fall / 70));
       if (u.me) ev('landed', Math.min(1, -fall / 90));
@@ -22263,6 +22250,23 @@ function moveUnit(u, dt) {
     if (by && t - at < 4) kill(u, by, { gun: 'A long fall', fell: 1 });
     else kill(u, null, {});
   }
+}
+/* Claw Rip landing: everybody in front gets opened up. */
+function clawRip(u, a) {
+  const c = u.h.claws;
+  let hit = 0;
+  for (const e of enemies(u)) {
+    if (e.safe || !inFront(u, e, a.range, a.arc / 2) || !canSee(u, e)) continue;
+    const l = Math.hypot(e.x - u.x, e.z - u.z) || 1,
+      dir = [(e.x - u.x) / l, 0, (e.z - u.z) / l],
+      whole = legsLeft(e) + armsLeft(e) > LIMBS.length - c.most;
+    u.swipeHit = 1;
+    damage(e, e.hp < e.max * a.finish ? 999 : a.dmg, u, { kind: 'melee', gun: a.name, tear: whole ? a.tear : 0.001, part: clawPart(u, e), dir });
+    makeBleed(u, e, a.name, a);
+    PawSwipe.cut(u, e, 2, dir);
+    hit++;
+  }
+  if (hit) heal(u, a.heal, u);
 }
 /* Claws out while bursting past people. */
 function scratch(u, c) {
@@ -22804,7 +22808,7 @@ const BOT_RULES = {
   rake: { close: 1, want: (s) => (s.d < 9.5 ? 0.95 : 0), aim: (s) => s.chest },
   whiteout: { close: 1, want: (s) => (s.foes(36) >= 2 ? 0.9 : s.d < 22 ? 0.35 : 0) },
   dash: { leap: 25, want: (s) => (s.hurt ? 0.45 : s.e ? (s.d > 25 ? 0.35 : 0.15) : s.left > 40 ? 0.25 : 0) },
-  maul: { leap: 17, close: 1, want: (s) => (s.d < 18 ? 0.9 : 0), aim: (s) => s.chest },
+  maul: { leap: 14, close: 1, want: (s) => (s.d < 16 ? 0.9 : 0), aim: (s) => s.chest },
   headhunt: { close: 1, want: (s) => (s.d < 55 ? 0.8 : 0), aim: (s) => s.chest },
   launch: { want: (s) => (s.hurt ? 0.5 : s.e && s.d < 70 ? 0.3 : 0) },
   bomb: { want: (s) => (s.d > 9 && s.d < 95 ? 0.75 : 0), aim: (s) => lob(s, 88, 9, 55) },
@@ -23171,6 +23175,7 @@ function botStep(u, dt) {
     const above = prey ? u.y - prey.y : 0,
       ready = u.cds.Q.n > 0;
     if (u.nado > t || u.dash) i.jump = false;
+    else if (!u.ground && !hasFloor(u.x, u.y, u.z)) i.jump = true;
     else if (!u.ground) {
       /* nothing in reach: keep a bit of height and come down on the point */
       i.jump = prey && ready ? above < 30 && u.stam > 0.04 : !!prey && above < 9 && u.stam > 0.45;
@@ -26194,7 +26199,7 @@ const IC = {
   rake: 'M5 4c2 5 2 10-1 16M10 3c2 6 2 12-1 18M15 4c2 5 2 10-1 16M20 6c1 4 1 8-1 12',
   whiteout: 'M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3',
   dash: 'M3 8h8M2 12h10M3 16h8M13 5l8 7-8 7',
-  maul: 'M3 7c6 2 12 2 18 0-1 3-2 5-3 5l-2-2-2 3-2-3-2 3-2-3-2 2c-1 0-2-2-3-5M5 19c5-3 9-3 14 0',
+  maul: 'M4 7c7 1 11 5 12 13M9 4c7 1 10 5 11 12M3 12c4 1 7 4 8 9',
   headhunt: 'M2 3c6 4 14 4 20 0-1 4-2 6-4 8l-2-4-2 4-2-4-2 4-2-4-2 4C4 9 3 7 2 3M12 13a4 4 0 0 1 4 4v2l-2 1v2h-4v-2l-2-1v-2a4 4 0 0 1 4-4',
   launch: 'M12 20V5M6 10l6-7 6 7M5 21h14',
   bomb: 'M12 3c4 0 7 6 7 11a7 7 0 01-14 0c0-5 3-11 7-11M8 13l3 2 2-3 3 3',
@@ -29496,7 +29501,7 @@ const AllFours = {
   pose(u, m, a, dt) {
     const t = G.t,
       hunting = u.frenzy > t,
-      want = hunting || u.prowl > t || (u.dash && !u.dash.arc && u.hero === 'cheetah');
+      want = hunting || u.prowl > t || (u.dash && !u.dash.arc && !u.dash.rip && u.hero === 'cheetah');
     a.quad = clamp((a.quad || 0) + (want ? 10 : -6) * dt, 0, 1);
     if (!a.quad) {
       if (m.headIs === 'loose') {
@@ -29623,7 +29628,7 @@ const Characters = {
   /* ---------- reactions ---------- */
   struck(t, amount, o) {
     if (amount > 4 && !o.flatten && !t.me) Wounds.add(t, o, amount);
-    if ((o.gun === 'Claws' || o.gun === 'Sprint Burst') && o.kind === 'melee' && !t.me) Gashes.add(t, o);
+    if ((o.gun === 'Claws' || o.gun === 'Sprint Burst' || o.gun === 'Claw Rip') && o.kind === 'melee' && !t.me) Gashes.add(t, o);
     const a = animOf(t),
       dir = o.dir || [0, 0, 0],
       hard = clamp(amount / 40, 0.15, 1.6),
@@ -31853,7 +31858,8 @@ const Gashes = {
 };
 const PawSwipe = {
   /* which: 0 right, 1 left, 2 both */
-  start(u, which) {
+  start(u, which, big) {
+    u.swipeBig = !!big;
     u.swipeAt = G.t;
     u.swipeN = which;
     u.swipeHit = 0;
@@ -31889,11 +31895,12 @@ const PawSwipe = {
     });
   },
   /* how far this paw is through a swipe, or -1 */
+  time: (u) => PAW_TIME * (u.swipeBig ? 1.7 : 1),
   at(u, side) {
-    const q = (G.t - (u.swipeAt ?? -9)) / PAW_TIME;
+    const q = (G.t - (u.swipeAt ?? -9)) / this.time(u);
     return q >= 0 && q < 1.25 && u.lastShot < u.swipeAt && (u.swipeN === 2 || (u.swipeN ? -1 : 1) === side) ? q : -1;
   },
-  busy: (u) => !!u.h.claws && G.t - (u.swipeAt ?? -9) < PAW_TIME * 1.15 && G.t >= u.swipeAt && u.lastShot < u.swipeAt,
+  busy: (u) => !!u.h.claws && G.t - (u.swipeAt ?? -9) < PawSwipe.time(u) * 1.15 && G.t >= u.swipeAt && u.lastShot < u.swipeAt,
   /* The whole attack. Hits everybody in front, the third one hits hardest. */
   attack(u) {
     const c = u.h.claws,
@@ -32013,9 +32020,14 @@ const PawSwipe = {
     /* after the swipe the paw drops away below the screen */
     const drop = clamp((q - 0.85) / 0.4, 0, 1);
     p.visible = true;
-    p.scale.setScalar(0.64);
+    p.scale.setScalar(u.swipeBig ? 0.74 : 0.64);
     p.position.set(p.side * (x + both), y - drop * 0.7, z + drop * 0.2);
     p.rotation.set(lerp(0.75, -0.35, clamp(k, 0, 1)), p.side * lerp(0.25, 0.5, k), p.side * lerp(-0.75, 1.05, clamp(k, 0, 1)));
+    if (u.swipeBig) {
+      const c = clamp(k, 0, 1);
+      p.position.set(p.side * lerp(0.9, 0.5, c), lerp(0.3, -0.56, c) - drop * 0.7, -1.4 - Math.sin(c * Math.PI) * 0.12);
+      p.rotation.set(lerp(1.05, 0.45, c), p.side * lerp(0.35, 0.15, c), p.side * lerp(-0.45, 0.25, c));
+    }
     return true;
   },
   addTrail(view, side) {
@@ -33243,8 +33255,9 @@ function snatchArm(u, a, e, high) {
   if (arms.length) u.loot = { hero: e.hero, n: arms.length, until: G.t + 1.7 };
   if (u.me && arms.length) ev('toast', arms.length > 1 ? 'Both arms!' : 'Got an arm');
   if (u.me || e.me) ev('shakeAt', G.me.x, G.me.z, 0.6);
-  /* and straight back up to where it is safe */
+  /* and straight back up to where it is safe, gliding again until he lands */
   u.snatchAt = G.t;
+  u.canGlide = 1;
   u.vy = Math.sqrt(2 * CFG.gravity * a.up);
   u.vx = -dir[0] * 8;
   u.vz = -dir[2] * 8;
@@ -33437,7 +33450,7 @@ const Owl = {
     const t = G.t,
       i = u.input,
       a = u.h.P.soar;
-    if (!a || u.bot || u.ground || u.drop || i.jump || i.crouch || u.off || u.cast || u.nado > t || u.kb > t || (!(u.glideV > 0) && u.vy > 3)) {
+    if (!a || !u.canGlide || u.bot || u.ground || u.drop || i.jump || i.crouch || u.off || u.cast || u.nado > t || u.kb > t || (!(u.glideV > 0) && u.vy > 3)) {
       u.glideV = 0;
       return false;
     }
@@ -38903,7 +38916,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 32,
+const PARTY_VERSION = 33,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

@@ -1806,9 +1806,13 @@ const HEROES = {
       every: 0.4,
       drop: 120,
       cut: 0.25,
-      slow: 1.04 /* how fast he moves while hauling somebody, next to a normal walk */,
+      hold: 1,
+      full: 0.8 /* seconds to a full charge */,
+      far: 38 /* how far a full pounce goes, and how long it takes */,
+      air: 0.52,
+      slow: 1.3 /* how fast he moves while hauling somebody, next to a normal walk */,
       again: 'Let go',
-      d: 'Lunges and bites someone by the neck, then drags them wherever he goes for 2 seconds while biting for 130 in total. He takes 25% less damage while he does it, but 120 damage makes him let go. If the bites kill them, he tears their throat out.',
+      d: 'Tap for a quick lunge, or hold to charge a long pounce of up to 38 studs. Bites whoever he lands on by the neck, then drags them wherever he goes for 2 seconds while biting for 130 in total. He takes 25% less damage while he does it, but 120 damage makes him let go. If the bites kill them, he tears their throat out.',
     },
     X: {
       k: 'manEater',
@@ -1824,7 +1828,7 @@ const HEROES = {
       meal: 90,
       drop: 220,
       see: 70,
-      d: 'His eyes turn red and he goes hunting on all fours for 10 seconds. The enemy team loses their HUD and markers, and their world turns dark and black and white. All they see is his eyes. He is faster, takes 35% less damage, and eats whoever he drags away until only bones are left. Fire or Drag to bite.',
+      d: 'His eyes turn red and he goes hunting on all fours for 10 seconds. The enemy team loses their HUD and markers, and their world turns dark and black and white. All they see is his eyes. He is faster, takes 35% less damage, and eats whoever he drags away until only bones are left. Fire or Drag to pounce, always at full power with no charging.',
     },
   },
   skunk: {
@@ -18608,8 +18612,8 @@ function useAbility(u, k) {
     return false;
   }
   /* some throws are charged by holding the button, see letFly */
-  if (a.hold && u.me && !u.letGo) {
-    if (!u.wind) SND.play('squish');
+  if (a.hold && u.me && !u.letGo && !(u.eater > G.t)) {
+    if (!u.wind) SND.play(a.k === 'drag' ? 'growl' : 'squish', undefined, undefined, 0.8);
     u.wind = u.wind || G.t;
     return false;
   }
@@ -19409,6 +19413,7 @@ const AB = {
     });
     /* pulls someone through the air to right in front of him, and says how long it takes */
     function yank(e) {
+      if (e.team !== u.team) endCopter(e);
       const x = u.x - Math.sin(u.yaw) * 5 - e.x,
         z = u.z - Math.cos(u.yaw) * 5 - e.z,
         T = clamp(Math.hypot(x, z) / 70, 0.18, 0.75);
@@ -21963,7 +21968,7 @@ function moveUnit(u, dt) {
   if (u.storm > t || u.nado > t) sp *= u.h.X.fast || 1;
   if (u.h.P.auto && !u.ground) sp *= 1 + u.h.P.fast;
   if (u.near) sp *= 1.1;
-  const wantC = i.crouch && !u.held ? 1 : 0;
+  const wantC = i.crouch && !u.held && !(u.prowl > t) ? 1 : 0;
   if (wantC || !u.crouch || !hitBox(u.x, u.y + 0.1, u.z, u.r * 0.9, u.tall, walkTeam(u)))
     u.crouch = clamp(u.crouch + (wantC ? 1 : -1) * dt * 8, 0, 1);
   if (onFours(u)) u.quad = Math.min(1, u.quad + dt * 6);
@@ -22341,9 +22346,19 @@ function stepUnit(u, dt) {
   Passive.step(u, dt);
   IceWall.as(u, () => actUnit(u, dt));
 }
+/* Stunned, frozen, knocked down, stuck, grabbed or pulled away: the spinning is over for good. */
+function endCopter(u) {
+  if (!(u.copter > G.t)) return;
+  u.copter = 0;
+  FX.ring(u.x, u.cy, u.z, 6, '#ffffff', 0.35);
+  FX.burst(u.x, u.cy + 1, u.z, '#ffe27a', 18, 16, 0.5);
+  SND.play('bonk', u.me ? undefined : u.x, u.z, 1.1, { pitch: 0.8 });
+  if (u.me) ev('toast', 'They stopped your ultimate', '', 'bad');
+}
 function actUnit(u, dt) {
   const t = G.t,
     i = u.input;
+  if (u.copter > t && (u.off || u.snared > t || G.units.some((e) => e.cast?.drag === u))) endCopter(u);
   moveUnit(u, dt);
   if (Net.host && Net.remote(u)) Net.follow(u, dt);
   if (u.dead) return;
@@ -22767,7 +22782,7 @@ const BOT_RULES = {
   launch: { want: (s) => (s.hurt ? 0.5 : s.e && s.d < 70 ? 0.3 : 0) },
   bomb: { want: (s) => (s.d > 9 && s.d < 95 ? 0.75 : 0), aim: (s) => lob(s, 88, 9, 55) },
   bombLine: { want: (s) => (s.d < 120 ? 0.6 : 0), aim: (s) => s.feet },
-  drag: { leap: 15, close: 1, want: (s) => (s.d < 16 ? (s.u.eater > G.t || s.e.hp < s.e.max * 0.75 ? 0.95 : 0.5) : 0), aim: (s) => s.chest },
+  drag: { leap: 15, close: 1, want: (s) => (s.d < (s.u.eater > G.t ? 36 : 30) ? (s.u.eater > G.t || s.e.hp < s.e.max * 0.75 ? 0.95 : 0.5) : 0), aim: (s) => s.chest },
   prowl: { want: (s) => (prowlWhy(s.u, s.e, true) ? 0.7 : 0) },
   snatch: { want: (s) => (!s.u.ground && s.d < 66 && s.u.y > s.e?.y + (s.hurt ? 5 : 11) ? 1 : 0), aim: (s) => s.chest },
   sharpEye: { want: (s) => (s.d > 14 && s.d < 150 ? 0.85 : 0) },
@@ -22944,7 +22959,9 @@ function botAbilities(u, e) {
     const look = rule.aim?.(s);
     if (look) setAim(u, ...look);
     if (rule.pitch) u.pitch = rule.pitch;
-    if (rule.leap && !safeLeap(u, a.k === 'dash', rule.leap)) continue;
+    /* the tiger charges just enough to reach them */
+    if (a.k === 'drag') u.power = u.eater > G.t ? 1 : clamp((s.d - 13) / (a.far - a.dist), 0, 1);
+    if (rule.leap && !safeLeap(u, a.k === 'dash', a.k === 'drag' ? lerp(a.dist, a.far, u.power) : rule.leap)) continue;
     if (!useAbility(u, k)) continue;
     u.ai.castT = G.t + rnd(0.7, 1.3); /* a short gap so they do not dump everything at once */
     return;
@@ -26986,6 +27003,7 @@ function readInput(dt) {
   i.mx = (D('right') ? 1 : 0) - (D('left') ? 1 : 0);
   i.mz = (D('back') ? 1 : 0) - (D('fwd') ? 1 : 0);
   i.jump = D('jump');
+  if (me.prowl > G.t) IN.crouch = false; /* there is no crouching on all fours */
   i.crouch = IN.crouch;
   i.sprint = D('sprint');
   i.fire = D('fire') && G.state !== 'roundEnd' && !Build.on;
@@ -28446,8 +28464,9 @@ const GunView = {
       this.scene.add(this.turd, this.snack);
     }
     const k = u.wind ? clamp((G.t - u.wind) / u.h.E.full, 0, 1) : 0;
-    this.turd.visible = !!u.wind;
-    if (u.wind) {
+    const throwing = u.wind && u.h.E.k === 'poop';
+    this.turd.visible = !!throwing;
+    if (throwing) {
       const shake = k * 0.012;
       this.turd.scale.setScalar(0.085 + k * 0.055);
       this.turd.position.set(-0.36 + rnd(-shake, shake), -0.17 + k * 0.05 + rnd(-shake, shake), -0.95 + k * 0.16);
@@ -28535,7 +28554,7 @@ const GunView = {
     const climbing = Climbing.on(u) && !Climbing.busy(u),
       busy = climbing || onFours(u) || u.nado > G.t || (u.hero === 'owl' && (!!u.dash || G.t - u.snatchAt < 0.9)) || PawSwipe.busy(u) || Claws.busy(u);
     this.robbed = clamp(this.robbed + (busy ? (PawSwipe.busy(u) ? 16 : 9) : u.disarmed > G.t || u.lidUp ? 6 : -4) * dt, 0, 1);
-    this.toss = u.wind ? 0.5 : Math.max(0, this.toss - dt * 3);
+    this.toss = u.wind && u.h.E.k === 'poop' ? 0.5 : Math.max(0, this.toss - dt * 3);
     this.monkeyHands(u, dt);
     this.eagleTips(u, dt);
     Owl.talons(this, u, dt);
@@ -31196,16 +31215,28 @@ Object.assign(AB, {
   drag(u, a) {
     if (!legsLeft(u)) return false;
     if (u.eater > G.t) SND.play('growl', u.me ? undefined : u.x, u.z, 1.1, { pitch: 0.8 });
-    const [x, , z] = u.dir(),
+    /* a tap is the quick lunge. Charged up he leaves the ground, and during his ultimate it is always the longest one */
+    const p = u.eater > G.t ? 1 : clamp(u.power || 0, 0, 1),
+      high = p > 0.2,
+      time = high ? lerp(a.time, a.air, p) : a.time,
+      [x, y, z] = u.dir(),
       l = Math.hypot(x, z) || 1,
-      v = a.dist / a.time;
-    u.prowl = Math.max(u.prowl, G.t + a.time + 0.15);
+      v = (high ? lerp(a.dist, a.far, p) : a.dist) / time;
+    u.power = null;
+    u.wind = 0;
+    if (high) {
+      u.vy = 0.5 * CFG.gravity * time + clamp(y / l, -0.5, 0.6) * v * 0.6;
+      u.ground = false;
+    }
+    u.prowl = Math.max(u.prowl, G.t + time + 0.15);
     u.again.Q = null;
     u.dash = {
-      t: G.t + a.time,
+      t: G.t + time,
+      arc: high ? 1 : 0,
       vx: (x / l) * v,
       vz: (z / l) * v,
       touch(e) {
+        u.vy = Math.min(u.vy, 0);
         u.prowl = Math.max(u.eater, G.t + 0.12);
         if (Net.guest) return; /* the host says who he caught */
         if (e.zombie === 'boss' || e.riding || e.cast?.drag) damage(e, a.bite * 5, u, { kind: 'melee', gun: a.name, dir: [x / l, 0, z / l] });
@@ -33019,6 +33050,7 @@ function snatchArm(u, a, e, high) {
     arms = ['armR', 'armL'].filter((q) => !e.gone[q]).slice(0, both ? 2 : 1);
   if (!Net.guest) for (const q of arms) hurtLimb(e, q, 1e6, dir);
   damage(e, a.dmg, u, { kind: 'melee', gun: a.name, part: arms[0] || 'armR', dir });
+  endCopter(e);
   if (!e.dead) stagger(e, 70, dir);
   clawMarks(e);
   SND.play('tear', e.x, e.z, 1.2);
@@ -38686,7 +38718,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 26,
+const PARTY_VERSION = 27,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

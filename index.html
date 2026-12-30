@@ -2050,13 +2050,13 @@ const HEROES = {
       k: 'stampede',
       name: 'Capybara Stampede',
       cost: 2200,
-      dur: 3,
-      every: 0.05,
+      dur: 5,
+      every: 0.04,
       speed: 34,
       dmg: 30,
       stun: 0.25,
       safe: 0.4,
-      d: 'For 3 seconds a huge herd of capybaras pours out of your spawn and spreads across the whole map, all the way to the enemy spawn. Each hit does 30 damage and staggers them.',
+      d: 'For 5 seconds a huge herd of capybaras pours out of your spawn and spreads across the whole map, all the way to the enemy spawn. Each hit does 30 damage and staggers them.',
     },
   },
   penguin: {
@@ -17642,15 +17642,18 @@ const herdGeo = once(() => {
       l.ball(K, s * 0.45, -0.94, z - 0.09, 0.2, 0.11, 0.28, { k: 0.06 });
       for (let t = -1; t < 2; t++) l.limb(K, [s * 0.45 + t * 0.1, -0.95, z - 0.26], 0.07, [s * 0.45 + t * 0.13, -0.98, z - 0.42], 0.045, 0.03);
     }
-    return fuse([l.mesh(0.09, capyCoat, 0.7)]);
+    return [fuse([l.mesh(0.09, capyCoat, 0.7)]), fuse([l.mesh(0.17, capyCoat, 0.7)])];
   };
   const hat = new Geo();
   hat.sph('#ff8c1a', 0, 3.02, -1.0, 0.24, 0.22, 0.24);
   hat.cyl('#5a3a1a', 0, 3.27, -1.0, 0.025, 0.1);
   hat.sph('#4fae45', 0.1, 3.28, -1.0, 0.13, 0.025, 0.07, 0, 0, 18);
-  const clay = c.mesh(0.1, capyCoat, 0.75);
+  const clay = c.mesh(0.1, capyCoat, 0.75),
+    rough = c.mesh(0.2, capyCoat, 0.75),
+    all = mergeGeo(d, hat);
   /* the plain one, and one that wears an orange */
-  return { body: fuse([clay], d), fancy: fuse([clay], mergeGeo(d, hat)), fore: pair(0.27, 0.1), hind: pair(0.36, -0.16) };
+  /* each is [up close, far away] */
+  return { body: [fuse([clay], d), fuse([rough], d)], fancy: [fuse([clay], all), fuse([rough], all)], fore: pair(0.27, 0.1), hind: pair(0.36, -0.16) };
 });
 const mergeGeo = (a, b) => {
   const g = new Geo();
@@ -17667,7 +17670,7 @@ const herdMats = once(() =>
 );
 /* The dust they kick up. Every cloud is one point, and the graphics card does all the work, so hundreds of them cost one draw. */
 const HerdDust = {
-  N: 1500,
+  N: 2600,
   i: 0,
   make() {
     const g = new THREE.BufferGeometry();
@@ -17751,12 +17754,13 @@ function stampeder(u, a, i) {
       [fore, -0.5],
       [hind, 1.0],
     ].map(([geo, z]) => {
-      const m = new THREE.Mesh(geo, mat);
+      const m = new THREE.Mesh(geo[1], mat);
       m.position.set(0, 1.04, z);
       g.add(m);
       return m;
     }),
-    trunk = new THREE.Mesh(i % 9 === 4 ? fancy : body, mat);
+    skin = i % 9 === 4 ? fancy : body,
+    trunk = new THREE.Mesh(skin[1], mat);
   trunk.castShadow = true;
   g.add(trunk);
   g.scale.setScalar(0.85 + herdRoll(i + 9) * 0.4);
@@ -17798,6 +17802,11 @@ function stampeder(u, a, i) {
       g.rotation.y += G.t - c.born < 0.05 ? turn : turn * Math.min(1, dt * 12);
       g.rotation.x = Math.sin(run + 0.6) * 0.13;
       legs.forEach((m, k) => (m.rotation.x = Math.sin(run + k * 2.6) * 0.95));
+      const far = G.me && Math.hypot(G.me.x - c.x, G.me.z - c.z) > 38 ? 1 : 0;
+      trunk.geometry = skin[far];
+      legs[0].geometry = fore[far];
+      legs[1].geometry = hind[far];
+      trunk.castShadow = !far;
       /* dust thrown back by the feet, hanging in the air behind them */
       dusty -= dt;
       if (dusty <= 0) {
@@ -40541,7 +40550,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 41,
+const PARTY_VERSION = 42,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

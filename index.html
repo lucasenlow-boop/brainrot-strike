@@ -232,8 +232,8 @@ body:has(#pause:not([hidden]),#score:not([hidden]),#sel:not([hidden]),#end:not([
 #feed{position:absolute;right:2.4em;top:1.6em;display:grid;gap:.25em;justify-items:end}
 #feed div{display:flex;align-items:center;gap:.6em;height:2em;padding:0 .9em;background:#0f1011b8;clip-path:var(--lean);font:800 1.22em/1 var(--disp);text-transform:uppercase;text-shadow:none;animation:slide .16s ease-out}@keyframes slide{from{transform:translateX(2em);opacity:0}}
 #feed div.mine{background:#fff;color:var(--ink)}#feed img{height:1.05em;transform:scaleX(-1)}#feed .mine img{filter:invert(1)}#feed svg{height:1.15em;fill:none;stroke:currentColor;stroke-width:2.6}#feed em{font:600 .86em/1 var(--text);text-transform:none}#feed .hs{color:var(--sun)}#feed .mine .hs{color:#c42a1c}
-#banner{position:absolute;top:30%;left:0;right:0;text-align:center}#banner>div{display:inline-block;animation:slam .2s cubic-bezier(.15,.9,.3,1)}#banner b{display:inline-block;padding:.08em .5em 0;background:var(--b,#fff);color:var(--ink);font:italic 900 5.2em/.95 var(--disp);text-transform:uppercase;text-shadow:none;clip-path:polygon(.22em 0,100% 0,calc(100% - .22em) 100%,0 100%)}#banner small{display:table;margin:.25em auto 0;padding:.3em .9em;background:var(--ink);font:600 1.25em/1.2 var(--text);text-shadow:none}@keyframes slam{from{transform:scale(1.4) skewX(-12deg);opacity:0}}
-#toast{position:absolute;top:24%;left:50%;transform:translateX(-50%);display:grid;gap:.2em;justify-items:center;text-align:center}#toast div{font:800 1.6em/1.1 var(--disp);text-transform:uppercase;animation:rise .15s}
+#banner{position:absolute;top:9.2em;left:0;right:0;text-align:center}#banner>div{display:inline-block;animation:slam .2s cubic-bezier(.15,.9,.3,1)}#banner b{display:inline-block;padding:.08em .5em 0;background:var(--b,#fff);color:var(--ink);font:italic 900 3.3em/.95 var(--disp);text-transform:uppercase;text-shadow:none;clip-path:polygon(.22em 0,100% 0,calc(100% - .22em) 100%,0 100%)}#banner small{display:table;margin:.25em auto 0;padding:.3em .9em;background:var(--ink);font:600 1.25em/1.2 var(--text);text-shadow:none}@keyframes slam{from{transform:scale(1.4) skewX(-12deg);opacity:0}}
+#hud:has(#banner b) #phase{visibility:hidden}#toast{position:absolute;bottom:13em;left:2.4em;display:grid;gap:.35em;justify-items:start;text-align:left;max-width:19em}#toast .bad{color:#ff6a5e}#toast .heal{color:#6dff8f;font-size:1.75em}#toast small{display:block;font:600 .72em/1.2 var(--text);text-transform:none;color:#fff}#toast div{font:800 1.3em/1.1 var(--disp);text-transform:uppercase;animation:rise .15s}
 #hint{position:absolute;bottom:10.4em;text-shadow:0 0 .3em #000,0 .08em .2em #000;left:50%;transform:translateX(-50%);font-size:1.12em;font-weight:600;text-align:center}
 #fps{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font:600 13px/1 var(--text);opacity:.8;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}
 #vig{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 calc(var(--vw)*14) #a80f00}
@@ -3765,7 +3765,13 @@ const gunMat = () =>
     { side: THREE.DoubleSide, envMapIntensity: 1.1 },
     {
       bump: '.5',
-      head: 'uniform float bloody;',
+      head: 'uniform float bloody, heat;\nuniform vec3 muz;',
+      emit: `if (heat > .005) {
+  /* only the metal around the bore, and hottest at the front */
+  float bore = 1. - smoothstep(.13, .27, length(vSpot.xy - muz.xy)), along = clamp((muz.z * .22 - vSpot.z) / max(.01, -muz.z * .62), 0., 1.);
+  float hot = bore * along * heat;
+  totalEmissiveRadiance += mix(vec3(.5, .0, .0), vec3(1.7, .045, .0), hot) * hot * 1.7;
+}`,
       color: `
 vec3 p = vSpot;
 float k = floor(vKind + .5), fine = soft(n3(p * 60.), .02), scratch = smoothstep(.80, .86, n3(p * vec3(9., 70., 5.)));
@@ -3793,7 +3799,7 @@ rough = mix(rough, .2, stain);`,
   );
 const makeGunMat = () => {
   const m = gunMat();
-  m.extra = { bloody: { value: 0 } };
+  m.extra = { bloody: { value: 0 }, heat: { value: 0 }, muz: { value: new THREE.Vector3(0, 0.1, -2) } };
   m.envMap = MAP.reflect?.texture || null; /* only shiny things pay for reflections */
   return m;
 };
@@ -5148,14 +5154,16 @@ function putInHands(m, geo, size, right, left) {
   m.arms[1].grip.set(...left).multiplyScalar(size);
   poseArms(m);
 }
-const holdGun = (m, b) =>
+const holdGun = (m, b) => (
+  m.gunMat?.extra.muz?.value.set(...(b.muzzle || [0, 0.1, -2])),
   putInHands(
     m,
     b.geo,
     0.95,
     b.hands?.right || [0.02, -0.34, 0.42],
     b.hands?.left || (b.pistol ? [-0.1, -0.42, 0.2] : [0, -0.2, m.info.h > 5 ? Math.max(b.fore, -0.5) : b.fore]),
-  );
+  )
+);
 
 const _hand = new THREE.Vector3(),
   _elbow = new THREE.Vector3(),
@@ -13926,6 +13934,32 @@ const SOUNDS = {
     ],
   },
   /* a big loose spring letting go */
+  overheat: {
+    v: 0.7,
+    layers: [
+      { n: 1, hp: [2600, 5200], d: 1.15, a: 0.03, g: 1.1 },
+      { n: 1, bp: [1300, 2400], q: 1.2, d: 0.5, g: 0.8, drive: 2 },
+      { ring: [1250, 2050], d: 0.12, g: 0.5 },
+    ],
+  },
+  jammed: {
+    v: 0.75,
+    layers: [
+      { ring: [620, 1180, 2100], d: 0.08, g: 1.1 },
+      { n: 1, bp: [1500, 700], q: 1.5, d: 0.07, g: 1.3, drive: 3 },
+      { ring: [480, 900], d: 0.07, at: 0.09, g: 0.8 },
+    ],
+  },
+  /* the world goes quiet and your ears ring */
+  rattled: {
+    v: 0.5,
+    layers: [
+      { w: 'sin', f: [3650, 3500], d: 1.3, a: 0.05, g: 0.16 },
+      { w: 'sin', f: [62, 40], d: 0.2, g: 1.2 },
+      { w: 'sin', f: [56, 36], d: 0.2, at: 0.24, g: 0.9 },
+      { n: 1, bp: [700, 1500], q: 1.3, d: 0.4, at: 0.45, a: 0.16, g: 0.45 },
+    ],
+  },
   boing: {
     v: 0.8,
     vary: 0.05,
@@ -14299,6 +14333,18 @@ const SOUNDS = {
       { n: 1, lp: [7000, 500], d: 0.09, drive: 6, g: 1.3 },
       { w: 'sin', f: [150, 28], fc: 0.08, d: 0.55, drive: 3, g: 1.3 },
       { n: 1, bp: [2600, 260], q: 0.8, d: 0.6, at: 0.04, g: 0.8 },
+    ],
+  },
+  /* the tiger's ultimate: it swells, breaks open, and rolls away */
+  tigerRoar: {
+    v: 1,
+    vary: 0.04,
+    layers: [
+      { w: 'saw', f: [78, 215], d: 0.42, a: 0.1, drive: 7, vib: [31, 0.2], lp: 1500, g: 0.9, hold: 1 },
+      { w: 'saw', f: [222, 58], d: 1.75, at: 0.34, a: 0.05, drive: 9, vib: [24, 0.26], lp: 2100, g: 1.35, hold: 1 },
+      { w: 'saw', f: [148, 41], d: 1.7, at: 0.36, a: 0.05, drive: 6, vib: [17, 0.2], lp: 900, g: 1 },
+      { n: 1, bp: [1500, 380], q: 0.9, d: 1.6, at: 0.32, a: 0.06, g: 1.5, drive: 4 },
+      { w: 'sin', f: [92, 34], d: 1.5, at: 0.34, g: 1.3 },
     ],
   },
   growl: {
@@ -15655,6 +15701,10 @@ class Unit {
       burstN: 0,
       limbHurt: freshLimbs(),
       gone: freshLimbs(),
+      heat: [0, 0],
+      hot: [false, false],
+      jam: null,
+      jamRest: 0,
       wingL: 0 /* shot off, and back at this time */,
       wingR: 0,
       wingHurt: { wingL: 0, wingR: 0 },
@@ -15891,6 +15941,7 @@ function heal(t, amt, src) {
   const h = Math.min(amt, t.max - t.hp);
   if (h <= 0) return 0;
   t.hp += h;
+  t.healedT = G.t;
   if (t.hp >= t.max - 0.5) growLimbs(t);
   if (src && !(src === t && !amt)) {
     src.st.heal += h;
@@ -16007,8 +16058,15 @@ function rayUnit(u, ox, oy, oz, dx, dy, dz, max, pad = 0) {
     lo = Math.max(lo, p);
     hi = Math.min(hi, q);
   }
-  const body = lo <= hi ? lo : 1e9,
-    R = (u.big ? 1.05 : 0.88) * u.size + pad,
+  let body = lo <= hi ? lo : 1e9;
+  /* where an arm or a leg used to be there is only air, so look further along for something that is still there */
+  if (body < 1e9 && !pad && LIMBS.some((l) => u.gone[l])) {
+    let at = body + 0.01;
+    const gone = () => u.gone[partHit(u, ox + dx * at, oy + dy * at, oz + dz * at)];
+    while (at <= hi && gone()) at += 0.12;
+    body = at > hi ? 1e9 : at === body + 0.01 ? body : at;
+  }
+  const R = (u.big ? 1.05 : 0.88) * u.size + pad,
     hx = u.x - ox,
     hy = u.y + u.h1 * 0.88 - oy,
     hz = u.z - oz,
@@ -16087,8 +16145,80 @@ function hurtWall(w, n, team) {
 /* ==================== GUNS AND MELEE ==================== */
 /* ---------- shooting ----------
    This part only decides what the bullet does. How it looks and sounds is in "GUN FEEL". */
+/* Guns get hot when you hold the trigger, and now and then a round gets stuck.
+   Nothing on the screen says how hot it is. The barrel does: it turns redder until it has to rest. */
+const GunWear = {
+  cool: 0.3 /* how much heat leaves every second you are not shooting */,
+  ready: 0.32 /* an overheated gun works again once it is down to this */,
+  clear: 1.25 /* seconds it takes to get a stuck round out */,
+  rest: 14 /* a gun that just jammed will not do it again for this long */,
+  heats: (g) => g.mode === 'auto' || g.mode === 'burst',
+  /* a normal magazine almost gets there. The huge ones cannot be emptied in one go */
+  shots: (g) => 24 + g.mag * 0.36,
+  reset(u) {
+    u.heat = [0, 0];
+    u.hot = [false, false];
+    u.jam = null;
+  },
+  stuck: (u) => !!u.hot?.[u.slot] || (!!u.jam && u.jam.slot === u.slot && u.jam.until > G.t),
+  /* only on the computer that is really pulling the trigger */
+  fired(u, g) {
+    if (!u.heat) this.reset(u);
+    const n = u.slot;
+    if (this.heats(g)) {
+      u.heat[n] = Math.min(1, u.heat[n] + 1 / this.shots(g));
+      if (u.heat[n] >= 1) {
+        u.hot[n] = true;
+        u.burstN = 0;
+        SND.play('overheat', u.me ? undefined : u.x, u.z, u.me ? 1 : 0.7);
+        return;
+      }
+    }
+    if (u.ammo[n] <= 0 || g.mag <= 2 || g.arrow || g.trait.k === 'lob' || u.jamRest > G.t) return;
+    const chance = this.heats(g) ? (1 / 430) * (1 + u.heat[n] * 2.4) * (g.mag >= 50 ? 1.3 : 1) : 1 / 150;
+    if (Math.random() > chance) return;
+    u.jam = { slot: n, from: G.t, until: G.t + this.clear, rack: 0 };
+    u.jamRest = G.t + this.rest;
+    u.burstN = 0;
+    SND.play('jammed', u.me ? undefined : u.x, u.z, u.me ? 1 : 0.5);
+    if (u.me) ev('toast', 'Gun jammed', '', 'bad');
+  },
+  step(u, dt) {
+    if (!u.heat) this.reset(u);
+    for (let n = 0; n < 2; n++) {
+      if (n !== u.slot || G.t - u.lastShot > 0.2) u.heat[n] = Math.max(0, u.heat[n] - this.cool * dt);
+      if (u.hot[n] && u.heat[n] <= this.ready) {
+        u.hot[n] = false;
+        if (u.me && n === u.slot) SND.play('lock', undefined, undefined, 0.7);
+      }
+      /* smoke curls off it while it rests */
+      if (u.hot[n] && n === u.slot && Math.random() < dt * 9 && (u.me || (G.me && dist3(u, G.me) < 60))) {
+        const [x, y, z] = GunFeel.muzzleSpot(u);
+        FX.puff(x, y + 0.1, z, 0.9, 0.7, '#e9e4dc', 0.28, 2.4);
+      }
+    }
+    const j = u.jam;
+    if (!j) return;
+    if (u.me && j.slot === u.slot) {
+      const k = (G.t - j.from) / this.clear;
+      if (j.rack < 1 && k > 0.42) {
+        j.rack = 1;
+        SND.play('boltUp');
+      } else if (j.rack < 2 && k > 0.76) {
+        j.rack = 2;
+        SND.play('boltDown');
+      }
+    }
+    if (G.t >= j.until || u.dead) u.jam = null;
+  },
+  /* 0 to 1 and back while the hands work the stuck round out */
+  hands: (u) => (u.jam && u.jam.slot === u.slot ? Math.sin(clamp((G.t - u.jam.from) / GunWear.clear, 0, 1) * Math.PI) : 0),
+  /* nothing to see until it is properly warm, then deeper and deeper red */
+  glow: (u) => (u.heat && !u.dead ? smooth(clamp((u.heat[u.slot] - 0.22) / 0.78, 0, 1)) : 0),
+};
 const canFire = (u) =>
   G.t >= u.nextShot &&
+  !GunWear.stuck(u) &&
   !u.off &&
   !u.reload &&
   u.swapT <= G.t &&
@@ -16191,9 +16321,12 @@ function addRecoil(u, g) {
     steady = (u.crouch > 0.5 ? 0.85 : 1) * (1 - u.aimK * 0.15);
   u.pat++;
   if (!u.me || u.sharp > G.t) return; /* sharp eyes, steady hands */
-  const calm = steady * (locked(u, g) ? 0.12 : 1) * (g.shells ? 1.7 : 1);
-  u.kickP += rad(g.ru * up * calm);
-  u.kickY -= rad(g.rs * side * calm);
+  /* The light guns needed the most help. A long spray climbs hard at first, and then mostly wanders. No two pulls are the same */
+  const base = GUNS[g.id].ru,
+    kick = g.mode === 'semi' || g.mode === 'draw' ? 1.2 : ((1.15 * Math.pow(base, 0.6)) / base) * (u.pat > 12 ? 0.55 : 1);
+  const calm = steady * (locked(u, g) ? 0.12 : 1) * (g.shells ? 1.7 : 1) * kick;
+  u.kickP += rad(g.ru * up * calm * rnd(0.9, 1.12));
+  u.kickY -= rad((g.rs * side + g.rs * rnd(-0.45, 0.45) * (u.pat > 12 ? 2 : 1)) * calm);
 }
 function fire(u) {
   if (!canFire(u)) return false;
@@ -16224,11 +16357,13 @@ function fire(u) {
   if (u.h.E.boom) lightGas(u, bullets);
   applyBullets(u, g, bullets);
   afterShot(u, g, bullets);
+  if (u.me || u.bot) GunWear.fired(u, g);
   if (u.ammo[u.slot] <= 0) startReload(u);
   return true;
 }
 function startReload(u) {
   const g = u.gun;
+  if (u.jam && u.jam.slot === u.slot) return;
   if (u.reload || u.ammo[u.slot] >= g.mag || u.off || u.bat > G.t || onFours(u) || u.nado > G.t || !armsLeft(u)) return;
   u.reload = G.t + (g.rel * (armsLeft(u) < 2 ? 1.5 : 1)) / (u.banana > G.t ? HEROES.monkey.Q.reload : 1);
   u.reloadTime = u.reload - G.t;
@@ -16698,7 +16833,7 @@ const Perks = {
   /* A word over the target, so you can tell your perk did something. */
   say(u, t, word) {
     if (!u.me) return;
-    FX.num(t.x, t.y + t.tall + 1, t.z, word, '#a184ff', true);
+    FX.num(t.x, t.y + t.tall + 1, t.z, word, '#ffffff', true);
     SND.play('bonus');
   },
   /* How much stronger this bullet is because of the perk. */
@@ -17728,6 +17863,8 @@ function letFly(u) {
 /* ---------- cartoon gas ----------
    Lumpy puffs with a dark outline and flat shading, wavy stink lines, and floating bubbles. */
 const GAS = { dark: '#3f5a12', shade: '#6f9422', mid: '#9cc53a', light: '#c9e667', shine: '#f0ffb0' };
+const GAS_GREEN = { ...GAS },
+  GAS_BLUE = { dark: '#123a6b', shade: '#2263a8', mid: '#3f97e0', light: '#86c8ff', shine: '#d6efff' };
 const paintGas = (seed) => (c, s) => {
   const r = (n) => hash3(seed, n, 7),
     lumps = [[0.5, 0.52, 0.25]];
@@ -17798,29 +17935,36 @@ const paintStinkLine = (c, s) => {
   }
 };
 const paintStain = (c, s) => {
+  const blue = GAS.mid === GAS_BLUE.mid;
   const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  g.addColorStop(0, 'rgba(120,160,40,.75)');
-  g.addColorStop(0.8, 'rgba(120,160,40,.45)');
-  g.addColorStop(0.93, 'rgba(201,230,103,.9)');
-  g.addColorStop(0.97, 'rgba(63,90,18,.9)');
-  g.addColorStop(1, 'rgba(63,90,18,0)');
+  g.addColorStop(0, blue ? 'rgba(48,120,205,.75)' : 'rgba(120,160,40,.75)');
+  g.addColorStop(0.8, blue ? 'rgba(48,120,205,.45)' : 'rgba(120,160,40,.45)');
+  g.addColorStop(0.93, blue ? 'rgba(134,200,255,.9)' : 'rgba(201,230,103,.9)');
+  g.addColorStop(0.97, blue ? 'rgba(18,58,107,.9)' : 'rgba(63,90,18,.9)');
+  g.addColorStop(1, blue ? 'rgba(18,58,107,0)' : 'rgba(63,90,18,0)');
   c.fillStyle = g;
   c.fillRect(0, 0, s, s);
 };
-let gasArt = null;
-function gasPictures() {
-  return (gasArt ||= {
+const gasArt = {};
+/* the other team's gas is green, your own team's is blue and cannot hurt you */
+function gasPictures(blue) {
+  if (gasArt[blue]) return gasArt[blue];
+  Object.assign(GAS, blue ? GAS_BLUE : GAS_GREEN);
+  gasArt[blue] = {
     puffs: [1, 2, 3, 4].map((n) => paintTexture(256, paintGas(n))),
     line: paintTexture(128, paintStinkLine),
     bubble: paintTexture(64, paintBubble),
     stain: paintTexture(256, paintStain),
     floor: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
     dome: new THREE.SphereGeometry(1, 24, 16),
-  });
+  };
+  Object.assign(GAS, GAS_GREEN);
+  return gasArt[blue];
 }
 /* Everything you see of one cloud. big is the ultimate: a wall of gas you cannot see through. */
-function gasLook(r, tall, big) {
-  const art = gasPictures(),
+function gasLook(r, tall, big, blue = false) {
+  const art = gasPictures(blue),
+    GAS = blue ? GAS_BLUE : GAS_GREEN,
     g = new THREE.Group(),
     mats = [],
     keep = (m) => (mats.push(m), m),
@@ -17839,7 +17983,7 @@ function gasLook(r, tall, big) {
       a = i * 2.4 + rnd(-0.3, 0.3),
       d = edge ? rnd(0.72, 0.92) : Math.sqrt(rnd(0, big ? 0.55 : 0.75)),
       m = sprite(art.puffs[i % 4]);
-    m.material.color.set(pick(['#ffffff', '#f1ffd0', '#dcf0b8']));
+    m.material.color.set(pick(blue ? ['#ffffff', '#e2f1ff', '#c6e2ff'] : ['#ffffff', '#f1ffd0', '#dcf0b8']));
     puffs.push({
       m,
       a,
@@ -17857,7 +18001,7 @@ function gasLook(r, tall, big) {
     at = new Float32Array(n * 3),
     col = new Float32Array(n * 3),
     bits = Array.from({ length: n }, (_, i) => {
-      _c.set(pick([GAS.light, GAS.shine, '#a4e03c', '#7fc423']));
+      _c.set(pick([GAS.light, GAS.shine, ...(blue ? ['#4fa8f0', '#2f86dc'] : ['#a4e03c', '#7fc423'])]));
       col.set([_c.r, _c.g, _c.b], i * 3);
       return { a: rnd(0, 6.28), d: Math.sqrt(Math.random()) * r * 0.95, ph: Math.random(), up: rnd(0.12, 0.34), spin: rnd(-0.5, 0.5) };
     }),
@@ -17886,7 +18030,7 @@ function gasLook(r, tall, big) {
   if (big) {
     dome = new THREE.Mesh(
       art.dome,
-      keep(new THREE.MeshBasicMaterial({ color: SMOG.color, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false })),
+      keep(new THREE.MeshBasicMaterial({ color: blue ? SMOG.blue : SMOG.color, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false })),
     );
     dome.renderOrder = -1;
     g.add(dome);
@@ -17947,6 +18091,7 @@ function gasLook(r, tall, big) {
 /* What the skunk's ultimate does to your eyes. Inside it, the world's fog closes in and turns green. */
 const SMOG = {
   color: '#86ab2f',
+  blue: '#3d84c4',
   snow: '#e9f3f9',
   k: 0,
   mine: 0,
@@ -17966,7 +18111,7 @@ const SMOG = {
     this.k = on ? lerp(this.k, full, 1 - Math.exp(-9 * dt)) : 0;
     if (z) {
       this.mine = z.u === G.me ? 1 : 0;
-      this.green.set(z.snow ? this.snow : this.color);
+      this.green.set(z.snow ? this.snow : z.team === G.me?.team ? this.blue : this.color);
       this.sight = z.snow ? (this.mine ? 62 : z.team === G.me?.team ? 36 : 14) : this.mine ? 40 : 17;
     }
     if (this.k < 0.004) {
@@ -18007,7 +18152,7 @@ function smoked(a, b, who) {
 function gasCloud(u, x, y, z, a, big) {
   let tick = 0;
   const tall = a.tall || 5.5,
-    shape = gasLook(a.r, tall, big);
+    shape = gasLook(a.r, tall, big, u.team === (G.me?.team ?? 0));
   return addZone(u, {
     gas: !big,
     smog: !!big,
@@ -20484,14 +20629,14 @@ Object.assign(AB, {
         s = Math.sin(turn),
         c = Math.cos(turn);
       shootBall(u, {
-        shape: new THREE.Mesh(pizzaGeo(), critterMat()),
+        shape: new THREE.Mesh(pizzaGeo(), foodMat(u)),
         quiet: i > 0,
         dir: [dx * c + dz * s, dy, dz * c - dx * s],
         v: 82,
         up: 5,
         g: 24,
         life: 0.62,
-        trail: '#ffcf4a',
+        trail: foodCol(u),
         frisbee: i + 1,
         onAlly(e, p) {
           cheeseSplat(p.x, p.y, p.z, 8);
@@ -21440,8 +21585,21 @@ function throwPunch(u, a) {
   return hit;
 }
 /* Something to eat on the ground. The first hurt teammate to walk over it gets it. */
+/* Food on the ground and in the air: blue is for you, red is theirs. */
+const _teamFood = {};
+const foodMat = (u) => {
+  const mine = u.team === (G.me?.team ?? 0);
+  return (_teamFood[mine] ||= new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.6,
+    color: mine ? '#5f9cff' : '#ff6a5a',
+    emissive: mine ? '#0f49d8' : '#c4140a',
+    emissiveIntensity: 0.62,
+  }));
+};
+const foodCol = (u) => (u.team === (G.me?.team ?? 0) ? '#4f9dff' : '#ff4a3a');
 function dropSnack(u, x, y, z, amount, dur) {
-  const m = new THREE.Mesh(pizzaGeo(), critterMat()),
+  const m = new THREE.Mesh(pizzaGeo(), foodMat(u)),
     floor = groundY(x, y + 2, z);
   if (floor < -20) return;
   addZone(u, {
@@ -21460,7 +21618,7 @@ function dropSnack(u, x, y, z, amount, dur) {
       m.scale.setScalar(1.25 * Math.min(1, 0.2 + age * 3) + (age > 0.5 ? Math.sin(G.t * 6) * 0.06 : 0));
       if (age > 0.5 && !(c.glint > G.t)) {
         c.glint = G.t + 0.45;
-        FX.burst(x + rnd(-0.8, 0.8), floor + 0.5, z + rnd(-0.8, 0.8), '#ffe27a', 1, 3, 0.6, -6);
+        FX.burst(x + rnd(-0.8, 0.8), floor + 0.5, z + rnd(-0.8, 0.8), foodCol(u), 1, 3, 0.6, -6);
       }
       const e = allies(u).find((q) => q.hp < q.max - 1 && within(c, q));
       if (!e) return;
@@ -21961,6 +22119,7 @@ function moveUnit(u, dt) {
       }
     }
   }
+  bodyBlock(u, x0, z0, dt);
   if (G.walls.length) IceWall.stop(u, x0, z0, dt);
   const was = u.ground,
     fall = u.vy;
@@ -22044,6 +22203,48 @@ function scratch(u, c) {
     PawSwipe.cut(u, e, 2, [(e.x - u.x) / (dist3(u, e) || 1), 0, (e.z - u.z) / (dist3(u, e) || 1)]);
   }
 }
+/* Nobody walks through anybody. You slide around them, and a bot on your own team steps out of your way.
+   Bots only nudge each other, or they would jam up every doorway. */
+function bodyBlock(u, x0, z0, dt) {
+  if (u.dash || u.charge || u.dive || u.nado > G.t || u.under > G.t || u.cast?.drag || (u.x === x0 && u.z === z0)) return;
+  for (const o of G.units) {
+    if (o === u || o.dead || (u.bot && (o.bot || o.dummy)) || o.under > G.t || o.riding || o.cast?.drag === u) continue;
+    const ally = o.team === u.team;
+    if (!ally && (u.h.P.k === 'tiny' || o.h.P.k === 'tiny')) continue;
+    if (u.y > o.y + o.h1 * 0.85 || o.y > u.y + u.h1 * 0.85) continue;
+    const far = (u.r + o.r) * 0.92,
+      dx = u.x - o.x,
+      dz = u.z - o.z,
+      d = Math.hypot(dx, dz) || 0.01,
+      was = Math.hypot(x0 - o.x, z0 - o.z),
+      /* never closer than touching, but if you are already inside somebody you can always walk out */
+      least = Math.min(far, was);
+    if (d >= least) continue;
+    const nx = dx / d,
+      nz = dz / d,
+      x = o.x + nx * least,
+      z = o.z + nz * least;
+    if (ally && o.bot && !u.bot) {
+      const k = Math.min(0.12, dt * 7);
+      if (!hitBox(o.x - nx * k, o.y + 0.1, o.z - nz * k, o.r, o.h1 - 0.2, walkTeam(o))) {
+        o.x -= nx * k;
+        o.z -= nz * k;
+      }
+    }
+    if (hitBox(x, u.y + 0.05, z, u.r, Math.min(u.h1, 6) - 0.1, walkTeam(u))) {
+      u.x = x0;
+      u.z = z0;
+    } else {
+      u.x = x;
+      u.z = z;
+    }
+    const into = u.vx * nx + u.vz * nz;
+    if (into < 0) {
+      u.vx -= nx * into;
+      u.vz -= nz * into;
+    }
+  }
+}
 function separate() {
   const L = G.units;
   for (let i = 0; i < L.length; i++)
@@ -22080,6 +22281,7 @@ function calmDown(u) {
 /* ---------- one unit, one tick ---------- */
 function stepUnit(u, dt) {
   Wings.step(u);
+  GunWear.step(u, dt);
   const t = G.t,
     i = u.input;
   if (u.dead) {
@@ -26778,7 +26980,7 @@ function readInput(dt) {
   REC.p += p;
   REC.y += y;
   if (G.t - me.lastShot > 0.14) {
-    const b = 1 - Math.exp(-8 * dt),
+    const b = 1 - Math.exp(-6.5 * dt),
       q = REC.p * b,
       w = REC.y * b;
     me.pitch -= q;
@@ -28303,6 +28505,8 @@ const GunView = {
     const red = Gore.on() ? clamp(1 - u.hp / u.max, 0, 1) : 0;
     this.skin.extra.bloody.value = lerp(this.skin.extra.bloody.value, red, 0.06);
     this.metal.extra.bloody.value = this.skin.extra.bloody.value * 0.6;
+    this.metal.extra.heat.value = this.mode === 'gun' ? GunWear.glow(u) : 0;
+    this.metal.extra.muz.value.set(...this.gun.muzzle);
     /* is something between you and the sun? */
     if ((this.shadeT = (this.shadeT || 0) - dt) < 0) {
       this.shadeT = 0.1;
@@ -28370,6 +28574,17 @@ const GunView = {
     y -= this.run * 0.07 + Math.abs(Math.sin(this.walk)) * this.run * 0.035;
     rz += Math.sin(this.walk) * this.run * 0.05;
     /* bracing while the left hand throws something */
+    const stuck = GunWear.hands(u);
+    if (stuck > 0) {
+      /* turned on its side to look at the bolt, with two hard tugs */
+      const tug = u.jam ? bump((G.t - u.jam.from) / GunWear.clear, 0.36, 0.44, 0.56) + bump((G.t - u.jam.from) / GunWear.clear, 0.7, 0.78, 0.88) : 0;
+      rz += stuck * 0.62;
+      rx += stuck * 0.2;
+      x -= stuck * 0.12;
+      y += stuck * 0.05;
+      z += tug * 0.09;
+      rx += tug * 0.1;
+    }
     const toss = Math.sin(this.toss * Math.PI);
     x += toss * 0.1;
     y -= toss * 0.1;
@@ -28767,6 +28982,40 @@ const CamFeel = {
   },
 };
 
+/* A close explosion, or a lot of bullets going past your face, gets to you: the edges go dark, the picture
+   doubles, your ears ring, and your hands shake. Over in a second and a half, and then not again for a while. */
+const Nerves = {
+  stress: 0,
+  born: -99,
+  next: 0,
+  LONG: 1.5,
+  REST: 16,
+  add(n) {
+    const me = G.me;
+    if (!me || me.dead || n <= 0 || G.t < this.next || !live()) return;
+    this.stress += n;
+    if (this.stress < 1) return;
+    this.stress = 0;
+    this.born = G.t;
+    this.next = G.t + this.REST;
+    SND.play('rattled');
+    CamFeel.add(0.45);
+    CamFeel.zoom.hit(-22 * SV.set.shake);
+  },
+  step(dt) {
+    if (G.t < this.born) {
+      this.born = -99;
+      this.next = 0;
+    }
+    this.stress = Math.max(0, this.stress - dt * 0.3);
+    if (this.k > 0.05) CamFeel.shake = Math.max(CamFeel.shake, this.k * 0.34 * SV.set.shake);
+  },
+  /* comes on fast and fades slowly */
+  get k() {
+    const age = G.t - this.born;
+    return age < 0 || age > this.LONG || G.me?.dead ? 0 : Math.min(1, age * 14) * Math.pow(1 - age / this.LONG, 1.3);
+  },
+};
 const GunFeel = {
   /* Called for every shot by anyone. */
   fired(u, g, bullets) {
@@ -28900,6 +29149,7 @@ const GunFeel = {
       along = x * b.dir[0] + y * b.dir[1] + z * b.dir[2];
     if (along < 4 || along > b.d + 2) return;
     const miss = Math.hypot(x - b.dir[0] * along, y - b.dir[1] * along, z - b.dir[2] * along);
+    if (miss < 3.2) Nerves.add(0.16 + (3.2 - miss) * 0.05);
     if (miss < 5) SND.play('whiz', u.x + b.dir[0] * along, u.z + b.dir[2] * along, 1.1 - miss * 0.15);
   },
 };
@@ -29785,6 +30035,7 @@ const Characters = {
     if (u.scars && u.hp >= u.max) Wounds.clean(u);
     m.bloody.value = lerp(m.bloody.value, Gore.on() ? clamp(1.05 - u.hp / u.max, 0, 1) * 0.85 : 0, 0.08);
     m.gunMat.extra.bloody.value = m.bloody.value * 0.6;
+    m.gunMat.extra.heat.value = u.bat > t ? 0 : GunWear.glow(u);
     if (!m.out) return;
     u.revealed = me && !ally && !me.dead && ((u.mark > t && u.markTeam === me.team) || Passive.sees(me, u));
     /* only shine through things when something is actually in the way */
@@ -30883,7 +31134,8 @@ Object.assign(AB, {
     u.cds.E.n = 1;
     u.cds.E.t = 0;
     SND.play('cry_' + u.hero, u.x, u.z, 1.5, { pitch: 0.62 });
-    SND.play('growl', undefined, undefined, u.me || (G.me && G.me.team !== u.team) ? 0.8 : 0, { pitch: 0.6 });
+    if (u.me || (G.me && G.me.team !== u.team)) SND.play('tigerRoar', undefined, undefined, u.me ? 0.8 : 1.15, { echo: 0.7 });
+    else SND.play('tigerRoar', u.x, u.z, 0.8, { echo: 0.5 });
     FX.ring(u.x, u.y, u.z, 16, '#ff1c10', 0.6);
     FX.burst(u.x, u.cy + 1, u.z, '#c01008', 30, 18, 0.8);
     dustRing(u.x, u.y, u.z, 3.5, '#3a0c0a', 12);
@@ -31189,7 +31441,6 @@ const RedEyes = {
   step(me, dt) {
     const on = blinded(me);
     if (on && !this.was && !Clip.on) {
-      SND.play('growl', undefined, undefined, 1.8, { pitch: 0.4 });
     }
     this.was = on;
     this.dark = clamp(this.dark + (on ? 5 : -1.8) * dt, 0, heatOf(me) ? 0.72 : 1);
@@ -32315,7 +32566,7 @@ const Medic = {
       top = a.tall * 0.68 * zone.m.squat,
       floor = groundY(x, (e ? e.y : zone.y) + 3, z);
     if (floor < zone.y - 12) return; /* over an edge */
-    const m = new THREE.Mesh(acornGeo(), critterMat());
+    const m = new THREE.Mesh(acornGeo(), foodMat(u));
     m.scale.setScalar(1.5);
     m.castShadow = true;
     m.position.set(x - zone.x, top, z - zone.z);
@@ -33325,7 +33576,7 @@ const Wounds = {
 /* ==================== AUTOPSY ====================
    Writes down everything that hits you, and works out the story when you die.
    The next three files hold the body, its bones, and the show that plays it all back. */
-const WAIT_BEFORE_REPORT = 1.1; /* long enough to see yourself explode first */
+const WAIT_BEFORE_REPORT = 1.9; /* long enough to fall over and look at the sky */
 
 const Autopsy = {
   hits: [],
@@ -35591,14 +35842,42 @@ Object.assign(UI, {
   how,
 
   /* ---------- messages ---------- */
-  toast(text) {
+  toast(text, small, kind = '') {
+    if (/^\+\d+ health$/.test(text)) return; /* healed() shows those */
     const d = document.createElement('div'),
       box = $('#toast');
-    d.className = 'pan';
+    d.className = 'pan ' + kind;
     d.textContent = text;
+    if (small) d.append(Object.assign(document.createElement('small'), { textContent: small }));
     box.append(d);
     while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => d.remove(), 2400);
+    setTimeout(() => d.remove(), small ? 3000 : 2400);
+  },
+  /* One green number on the left that counts up for as long as somebody or something keeps healing you. */
+  gain: { sum: 0, t: 0, el: null, hp: 0, of: null },
+  watchHealth(u, dt) {
+    const g = this.gain,
+      up = u.hp - g.hp,
+      same = g.of === u.hero + u.st.d + u.max && !u.dead && live();
+    g.of = u.hero + u.st.d + u.max;
+    g.hp = u.hp;
+    /* health that slowly comes back on its own does not count */
+    if (same && up > 0.01 && (up >= 5 || G.t - (u.healedT ?? -9) < 0.3)) {
+      if (g.t <= 0) g.sum = 0;
+      g.sum += up;
+      if (g.sum >= 3) {
+        if (!g.el?.isConnected) {
+          g.el = document.createElement('div');
+          g.el.className = 'pan heal';
+          $('#toast').append(g.el);
+        }
+        g.el.textContent = '+' + Math.round(g.sum) + ' health';
+      }
+      g.t = 1.5;
+    } else if (g.t > 0 && (g.t -= dt) <= 0) {
+      g.el?.remove();
+      g.el = null;
+    }
   },
   /* color fills the slab behind the words */
   banner(title, small, time = 2.6, color = '#ffffff') {
@@ -35672,6 +35951,7 @@ Object.assign(UI, {
   blast(x, z, r) {
     const d = Math.hypot(x - G.me.x, z - G.me.z);
     CamFeel.add(clamp(1 - d / (r * 4.5), 0, 1) * 0.95);
+    Nerves.add(clamp(1.35 - d / (r * 1.5), 0, 1.1));
     Pigeons.scare(x, z, 60);
   },
   limbLost(u, limb, dir) {
@@ -35689,7 +35969,7 @@ Object.assign(UI, {
         : legsLeft(u)
           ? 'No sprinting'
           : 'You can only crawl';
-    UI.banner('You lost your ' + LIMB_NAME[limb] + '!', text + '. Heal to full to grow it back', 2.4, '#ff4b3e');
+    UI.toast('You lost your ' + LIMB_NAME[limb], text + '. Heal to full to grow it back', 'bad');
     CamFeel.add(0.9);
   },
   wingLost(u, side) {
@@ -35705,7 +35985,7 @@ Object.assign(UI, {
     }
     if (!u.me) return void HitNumbers.tag(u, 'Wing off');
     const left = Wings.left(u);
-    UI.banner('You lost a wing!', (left ? 'You can barely fly' : 'You cannot fly') + '. It grows back in ' + u.h.P.wings.regrow + ' seconds', 2.4, '#ff4b3e');
+UI.toast('You lost a wing', (left ? 'You can barely fly' : 'You cannot fly') + '. It grows back in ' + u.h.P.wings.regrow + ' seconds', 'bad');
     CamFeel.add(0.9);
   },
   wingBack(u, side) {
@@ -35804,7 +36084,7 @@ Object.assign(UI, {
     if (u.me) {
       UI.banner(a.name, '', 1.4, '#a184ff');
       CamFeel.add(0.4);
-    } else if (u.team !== G.me.team && dist3(u, G.me) < 90) UI.toast(`Enemy ${u.h.short} used ${a.name}`);
+    }
   },
   zoomOut: (n) => CamFeel.zoom.hit(n * SV.set.shake),
   /* one beat of the eagle's wings */
@@ -35945,7 +36225,8 @@ function bulletPath(from, b) {
    The number that grows while you shoot someone, the mark in the middle of the screen,
    and the skull that slams in when you finish them. */
 
-const KILL_RED = '#f0201c';
+const KILL_RED = '#f0201c',
+  HIT_EDGE = '#d81a16'; /* every damage number is white with this around it */
 
 /* One number per target. It punches bigger with every hit and counts up instead of jumping. */
 const HitNumbers = {
@@ -36009,60 +36290,30 @@ const HitNumbers = {
       if (!p) continue;
       n.side = n.side || (p[0] < cx - 90 ? -1 : 1);
       const leave = clamp((n.idle - life + 0.22) / 0.22, 0, 1),
-        size = (27 + Math.min(20, n.sum / 8)) * px * Math.max(0.4, 1 + n.size.x);
+        size = (20 + Math.min(12, n.sum / 13)) * px * Math.max(0.4, 1 + n.size.x);
       X.save();
       X.globalAlpha = 1 - leave;
-      X.translate(p[0] + n.side * 58 * px, p[1] - leave * 26 * px);
+      X.translate(p[0] + n.side * 74 * px, p[1] - leave * 26 * px);
       X.rotate(n.tilt.x * 0.5 - 0.06);
-      if (n.spark) this.burst(size * (0.9 + n.spark * 0.6), n.spark, n.dead ? KILL_RED : '#a184ff');
       this.write(Math.round(n.shown), size, n);
       X.restore();
     }
   },
-  /* A spiky flash behind headshots. */
-  burst(r, k, color) {
-    X.save();
-    X.globalAlpha *= k;
-    X.fillStyle = color;
-    X.beginPath();
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * 6.283,
-        l = i % 2 ? r * 0.6 : r * (1 + (i % 4) * 0.08);
-      X.lineTo(Math.cos(a) * l, Math.sin(a) * l * 0.8);
-    }
-    X.fill();
-    X.restore();
-  },
   write(text, size, n) {
     X.font = `italic 900 ${size}px "Sofia Sans Extra Condensed",sans-serif`;
     X.textAlign = 'center';
-    const w = X.measureText(text).width / 2 + size * 0.24,
-      lean = size * 0.15;
-    if (n.dead) {
-      /* a finished total sits on a solid slab */
-      X.fillStyle = KILL_RED;
-      X.beginPath();
-      X.moveTo(-w + lean, -size * 0.8);
-      X.lineTo(w + lean, -size * 0.8);
-      X.lineTo(w - lean, size * 0.1);
-      X.lineTo(-w - lean, size * 0.1);
-      X.fill();
-      X.fillStyle = '#fff';
-      X.fillText(text, 0, 0);
-    } else {
-      X.lineWidth = size * 0.2;
-      X.lineJoin = 'round';
-      X.strokeStyle = '#121314';
-      X.strokeText(text, 0, 0);
-      X.fillStyle = n.head ? '#a184ff' : '#fff';
-      X.fillText(text, 0, 0);
-    }
+    X.lineWidth = size * 0.2;
+    X.lineJoin = 'round';
+    X.strokeStyle = HIT_EDGE;
+    X.strokeText(text, 0, 0);
+    X.fillStyle = '#fff';
+    X.fillText(text, 0, 0);
     if (!n.tag) return;
     X.font = `900 ${size * 0.5}px "Sofia Sans Extra Condensed",sans-serif`;
     X.lineWidth = size * 0.14;
-    X.strokeStyle = '#121314';
+    X.strokeStyle = HIT_EDGE;
     X.strokeText(n.tag, 0, size * 0.62);
-    X.fillStyle = '#ff7a68';
+    X.fillStyle = '#fff';
     X.fillText(n.tag, 0, size * 0.62);
   },
 };
@@ -36090,7 +36341,7 @@ function drawHitMark(dt, px, cx, cy) {
   X.translate(cx, cy);
   X.globalAlpha = 1 - Math.pow(age, 3);
   /* the first instant of a kill is pure white, which is what makes it snap */
-  X.fillStyle = kill ? (age < 0.09 ? '#fff' : KILL_RED) : Screen.crit ? '#a184ff' : '#fff';
+  X.fillStyle = kill ? (age < 0.09 ? '#fff' : KILL_RED) : '#fff';
   X.strokeStyle = '#121314';
   X.lineWidth = 2 * px;
   for (let i = 0; i < 4; i++) {
@@ -36259,6 +36510,7 @@ function hud(dt) {
     t = G.t;
   if (!u) return;
   lidHud(u);
+  UI.watchHealth(u, dt);
   Screen.hurt = Math.max(0, Screen.hurt - dt * 1.4);
   /* blood builds up on your eyes as you get hurt and only clears when you heal */
   const eye = Picture.eyes,
@@ -36266,7 +36518,7 @@ function hud(dt) {
     ease = (k, to, rate) => (eye[k] = lerp(eye[k], to, 1 - Math.exp(-rate * dt)));
   eye.hurt = Screen.hurt;
   ease('low', hurt > 0.62 ? (hurt - 0.62) / 0.38 : 0, 4);
-  ease('dizzy', RedEyes.holder(u) ? 0 : u.down > t || u.stun > t ? 1 : 0, u.down > t ? 9 : 3);
+  ease('dizzy', RedEyes.holder(u) ? 0 : u.down > t || u.stun > t ? 1 : Nerves.k * 0.34, u.down > t || Nerves.k > 0.3 ? 9 : 3);
   eye.dark = RedEyes.dark;
   eye.heat = Owl.heat || 0;
   eye.sharp = Owl.zoom || 0;
@@ -36444,6 +36696,7 @@ const Smears = {
     if (this.eat > 0.01) this.tint('190,0,0', this.eat * 0.07, this.eat * (0.42 + Math.sin(t * 8) * 0.08));
     if (!u.dead && (u.burn?.bleed || u.bleeding)) this.tint('150,0,0', 0, 0.3 + Math.sin(t * 9) * 0.1);
     if (!u.dead && ((u.dive && t >= u.dive.at) || u.dash?.cut || u.dash?.home || (u.prowl > t && Math.hypot(u.vx, u.vz) > 24) || u.glideV > 48)) this.speedLines();
+    if (Nerves.k > 0.02) this.tint('4,4,8', Nerves.k * 0.06, Nerves.k * 0.86);
     this.blood(u, t);
     if (this.red > 0.01) this.tint('235,24,8', this.red * 0.1, this.red * (0.5 + Math.sin(t * 13) * 0.08));
     if (left > 0 && u.splat > this.last + 0.4) {
@@ -36564,6 +36817,7 @@ const Overlay = {
       cy = H / 2;
     this.checkSight(dt, u);
     Smears.draw(u, dt);
+    if (u.dead && G.t - u.diedAt < WAIT_BEFORE_REPORT + 0.25) return void DeathEye.draw();
     if (RedEyes.dark > 0.35) {
       RedEyes.draw(u);
       return;
@@ -36604,7 +36858,7 @@ const Overlay = {
     if ((this.checkT -= dt) > 0) return;
     this.checkT = 0.1;
     const { x, y, z } = cam.position;
-    for (const e of G.units) if (e.team !== u.team && !e.dead) 
+    for (const e of G.units) if (e !== u && !e.dead)
       this.seen.set(e.id, los(x, y, z, e.x, e.y + e.h1 * 0.9, e.z) && !smoked(cam.position, e, u));
   },
   healthBars(u, px, cx, cy) {
@@ -36619,6 +36873,12 @@ const Overlay = {
       const near = Math.hypot(p[0] - cx, p[1] - cy) < 170 * px;
       if (!al && !near && t - e.lastHurt > 3 && !e.revealed) continue;
       if (al && d > 130) continue;
+      if (!al && !e.dummy) {
+        /* enemies only have their red outline, and the arrow when somebody marked them */
+        if (e.mark > t) this.markOver(p[0], p[1]);
+        continue;
+      }
+      if (al && u.h.role === 'Support') this.critical(e, p, px, d);
       const s = clamp(38 / d, 0.55, 1.15) * px,
         w = 66 * s,
         h = 7 * s,
@@ -36637,19 +36897,51 @@ const Overlay = {
         X.fillStyle = '#fff';
         X.fillText(e.dummy ? e.name : e.h.short, p[0], y - 7);
       }
-      if (e.mark > t) {
-        X.fillStyle = '#a184ff';
-        X.beginPath();
-        X.moveTo(p[0], y - 22);
-        X.lineTo(p[0] - 9, y - 38);
-        X.lineTo(p[0] + 9, y - 38);
-        X.fill();
-      }
+      if (e.mark > t) this.markOver(p[0], y);
     }
+  },
+  markOver(x, y) {
+    X.fillStyle = '#a184ff';
+    X.beginPath();
+    X.moveTo(x, y - 22);
+    X.lineTo(x - 9, y - 38);
+    X.lineTo(x + 9, y - 38);
+    X.fill();
+  },
+  /* Only healers see this: a teammate who is almost dead, or who lost an arm or a leg. */
+  critical(e, p, px, d) {
+    const low = e.hp < e.max * 0.35,
+      hurt = LIMBS.some((l) => e.gone[l]) || Wings.left(e) < 2;
+    if (!low && !hurt) return;
+    const s = clamp(46 / d, 0.75, 1.15) * px,
+      beat = low ? 1 + Math.abs(Math.sin(G.t * 5)) * 0.16 : 1,
+      y = p[1] - 46 * s,
+      w = 13 * s * beat,
+      a = 4.4 * s * beat;
+    X.save();
+    X.translate(p[0], y);
+    X.fillStyle = low ? '#f0201c' : '#ff8a2a';
+    X.strokeStyle = '#fff';
+    X.lineWidth = 2.4 * s;
+    X.beginPath();
+    X.arc(0, 0, w * 1.35, 0, 6.283);
+    X.fill();
+    X.stroke();
+    X.fillStyle = '#fff';
+    X.fillRect(-a / 2 - a * 0.2, -w * 0.85, a * 1.4, w * 1.7);
+    X.fillRect(-w * 0.85, -a / 2 - a * 0.2, w * 1.7, a * 1.4);
+    X.restore();
+    const text = low ? 'CRITICAL' : 'MISSING LIMB';
+    X.font = `900 ${14 * s}px "Sofia Sans Extra Condensed",sans-serif`;
+    X.lineWidth = 3.5;
+    X.strokeStyle = '#121314';
+    X.strokeText(text, p[0], y - w * 1.35 - 6 * s);
+    X.fillStyle = low ? '#ff6a5e' : '#ffb27a';
+    X.fillText(text, p[0], y - w * 1.35 - 6 * s);
   },
   wallBars(u) {
     for (const c of G.props) {
-      const p = (c.soldier || (c.bird && !(c.on && c.on.me))) && c.seen && proj(c.x, c.y + (c.soldier ? 3 : 2.7), c.z);
+      const p = c.team === u.team && (c.soldier || (c.bird && !(c.on && c.on.me))) && c.seen && proj(c.x, c.y + (c.soldier ? 3 : 2.7), c.z);
       if (p) leanBar(p[0] - 14, p[1], 28, 4, clamp(c.hp / c.max, 0, 1), teamCol(c.team));
     }
     for (const w of G.walls) {
@@ -36672,8 +36964,8 @@ const Overlay = {
       const p = proj(n.x, n.y, n.z);
       if (!p) continue;
       X.globalAlpha = clamp(n.t * 3, 0, 1);
-      X.font = `italic 900 ${25 * px * (1 + n.pop * 0.5)}px "Sofia Sans Extra Condensed",sans-serif`;
-      X.strokeStyle = '#121314';
+      X.font = `italic 900 ${20 * px * (1 + n.pop * 0.5)}px "Sofia Sans Extra Condensed",sans-serif`;
+      X.strokeStyle = n.col === '#ffffff' ? HIT_EDGE : '#121314';
       X.strokeText(n.txt, p[0], p[1]);
       X.fillStyle = n.col;
       X.fillText(n.txt, p[0], p[1]);
@@ -37267,8 +37559,11 @@ const Callouts = {
       return;
     }
     if (dist3(u, G.me) > CALLOUT.far) return;
-    this.list = this.list.filter((x) => x.u !== u);
-    this.list.push(n);
+    /* what the other team is doing is for you to hear and see, not to read */
+    if (ally) {
+      this.list = this.list.filter((x) => x.u !== u);
+      this.list.push(n);
+    }
     SND.play(ally ? 'cast' : 'castFoe', u.x, u.z, ult ? 1.4 : 1.1);
   },
   /* a flash in the animal's own color, and a ring on the ground in its team's color */
@@ -37284,7 +37579,7 @@ const Callouts = {
     animOf(u).lit = 1;
     FX.boom(u.x, u.cy, u.z, ult ? 8 : 5, own, 0.3, 0.5);
     /* streaks shoot up around it, so you can spot it over a crowd */
-    for (let i = 0, n = ult ? 9 : 5; i < n; i++) {
+    for (let i = 0, n = !ally ? 0 : ult ? 9 : 5; i < n; i++) {
       const q = (i / n) * 6.283,
         x = u.x + Math.cos(q) * u.r * 1.5,
         z = u.z + Math.sin(q) * u.r * 1.5;
@@ -37327,7 +37622,7 @@ const Callouts = {
   overHead(n, me, px) {
     const foe = n.u.team !== me.team,
       d = dist3(n.u, me);
-    if (foe && !n.u.revealed && !this.sight(n)) return;
+    if (!Overlay.seen.get(n.u.id)) return;
     const p = proj(n.at[0], n.at[1] + 1.2, n.at[2]),
       size = clamp(34 / d, 0.62, 1.1) * (n.ult ? 40 : 30) * px;
     if (p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H) {
@@ -38297,7 +38592,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 24,
+const PARTY_VERSION = 25,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [
@@ -38951,10 +39246,82 @@ function menuCam(dt) {
     m.gun.rotation.x = Math.sin(t * 1.2) * 0.05;
   }
 }
+/* For the first two seconds you keep looking out of your own eyes: the fall, the sky or the dirt,
+   wherever your head ends up, or nothing at all when there is no head left to look out of. */
+const DeathEye = {
+  dark: 0,
+  look(u, dt) {
+    const a = animOf(u),
+      age = G.t - u.diedAt;
+    if (age > WAIT_BEFORE_REPORT + 0.25 || age < 0) return void (this.dark = 0);
+    const shut = part(age, WAIT_BEFORE_REPORT - 0.4, WAIT_BEFORE_REPORT - 0.05),
+      floor = Math.max(MAP.def.killY, groundY(u.x, u.y + 1, u.z)),
+      size = u.tall;
+    if (age < 0.05 || !this.from) this.from = { yaw: u.yaw, pitch: u.pitch };
+    this.dark = shut;
+    if (a.gib || a.eaten) {
+      this.dark = Math.max(shut, part(age, 0.03, 0.12));
+      cam.position.set(u.x, floor + 1, u.z);
+      return true;
+    }
+    if (a.flat) {
+      /* squashed: down to the ground in a blink, staring straight up */
+      const k = part(age, 0, 0.09);
+      cam.position.set(u.x, lerp(u.y + size * 0.87, floor + 0.35, k), u.z);
+      cam.rotation.set(lerp(u.pitch, 1.45, k), u.yaw, Math.sin(age * 26) * Math.exp(-5 * age) * 0.2);
+      return true;
+    }
+    if (a.headless) {
+      const ball = Necks.get(u.hero).ball,
+        head = Gore.bits.filter((b) => b.visible && b.geometry === ball && b.left > 3).sort((p, q) => q.left - p.left)[0];
+      if (!head) {
+        /* still between somebody's teeth */
+        this.dark = 1;
+        this.on = null;
+        cam.position.set(u.x, floor + 2, u.z);
+        return true;
+      }
+      _q.copy(head.quaternion);
+      if (this.on !== head) cam.quaternion.copy(_q);
+      else cam.quaternion.slerp(_q, 1 - Math.exp(-13 * dt));
+      this.on = head;
+      _v.set(0, 0, -1.1 * head.size).applyQuaternion(cam.quaternion);
+      cam.position.copy(head.position).add(_v);
+      cam.position.y = Math.max(cam.position.y, groundY(cam.position.x, head.position.y + 1, cam.position.z) + 0.35);
+      return true;
+    }
+    /* falls the same way the body does, head first in the direction the shot pushed */
+    const f = a.fly || [Math.sin(u.yaw), 0, Math.cos(u.yaw)],
+      l = Math.hypot(f[0], f[2]),
+      fx = l > 0.05 ? f[0] / l : Math.sin(u.yaw),
+      fz = l > 0.05 ? f[2] / l : Math.cos(u.yaw),
+      down = a.neck ? 1 : Math.pow(clamp(age / 0.46, 0, 1), 2),
+      bounce = bump(age, 0.46, 0.55, 0.7) * 0.09,
+      turn = (down - bounce) * 1.4,
+      high = size * 0.87,
+      slide = (a.neck ? 0 : a.power || 0) * (1 - Math.exp(-3.4 * age)) * 0.45 + Math.sin(turn) * high,
+      free = Math.max(0, rayWorld(u.x, Math.max(u.y, floor) + 1.2, u.z, fx, 0, fz, slide + 0.6) - 0.6),
+      go = Math.min(slide, free);
+    cam.position.set(u.x + fx * go, lerp(u.y, floor, clamp(age / 0.4, 0, 1) ** 2) + Math.max(0.55, Math.cos(turn) * high), u.z + fz * go);
+    cam.rotation.set(u.pitch, u.yaw, 0);
+    _q.setFromAxisAngle(_v.set(fz, 0, -fx), turn);
+    cam.quaternion.premultiply(_q);
+    /* the neck gives a little after the body has stopped */
+    cam.rotateZ((down * 0.16 + bounce) * (hash3(Math.round(u.diedAt * 10), 1, 2) > 0.5 ? 1 : -1));
+    return true;
+  },
+  /* eyelids, or plain black */
+  draw() {
+    if (this.dark < 0.01) return;
+    X.fillStyle = `rgba(0,0,0,${this.dark})`;
+    X.fillRect(0, 0, W, H);
+  },
+};
 function gameCam(dt) {
   const u = G.me,
     t = G.t;
   CamFeel.step(dt);
+  Nerves.step(dt);
   const vz = 1 + (u.gun.zoom - 1) * u.aimK,
     hf = rad(clamp(SV.set.fov + (u.dash ? 6 : 0) + (u.running ? 3 : 0) + (onFours(u) && !u.cast ? 9 : 0) + (u.nado > t ? 12 : 0) + clamp(((u.glideV || 0) - 28) * 0.36, 0, 20) + CamFeel.zoom.x * 6, 60, 128));
   G.hf = lerp(G.hf || hf, hf, 1 - Math.exp(-10 * dt));
@@ -38962,6 +39329,7 @@ function gameCam(dt) {
   cam.updateProjectionMatrix();
   cam.rotation.order = 'YXZ';
   if (u.dead) {
+    if (DeathEye.look(u, dt)) return;
     const k = G.killer,
       h = Math.min(9, rayWorld(u.x, u.y + 3, u.z, 0, 1, 0, 10) - 1);
     cam.position.set(u.x, u.y + 3 + h, u.z);
@@ -38975,14 +39343,20 @@ function gameCam(dt) {
   const w = GunView.walk,
     stride = u.ground ? clamp(Math.hypot(u.vx, u.vz) / 18, 0, 1.2) * (1 - u.aimK * 0.85) : 0;
   cam.position.set(u.x, u.eyeY - (u.stepOff || 0) + GunView.landing.x * 1.5 - Math.abs(Math.sin(w)) * 0.07 * stride, u.z);
+  /* on one leg every step is a hop: up, down, and a small dip when the foot lands */
+  const hop = (G.hopK = lerp(G.hopK || 0, legsLeft(u) === 1 && u.ground && !onFours(u) && !(u.down > t) ? clamp(Math.hypot(u.vx, u.vz) / 9, 0, 1) : 0, 1 - Math.exp(-8 * dt)));
+  if (hop > 0.01) G.hopW = (G.hopW || 0) + dt * 7.4;
+  const air = Math.abs(Math.sin(G.hopW || 0)),
+    thud = Math.pow(1 - air, 5) * hop;
+  cam.position.y += (air * 0.5 - 0.22) * hop * (1 - u.aimK * 0.55);
   /* on the floor, the camera is too */
   G.floor = lerp(G.floor || 0, u.down > t && u.down - t > 0.25 ? 1 : 0, 1 - Math.exp(-9 * dt));
   cam.position.y -= G.floor * (u.eyeY - u.y - 1.1);
   const slip = G.floor * 0.95 + (u.groove > t ? Math.sin(t * 8) * 0.22 : 0) + (u.sick > t ? Math.sin(t * 2.7) * 0.07 : 0);
   cam.rotation.set(
-    u.pitch + CamFeel.up.x + CamFeel.wobble(41, 1) * 0.045,
+    u.pitch + CamFeel.up.x + CamFeel.wobble(41, 1) * 0.045 - thud * 0.016,
     u.yaw + CamFeel.turn.x + CamFeel.wobble(37, 5) * 0.045,
-    slip - u.input.mx * 0.012 + CamFeel.lean.x + CamFeel.wobble(33, 9) * 0.05 + Math.cos(w) * 0.0035 * stride,
+    slip - u.input.mx * 0.012 + CamFeel.lean.x + CamFeel.wobble(33, 9) * 0.05 + Math.cos(w) * 0.0035 * stride + (u.gone.legL ? -1 : 1) * hop * (0.012 + air * 0.014),
   );
   RedEyes.held(u, dt);
 }

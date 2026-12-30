@@ -2040,22 +2040,23 @@ const HEROES = {
       name: 'Sleepy Bubble',
       cd: 12,
       v: 28,
-      life: 2.4,
+      life: 3,
       r: 9,
-      dur: 1,
-      d: 'Blows a slow floating bubble. When it pops, every enemy close to it falls asleep for 1 second.',
+      dmg: 40,
+      dur: 2,
+      d: 'Blows a slow floating bubble that lasts 3 seconds. When it pops, every enemy close to it takes 40 damage and falls asleep for 2 seconds.',
     },
     X: {
       k: 'stampede',
       name: 'Capybara Stampede',
       cost: 2200,
       dur: 3,
-      every: 0.1,
+      every: 0.05,
       speed: 34,
-      dmg: 20,
+      dmg: 30,
       stun: 0.25,
       safe: 0.4,
-      d: 'For 3 seconds capybaras pour out of your spawn and run all the way to the enemy spawn. Each one that hits an enemy does 20 damage and staggers them.',
+      d: 'For 3 seconds a huge herd of capybaras pours out of your spawn and spreads across the whole map, all the way to the enemy spawn. Each hit does 30 damage and staggers them.',
     },
   },
   penguin: {
@@ -4372,6 +4373,73 @@ function torso(c, { col, belly = col, hip, top, w, deep = w * 0.86 }) {
   c.pair((s) => c.ball(col, s * w * 0.78, top + 0.02, 0, w * 0.4, w * 0.42, w * 0.42));
 }
 const DARK_NOSE = '#1d1614';
+/* A capybara's coat: coarse and streaky, reddish brown on top and pale under the belly. */
+function capyCoat(col, x, y, z, n) {
+  if (col[0] < 0.3) return 0.15; /* nose, soles and the inside of the ears */
+  const pale = col[0] > 0.77,
+    streak = noise3(x * 9, y * 2.2, z * 9);
+  if (n && n[1] > 0) mixTo(col, rgb('#8f623c'), n[1] * (pale ? 0.2 : 0.5));
+  mixTo(col, rgb('#7a5233'), noise3(x * 2.2, y * 1.5, z * 2.2) * (pale ? 0.12 : 0.3));
+  if (streak > 0.56) mixTo(col, rgb('#e6cb9f'), (streak - 0.56) * (pale ? 0.5 : 1.3));
+}
+/* The baby: he sits in a woven basket strapped to dad's back and looks out behind them, one paw on the rim and an orange ready in the other.
+   He is sculpted on his own, much finer than the big body. Returns the clay, and how to paint it. */
+function babyCapy(dad) {
+  const F = '#dcbb8e',
+    W = '#f6e8cd',
+    K = '#3a2820',
+    L = '#6b3f22',
+    c = new Clay(),
+    /* spots on his head are written as if he looks straight ahead, then he turns around */
+    [hx, hy, hz] = BABY.head,
+    turn = rad(BABY.turn),
+    S = BABY.size,
+    at = (x, y, z) => [hx + (x * Math.cos(turn) + z * Math.sin(turn)) * S, hy + y * S, hz + (z * Math.cos(turn) - x * Math.sin(turn)) * S],
+    ball = (col, p, r, k) => c.ball(col, ...at(...p), ...r.map((v) => v * S), { turn: [0, BABY.turn, 0], k });
+  c.ball(F, 0, 2.72, 1.5, 0.43, 0.5, 0.4, { k: 0.12 });
+  c.ball(W, 0, 2.78, 1.76, 0.31, 0.42, 0.2, { k: 0.08 });
+  c.limb(F, [0, 3.0, 1.46], 0.34, [hx, hy - 0.1, hz], 0.3, 0.12);
+  ball(F, [0, 0.02, 0.04], [0.37, 0.33, 0.38], 0.1);
+  for (const s of [-1, 1]) {
+    c.limb(F, at(s * 0.1, 0.0, -0.18), 0.23 * S, at(s * 0.1, -0.05, -0.5), 0.17 * S, 0.1);
+    ball(F, [s * 0.22, -0.12, -0.14], [0.17, 0.17, 0.2], 0.1);
+    ball(W, [s * 0.095, -0.13, -0.58], [0.12, 0.11, 0.11], 0.04);
+    ball('#8d6845', [s * 0.27, 0.32, 0.14], [0.09, 0.11, 0.05], 0.03);
+    ball(K, [s * 0.275, 0.325, 0.1], [0.05, 0.065, 0.03], 0.01);
+  }
+  ball(K, [0, 0.07, -0.62], [0.16, 0.085, 0.07], 0.03);
+  /* one paw on the rim, the other one up with an orange */
+  c.chain(F, [[0.32, 3.02, 1.56, 0.13], [0.5, 2.82, 1.78, 0.11], [0.42, 2.68, 2.0, 0.095]], 0.06);
+  c.ball(K, 0.4, 2.65, 2.08, 0.12, 0.08, 0.1, { k: 0.03 });
+  c.chain(F, [[-0.32, 3.02, 1.54, 0.13], [-0.64, 3.1, 1.72, 0.11], [-0.78, 3.42, 1.72, 0.095]], 0.06);
+  c.ball(K, -0.79, 3.5, 1.72, 0.12, 0.08, 0.11, { k: 0.03 });
+  /* leather straps from the basket, over both shoulders and back under the arms. They follow dad's shape. */
+  for (const s of [-1, 1]) {
+    const stops = [[0.42, 2.45, 1.05], [0.5, 3.0, 0.8], [0.52, 3.35, 0.2], [0.54, 3.1, -0.6], [0.6, 2.5, -0.95], [0.8, 2.1, -0.6], [0.95, 1.95, 0.1], [0.5, 1.95, 1.05]],
+      line = [];
+    for (let i = 0; i < stops.length - 1; i++)
+      for (let j = 0; j < 4; j++) {
+        const p = stops[i].map((v, k) => lerp(v, stops[i + 1][k], j / 4));
+        p[0] *= s;
+        for (let n = 0; n < 12; n++) {
+          const e = 0.03,
+            D = dad.distance(...p, dad.shapes),
+            g = [0, 1, 2].map((k) => dad.distance(...p.map((v, q) => v + (q === k ? e : 0)), dad.shapes) - D),
+            l = Math.hypot(...g) || 1;
+          g.forEach((v, k) => (p[k] -= (v / l) * (D - 0.02) * 0.8));
+        }
+        line.push([...p, 0.075]);
+      }
+    c.chain(L, line, 0.02);
+  }
+  const strap = rgb(L);
+  return {
+    clay: c,
+    cell: 0.055,
+    paint: (col, x, y, z, n) => (Math.abs(col[0] - strap[0]) < 0.06 && Math.abs(col[1] - strap[1]) < 0.06 ? 0 : col[0] < 0.3 ? 0.15 : void mixTo(col, rgb('#8a5c36'), noise3(x * 7, y * 3, z * 7) * 0.35 + (n[1] > 0 ? n[1] * 0.15 : 0))),
+  };
+}
+const BABY = { head: [0, 3.6, 1.5], turn: 158, size: 1.2 };
 
 const ANIMAL = {
   elephant() {
@@ -4766,43 +4834,54 @@ const ANIMAL = {
   },
 
   capybara() {
-    const F = '#b5854f',
-      W = '#d9b181',
-      K = '#4a2f1c',
+    const F = '#b8946c',
+      W = '#dcc7a6',
+      D = '#8d6845',
+      K = '#3a2820',
       c = new Clay(),
       h = new Clay(),
       d = new Geo();
+    /* a barrel with a big soft belly and a heavy bottom */
     torso(c, { col: F, belly: W, hip: 1.55, top: 2.9, w: 0.98, deep: 0.94 });
-    c.ball(F, 0, 1.85, 0.2, 1.02, 0.86, 0.98);
-    c.ball(W, 0, 1.95, -0.46, 0.66, 0.74, 0.5, { k: 0.12 });
-    /* a thick neck and a big square head with a blunt nose */
-    h.limb(F, [0, 2.9, 0], 0.62, [0, 3.55, -0.12], 0.6, 0.3);
-    h.ball(F, 0, 3.92, -0.1, 0.64, 0.56, 0.7);
-    h.limb(F, [0, 3.9, -0.4], 0.5, [0, 3.76, -1.42], 0.48, 0.34);
-    h.ball(W, 0, 3.66, -1.46, 0.5, 0.4, 0.34, { k: 0.12 });
-    h.ball(K, 0, 3.9, -1.74, 0.34, 0.17, 0.13, { k: 0.05 });
+    c.ball(F, 0, 1.75, 0.22, 1.08, 0.86, 1.02);
+    c.ball(W, 0, 1.95, -0.44, 0.74, 0.8, 0.58, { k: 0.14 });
+    c.pair((s) => c.ball(F, s * 0.5, 1.45, 0.1, 0.5, 0.5, 0.6));
+    /* the neck is as thick as the head, and the head is a long box: flat on top, deep, and square at the front */
+    h.limb(F, [0, 2.85, 0.05], 0.72, [0, 3.6, 0], 0.62, 0.32);
+    h.ball(F, 0, 3.98, 0.02, 0.6, 0.52, 0.66);
     h.pair((s) => {
-      h.ball(F, s * 0.46, 4.42, 0.12, 0.13, 0.16, 0.1, { turn: [0, s * 20, s * -18], k: 0.06 });
-      h.ball(K, s * 0.47, 4.43, 0.03, 0.07, 0.09, 0.05, { turn: [0, s * 20, s * -18], k: 0.03 });
-      d.eye('#241408', s * 0.45, 4.18, -0.72, 0.12, s * 0.75, 0.15, -0.66);
-      d.sph('#1c1008', s * 0.17, 3.93, -1.88, 0.07, 0.1, 0.04);
+      h.limb(F, [s * 0.2, 4.0, -0.3], 0.42, [s * 0.21, 3.93, -1.36], 0.36, 0.2);
+      h.limb(F, [s * 0.18, 3.62, -0.3], 0.42, [s * 0.18, 3.58, -1.24], 0.34, 0.2);
+      /* cheeks, and two fat lips that hang over the teeth */
+      h.ball(F, s * 0.42, 3.7, -0.42, 0.3, 0.34, 0.44, { k: 0.2 });
+      h.ball(W, s * 0.2, 3.62, -1.5, 0.27, 0.27, 0.26, { k: 0.08 });
+      /* brow bones */
+      h.ball(F, s * 0.4, 4.3, -0.5, 0.17, 0.14, 0.28, { k: 0.14 });
+      /* small round ears, high up and far back */
+      h.ball(D, s * 0.44, 4.52, 0.26, 0.14, 0.17, 0.08, { turn: [-10, s * 28, s * -20], k: 0.06 });
+      h.ball(K, s * 0.455, 4.53, 0.195, 0.08, 0.1, 0.04, { turn: [-10, s * 28, s * -20], k: 0.02 });
+      d.eye('#241408', s * 0.5, 4.24, -0.62, 0.115, s * 0.8, 0.1, -0.6);
+      d.sph('#120b08', s * 0.18, 4.05, -1.87, 0.06, 0.085, 0.035, 0, 0, s * 24);
     });
-    mouthLine(d, h, [[-0.22, 3.48], [0, 3.55], [0.22, 3.48]], 0.022, K);
-    d.cyl(K, 0, 3.66, -1.82, 0.02, 0.22);
+    h.ball(W, 0, 3.32, -1.12, 0.27, 0.15, 0.34, { k: 0.12 });
+    /* the wide leathery nose, and the line down to the lip */
+    h.ball(K, 0, 4.05, -1.66, 0.42, 0.2, 0.21, { k: 0.05 });
+    d.sph(K, 0, 3.72, -1.73, 0.012, 0.13, 0.03);
+    /* two big front teeth */
+    for (const s of [-1, 1]) d.box('#f3e3b4', s * 0.066, 3.36, -1.58, 0.12, 0.2, 0.05, 6, 0, s * 2);
+    const baby = babyCapy(c);
     return {
       body: c,
       head: h,
       detail: d,
+      extra: baby,
       hip: [0.5, 1.5, 0.05],
       hand: K,
-      coat: 0.45,
+      coat: 0.75,
       portrait: [5.1, 0.85],
-      leg: { hip: 1.5, thigh: 0.48, shin: 0.26, col: F, foot: 'paw', long: 1.1, sole: K },
-      arm: { at: [0.86, 2.65, -0.05], upper: 0.28, fore: 0.21, paw: 'paw' },
-      paint(col, x, y, z) {
-        /* coarse, mottled fur */
-        mixTo(col, rgb('#6e4628'), noise3(x * 4, y * 2.5, z * 4) * 0.35);
-      },
+      leg: { hip: 1.5, thigh: 0.5, shin: 0.27, col: F, foot: 'paw', long: 1.15, sole: K },
+      arm: { at: [0.86, 2.65, -0.05], upper: 0.29, fore: 0.22, paw: 'paw' },
+      paint: capyCoat,
     };
   },
 
@@ -4903,6 +4982,8 @@ function growHead(id, spec, again) {
 const _animalGeo = {};
 function animalGeo(id) {
   if (_animalGeo[id]) return _animalGeo[id];
+  /* his ult and his tree get made now, so nothing stops for a moment the first time he uses them */
+  if (id === 'capybara') setTimeout(() => (herdGeo(), orangeTree()), 60);
   const fine = HEROES[id].role === 'Tank' ? 1.3 : 1,
     spec = ANIMAL[id](),
     leg = backLeg(spec.leg),
@@ -4917,7 +4998,14 @@ function animalGeo(id) {
     legs = (k, q, l) =>
       fuse([l.c.mesh(0.08 * k, (c, x, y, z, n) => q.paint?.(c, x + hx, y + hy, z + hz + 0.35, n), q.coat)], l.d),
     bodies = (k, q) =>
-      fuse([q.body.mesh(0.125 * fine * k, q.paint, q.coat), q.head.mesh(0.071 * fine * k, q.paintHead, q.coat)], q.detail),
+      fuse(
+        [
+          q.body.mesh(0.125 * fine * k, q.paint, q.coat),
+          q.head.mesh(0.071 * fine * k, q.paintHead, q.coat),
+          ...(q.extra ? [q.extra.clay.mesh(q.extra.cell * k, q.extra.paint, 0.6)] : []),
+        ],
+        q.detail,
+      ),
     /* near is the full model, far is a small part of the triangles */
     both = (make) => ({ near: make(1, spec, leg), far: thrifty(() => make(2.3, plain, plainLeg)) });
   return (_animalGeo[id] = {
@@ -5633,20 +5721,32 @@ const FINE = {
     freckles(d, h, 0.15, 3.74);
   },
   capybara(c, h, d, b) {
-    const F = '#9a6b43',
-      D = '#6e4628';
+    const F = '#b8946c',
+      D = '#7d5836';
     h.pair((s) => {
-      locks(h, D, 0.06, [
-        [s * 0.55, 3.75, -0.35, s * 0.2, -0.14, 0.08],
-        [s * 0.5, 3.55, -0.3, s * 0.16, -0.2, 0.06],
+      /* shaggy cheeks and a scruffy neck */
+      locks(h, F, 0.09, [
+        [s * 0.6, 3.72, -0.2, s * 0.14, -0.2, 0.14],
+        [s * 0.58, 3.5, -0.15, s * 0.14, -0.22, 0.12],
+        [s * 0.5, 3.36, -0.35, s * 0.1, -0.22, 0.08],
       ]);
       /* whisker dots */
-      for (let i = 0; i < 3; i++) d.sph('#4a2f1c', s * (0.3 + i * 0.05), 3.68 - i * 0.05, -1.72 + i * 0.07, 0.025);
+      for (let i = 0; i < 6; i++) d.sph('#4a2f1c', s * (0.22 + (i % 3) * 0.07), 3.68 - ((i / 3) | 0) * 0.08, -1.75 + (i % 3) * 0.045, 0.02);
     });
+    /* a messy tuft on top and a ridge of longer hair down the neck */
     locks(h, D, 0.07, [
-      [0, 4.5, -0.05, 0, 0.2, 0.08],
-      [0.14, 4.48, 0.04, 0.06, 0.16, 0.1],
+      [0, 4.46, -0.12, 0, 0.2, 0.12],
+      [0.13, 4.44, 0, 0.07, 0.18, 0.14],
+      [-0.13, 4.44, 0, -0.07, 0.18, 0.14],
+      [0, 4.4, 0.28, 0, 0.12, 0.2],
+      [0.12, 4.2, 0.5, 0.05, 0.02, 0.2],
+      [-0.12, 4.2, 0.5, -0.05, 0.02, 0.2],
     ]);
+    /* long coarse hair on his sides and his bottom */
+    c.pair((s) => {
+      for (let i = 0; i < 6; i++) locks(c, i % 2 ? F : D, 0.13, [[s * (0.95 - (i % 3) * 0.06), 1.45 + (i % 3) * 0.42, 0.05 + ((i / 3) | 0) * 0.45, s * 0.14, -0.26, 0.12]]);
+    });
+    for (let i = 0; i < 5; i++) locks(c, i % 2 ? F : D, 0.14, [[(i - 2) * 0.32, 1.35, 1.12 - Math.abs(i - 2) * 0.08, (i - 2) * 0.05, -0.26, 0.16]]);
   },
 
   penguin(c, h, d) {
@@ -5889,35 +5989,59 @@ const SILLY = {
     b.cyl('#fbf7ec', -0.95, 1.7, -0.1, 0.24, 0.26, 0, 0, 90);
     b.cyl('#c9b79a', -1.0, 1.7, -0.1, 0.08, 0.28, 0, 0, 90);
   },
-  /* an orange balanced on his head, and a baby on his back */
+  /* an orange balanced on his head, and a basket on his back with the baby in it. The baby himself is clay, see babyCapy. */
   capybara(d, b) {
-    d.sph('#ff8c1a', 0, 4.7, -0.12, 0.23, 0.21, 0.23);
-    d.cyl('#5a3a1a', 0, 4.93, -0.12, 0.025, 0.09);
-    d.sph('#4fae45', 0.1, 4.93, -0.12, 0.13, 0.025, 0.07, 0, 0, 18);
-    const F = '#e0b47c',
-      K = '#3f2717',
-      x = 0,
-      y = 0,
-      z = 0,
-      n0 = b.p.length;
-    b.sph(F, x, y, z + 0.08, 0.35, 0.38, 0.4);
-    b.sph(F, x, y + 0.5, z - 0.08, 0.29, 0.27, 0.3);
-    b.sph(F, x, y + 0.45, z - 0.32, 0.21, 0.17, 0.2);
-    b.sph(K, x, y + 0.51, z - 0.51, 0.1, 0.07, 0.05);
+    const orange = (g, x, y, z, r, lean = 0) => {
+      g.sph('#ff8c1a', x, y, z, r, r * 0.94, r);
+      g.sph('#ffb04a', x - r * 0.3, y + r * 0.42, z - r * 0.35, r * 0.5, r * 0.42, r * 0.5);
+      g.cyl('#5a3a1a', x, y + r, z, r * 0.1, r * 0.4, 0, 0, lean);
+      g.sph('#4fae45', x + r * 0.42, y + r * 1.05, z, r * 0.5, r * 0.09, r * 0.26, 0, 0, 18);
+    };
+    orange(d, 0, 4.72, -0.12, 0.24);
+    d.sph('#3f9e46', -0.12, 4.95, -0.08, 0.13, 0.022, 0.07, 0, 40, -20);
+    /* the basket: slats, woven bands and a thick rim */
+    const X = 0,
+      Z = 1.48,
+      y0 = 1.72,
+      tall = 0.86,
+      wide = (q) => 0.5 + q * 0.14;
+    b.cyl('#8a5f33', X, y0 + tall / 2, Z, 0.49, tall * 0.94, 0, 0, 0, 1.26);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * 6.283,
+        r = wide(0.5) + 0.02;
+      b.box(i % 2 ? '#c9975a' : '#b98549', X + Math.sin(a) * r, y0 + tall / 2, Z + Math.cos(a) * r, 0.09, tall, 0.05, 9 * Math.cos(a), i * 20, -9 * Math.sin(a));
+    }
+    for (let i = 0; i < 5; i++) {
+      const q = (i + 0.5) / 5;
+      for (let j = 0; j < 18; j++) {
+        const a = ((j + 0.5) / 18) * 6.283,
+          r = wide(q) + ((i + j) % 2 ? 0.055 : 0.015);
+        b.box(i % 2 ? '#e0b877' : '#d3a662', X + Math.sin(a) * r, y0 + q * tall, Z + Math.cos(a) * r, 0.235, 0.115, 0.05, 0, (j + 0.5) * 20, 0);
+      }
+    }
+    b.tor('#e6c284', X, y0 + tall, Z, wide(1) + 0.02, 0.1, 90);
+    b.tor('#a97640', X, y0 + 0.02, Z, wide(0) + 0.02, 0.1, 90);
+    /* buckles where the straps meet it */
+    for (const s of [-1, 1]) b.box('#e8c15a', s * 0.44, 2.34, 0.98, 0.17, 0.2, 0.07, 0, s * 30, 0);
+    /* his supply, and the one he is about to throw */
+    orange(b, -0.42, 2.66, 1.66, 0.19);
+    orange(b, -0.1, 2.66, 2.0, 0.19);
+    orange(b, -0.8, 3.74, 1.72, 0.22);
+    /* his face */
+    const [hx, hy, hz] = BABY.head,
+      t = rad(BABY.turn),
+      S = BABY.size,
+      at = (x, y, z) => [hx + (x * Math.cos(t) + z * Math.sin(t)) * S, hy + y * S, hz + (z * Math.cos(t) - x * Math.sin(t)) * S];
     for (const s of [-1, 1]) {
-      b.sph(F, x + s * 0.2, y + 0.76, z, 0.075, 0.1, 0.05);
-      b.sph('#ffffff', x + s * 0.17, y + 0.6, z - 0.3, 0.085);
-      b.sph('#140c06', x + s * 0.18, y + 0.6, z - 0.375, 0.048);
-      b.sph(F, x + s * 0.24, y + 0.08, z - 0.3, 0.1, 0.1, 0.17);
-      b.sph(F, x + s * 0.27, y - 0.3, z - 0.02, 0.13, 0.11, 0.21);
+      b.sph('#160d08', ...at(s * 0.285, 0.13, -0.235), 0.1, 0.115, 0.09);
+      b.sph('#ffffff', ...at(s * 0.32, 0.18, -0.29), 0.038);
+      b.sph('#0d0706', ...at(s * 0.07, 0.075, -0.695), 0.026, 0.034, 0.018);
+      b.box('#f8edc8', ...at(s * 0.03, -0.215, -0.64), 0.052, 0.085, 0.03, 0, BABY.turn, 0);
+      b.sph('#e88f7a', ...at(s * 0.33, -0.05, -0.27), 0.06, 0.045, 0.05);
     }
-    b.sph('#ff8c1a', x, y + 0.14, z - 0.47, 0.17);
-    b.sph('#4fae45', x + 0.06, y + 0.32, z - 0.47, 0.09, 0.02, 0.05, 0, 0, 20);
-    for (let i = n0; i < b.p.length; i += 3) {
-      b.p[i] = b.p[i] * 1.3 + 1.02;
-      b.p[i + 1] = b.p[i + 1] * 1.3 + 3.15;
-      b.p[i + 2] = b.p[i + 2] * 1.3 + 0.4;
-    }
+    /* a leaf on his head, like dad's orange */
+    b.sph('#5cc04e', ...at(0.07, 0.4, 0), 0.15, 0.025, 0.075, 0, 20, 24);
+    b.sph('#4fae45', ...at(-0.07, 0.4, 0.02), 0.13, 0.025, 0.065, 0, -30, -24);
   },
   /* top hat, monocle, bow tie */
   penguin(d, b) {
@@ -6010,7 +6134,7 @@ const GOOGLY = {
   skunk: { size: 2.21, cross: -0.2, lid: 0.42, tint: '#2b2527' },
   monkey: { size: 1.89, cross: -0.3, lid: 0, tint: '#b98a6b' },
   squirrel: { size: 2.2, odd: [1.08, 0.92], cross: 0.28, lid: 0, tint: '#b5562a' },
-  capybara: { size: 1.75, cross: 0.08, lid: 0.55, tint: '#9a6b43' },
+  capybara: { size: 1.6, cross: 0, lid: 0.22, tint: '#a37c55' },
   penguin: { size: 2.10, cross: 0.15, lid: 0, tint: '#20242c' },
   crocodile: { size: 1.89, cross: -0.3, lid: 0.2, tint: '#5c7a3c' },
   kangaroo: { size: 1.84, cross: 0.25, lid: 0, tint: '#9a6a45', brow: [16, '#5c3a20'] },
@@ -6066,7 +6190,7 @@ const DEAD_FACE = {
   skunk: [0.12, 3.95, 1],
   monkey: [0.14, 4.02, 1.2],
   squirrel: [0.1, 3.55, 1.05],
-  capybara: [0.1, 3.42, 1.1],
+  capybara: [0.1, 3.36, 1.1],
   penguin: [0.08, 4.12, 0.9],
   crocodile: [0.16, 4.68, 1.3],
   kangaroo: [0.1, 4.16, 1.1],
@@ -11900,7 +12024,7 @@ function nodeAt(x, y, z, goal) {
 /* The way to one goal from everywhere. Working out a new one takes a moment, so at most one is made
    per tick unless it is needed right now. Until then the caller keeps using its old one. */
 function field(goal, lane, patient) {
-  const key = goal.id * 10 + lane,
+  const key = goal.id * 16 + lane,
     old = NAV.fields.get(key);
   if (old) return old;
   if (patient && NAV.busy) return null;
@@ -11973,6 +12097,7 @@ function field(goal, lane, patient) {
   NAV.fields.set(key, f);
   return f;
 }
+const herdColumn = (c) => ((c - 3) / 3) * MAP.half * 0.82 * MAP_SIZE;
 /* Each lane makes a different side of the map feel shorter, so bots spread out. */
 function laneBias(lane) {
   /* only the part between the spawns and the middle has different routes */
@@ -11981,6 +12106,8 @@ function laneBias(lane) {
   return (NAV.lanes[lane] =
     NAV.lanes[lane] ||
     Float64Array.from(NAV.nodes, (n) => {
+      /* lanes 5 to 11 are for the stampede: seven columns next to each other, from one wall to the other */
+      if (lane > 4) return 0.3 + Math.min(2.6, Math.abs(n.x - herdColumn(lane - 5)) / (MAP.half * 0.16 * MAP_SIZE));
       if (Math.abs(n.z) <= near) return 1;
       if (lane === 1) return n.x < -side ? 0.55 : 1;
       if (lane === 2) return n.x > side ? 0.55 : 1;
@@ -17155,6 +17282,7 @@ function addZone(u, o) {
         }),
       ),
     );
+  if (o.model) m.add(o.model);
   if (o.geo) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true });
     if (o.clear) Object.assign(mat, { transparent: true, opacity: o.clear, depthWrite: false, side: THREE.DoubleSide });
@@ -17199,59 +17327,163 @@ function plantGeo() {
   return g.build();
 }
 /* ---------- the capybara's things ---------- */
-/* a proper orange tree: roots, a forked trunk, a thick round crown, fruit and blossom */
-function treeGeo() {
-  const g = new Geo(),
-    rnd1 = (n) => {
-      const v = Math.sin(n * 127.1) * 43758.5453;
+/* A real orange tree: a twisted trunk with bark and roots, branches, thousands of single leaves that move in the wind,
+   fruit hanging off stems, blossom, and a basket of picked oranges next to it. Made once and used for every tree. */
+const treeWind = { value: 0 };
+const orangeTree = once(() => {
+  const rnd1 = (n) => {
+      const v = Math.sin(n * 127.1 + 4.7) * 43758.5453;
       return v - Math.floor(v);
+    },
+    /* [x, y, z, radius] of every ball of leaves */
+    clumps = [
+      [0, 5.5, 0, 1.75],
+      [-1.75, 4.75, 0.35, 1.25],
+      [1.7, 4.9, -0.25, 1.3],
+      [0.25, 4.65, -1.75, 1.2],
+      [-0.2, 4.7, 1.75, 1.25],
+      [-1.15, 5.9, -0.95, 1.1],
+      [1.15, 5.95, 0.95, 1.1],
+      [0.1, 6.75, 0.05, 1.1],
+      [-1.25, 4.35, -1.2, 0.9],
+      [1.35, 4.3, 1.25, 0.9],
+    ],
+    wood = new Clay(),
+    BARK = '#7b5a3c';
+  wood.chain(BARK, [[0, -0.1, 0, 0.72], [0.12, 0.7, 0.05, 0.5], [-0.1, 1.6, 0.06, 0.41], [0.08, 2.5, -0.05, 0.39], [0, 3.3, 0, 0.42]], 0.25);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + rnd1(i) * 0.3,
+      l = 1.15 + rnd1(i + 9) * 0.7;
+    wood.chain(BARK, [[Math.sin(a) * 0.25, 0.6, Math.cos(a) * 0.25, 0.27], [Math.sin(a) * 0.72, 0.2, Math.cos(a) * 0.72, 0.2], [Math.sin(a + 0.2) * l, 0.04, Math.cos(a + 0.2) * l, 0.1], [Math.sin(a + 0.3) * (l + 0.45), -0.12, Math.cos(a + 0.3) * (l + 0.45), 0.05]], 0.12);
+  }
+  clumps.forEach(([x, y, z], i) => {
+    if (i === 7) return;
+    wood.chain(BARK, [[x * 0.06, 2.9 + rnd1(i) * 0.4, z * 0.06, 0.26], [x * 0.5, 3.75 + rnd1(i + 5) * 0.2, z * 0.5, 0.17], [x * 0.85, y - 0.1, z * 0.85, 0.08]], 0.12);
+  });
+  /* a knot in the wood */
+  wood.ball(BARK, 0.02, 1.75, -0.4, 0.2, 0.26, 0.12, { k: 0.08 });
+  wood.ball('#2e1d12', 0.02, 1.75, -0.51, 0.1, 0.15, 0.05, { k: 0.02 });
+  const trunk = wood.mesh(0.085, (col, x, y, z) => {
+      if (col[0] < 0.25) return 0;
+      const a = Math.atan2(x, z) + y * 0.25,
+        ridge = noise3(Math.sin(a) * 6, y * 0.9, Math.cos(a) * 6);
+      mixTo(col, rgb('#3c2817'), clamp((0.52 - ridge) * 5, 0, 0.8));
+      if (ridge > 0.6) mixTo(col, rgb('#b08d64'), (ridge - 0.6) * 2);
+      if (y < 1.1) mixTo(col, rgb('#5f8a3c'), clamp(noise3(x * 3, y * 3, z * 3) - 0.35 - y * 0.25, 0, 0.6)); /* moss */
+      return 0;
+    }),
+    /* ground, fruit, flowers and the basket */
+    g = new Geo();
+  g.sph('#5a3d24', 0, 0, 0, 1.75, 0.2, 1.75);
+  g.sph('#4d8f3c', 0, -0.03, 0, 2.15, 0.17, 2.15);
+  for (let i = 0; i < 70; i++) {
+    const a = i * 2.4,
+      r = 0.95 + rnd1(i) * 1.15,
+      tall = 0.28 + rnd1(i + 40) * 0.4;
+    g.add('cyl:0.02:4', ['#4fae45', '#6fcf55', '#3d8f3a'][i % 3], Math.sin(a) * r, 0.1 + tall / 2, Math.cos(a) * r, 0.045, tall, 0.045, (rnd1(i + 2) - 0.5) * 44, i * 50, (rnd1(i + 3) - 0.5) * 44);
+  }
+  const petals = (x, y, z, r, col) => {
+      for (let p = 0; p < 5; p++) g.add('low', col, x + Math.sin(p * 1.257) * r, y, z + Math.cos(p * 1.257) * r, r * 0.62, r * 0.3, r * 0.62);
+      g.add('low', '#ffd23f', x, y + r * 0.2, z, r * 0.42);
+    },
+    fruit = (x, y, z, r, i = 0) => {
+      g.sph(['#ff8c1a', '#ff9a2a', '#fb7d10'][i % 3], x, y, z, r, r * 0.95, r);
+      g.add('low', '#3d8f3a', x, y + r * 0.93, z, r * 0.3, r * 0.1, r * 0.3);
+      g.cyl('#5a3a1a', x, y + r * 1.25, z, r * 0.09, r * 0.7);
     };
-  g.cyl('#6b4a2c', 0, 0.12, 0, 1.5, 0.24);
-  for (let i = 0; i < 6; i++) {
-    const t = i * 1.047;
-    g.sph('#7a4a28', Math.sin(t) * 0.75, 0.28, Math.cos(t) * 0.75, 0.22, 0.18, 0.62, 0, i * 60);
-  }
-  for (let i = 0; i < 9; i++) {
-    const t = i * 2.4,
-      r = 1.2 + rnd1(i) * 0.6;
-    g.cone(i % 2 ? '#4fae45' : '#6fcf55', Math.sin(t) * r, 0.45, Math.cos(t) * r, 0.14, 0.55);
-  }
-  g.cyl('#7a4a28', 0, 1.6, 0, 0.5, 3, 0, 0, 0, 1.35);
-  g.cyl('#8a5a34', -0.55, 3.5, 0, 0.24, 1.9, 0, 0, 34);
-  g.cyl('#8a5a34', 0.55, 3.5, 0.1, 0.24, 1.9, 0, 0, -34);
-  g.cyl('#8a5a34', 0, 3.6, -0.5, 0.22, 1.8, -30, 0, 0);
-  g.sph('#4a2e18', 0.02, 1.7, -0.5, 0.17, 0.24, 0.08);
-  const greens = ['#2f7d38', '#3f9e46', '#54b356', '#6cc45a'],
-    clumps = [[0, 5.2, 0, 1.75], [-1.5, 4.5, 0.2, 1.25], [1.5, 4.5, -0.1, 1.25], [0, 4.5, -1.45, 1.2], [0.1, 4.4, 1.45, 1.2], [-0.8, 5.7, -0.7, 1.05], [0.9, 5.6, 0.8, 1.05], [0, 6.3, 0, 0.95]];
+  for (let i = 0; i < 7; i++) petals(Math.sin(i * 2.1) * 1.75, 0.34, Math.cos(i * 2.1) * 1.75, 0.09, i % 2 ? '#fff7ea' : '#ffc4dc');
+  for (const [x, z, r] of [[1.55, -1.0, 0.25], [-1.75, 0.35, 0.24], [-0.6, -1.75, 0.26]]) fruit(x, 0.36, z, r);
+  /* the basket */
+  const bx = 1.5,
+    bz = 0.95;
+  g.cyl('#8a5f33', bx, 0.42, bz, 0.4, 0.55, 0, 0, 0, 1.3);
+  for (let i = 0; i < 4; i++) g.tor(i % 2 ? '#e0b877' : '#c9975a', bx, 0.22 + i * 0.14, bz, 0.43 + i * 0.035, 0.12, 90);
+  g.tor('#c9975a', bx, 0.72, bz, 0.5, 0.09, 0, 40);
+  for (let i = 0; i < 7; i++) fruit(bx + (i ? Math.sin(i * 1.047) * 0.29 : 0), i ? 0.76 : 0.95, bz + (i ? Math.cos(i * 1.047) * 0.29 : 0), 0.19, i);
+
+  /* leaves: each one is a small folded shape. They are lit as if the whole ball was one soft thing. */
+  const P = [],
+    N = [],
+    C = [],
+    v = new THREE.Vector3(),
+    out = new THREE.Vector3(),
+    dir = new THREE.Vector3(),
+    side = new THREE.Vector3(),
+    col = new THREE.Color(),
+    warm = new THREE.Color(),
+    mid = new THREE.Vector3(0, 5.2, 0);
+  let seed = 0;
   clumps.forEach(([x, y, z, r], k) => {
-    g.add('low', greens[k % 3], x, y, z, r, r * 0.82, r, k * 33);
-    for (let i = 0; i < 22; i++) {
-      const up = rnd1(k * 31 + i) * 2 - 0.7,
-        t = i * 2.4 + k,
-        w = Math.sqrt(Math.max(0, 1 - up * up));
-      g.sph(greens[(i + k) % 4], x + Math.sin(t) * w * r, y + up * r * 0.82, z + Math.cos(t) * w * r, 0.32, 0.14, 0.24, i * 40, t * 57, i * 23);
+    /* something dark in the middle, so you never see right through */
+    g.add('low', '#2a6b33', x, y, z, r * 0.74, r * 0.62, r * 0.74, k * 40);
+    const count = Math.round(r * r * 235);
+    for (let i = 0; i < count; i++) {
+      seed++;
+      const up = 1 - (2 * (i + 0.5)) / count,
+        a = i * 2.39996 + k,
+        w = Math.sqrt(1 - up * up),
+        deep = 0.78 + rnd1(seed) * 0.3;
+      out.set(Math.sin(a) * w, up, Math.cos(a) * w);
+      v.set(x + out.x * r * deep, y + out.y * r * 0.88 * deep, z + out.z * r * deep);
+      /* they point outward and hang a little */
+      dir.copy(out).add(_v.set(rnd1(seed + 0.3) - 0.5, rnd1(seed + 0.6) - 0.75, rnd1(seed + 0.9) - 0.5).multiplyScalar(1.5)).normalize();
+      side.crossVectors(dir, out).normalize();
+      if (side.lengthSq() < 0.5) side.set(1, 0, 0);
+      const long = 0.36 + rnd1(seed + 0.2) * 0.2,
+        half = long * 0.27,
+        light = clamp((v.y - 4) / 3.4, 0, 1) * 0.55 + (deep - 0.78) * 1.1 + rnd1(seed + 0.5) * 0.2;
+      col.set('#1f6b2c').lerp(warm.set('#8ed653'), clamp(light, 0, 1));
+      if (rnd1(seed + 0.7) > 0.955) col.set('#c9d84a');
+      const tip = [v.x + dir.x * long, v.y + dir.y * long, v.z + dir.z * long],
+        wing = (s) => [v.x + dir.x * long * 0.45 + side.x * half * s + out.x * 0.05, v.y + dir.y * long * 0.45 + side.y * half * s + out.y * 0.05, v.z + dir.z * long * 0.45 + side.z * half * s + out.z * 0.05],
+        n = out.clone().multiplyScalar(0.7).add(_v.copy(v).sub(mid).normalize().multiplyScalar(0.6)).normalize();
+      [[wing(1), 0.92], [wing(-1), 1.1]].forEach(([q, shade], s) => {
+        for (const p of s ? [[v.x, v.y, v.z], tip, q] : [[v.x, v.y, v.z], q, tip]) {
+          P.push(...p);
+          N.push(n.x, n.y, n.z);
+          C.push(col.r * shade, col.g * shade, col.b * shade);
+        }
+      });
     }
-    for (let i = 0; i < 3; i++) {
-      const t = i * 2.1 + k * 1.3,
-        up = -0.35 + i * 0.3,
-        w = Math.sqrt(1 - up * up) * 1.05,
-        ox = x + Math.sin(t) * w * r,
-        oy = y + up * r * 0.82,
-        oz = z + Math.cos(t) * w * r;
-      g.sph(i % 2 ? '#ff8c1a' : '#ffa32e', ox, oy, oz, 0.3);
-      g.sph('#4fae45', ox + 0.1, oy + 0.3, oz, 0.16, 0.04, 0.09, 0, 0, 20);
+    /* fruit on the outside, more of it low down where it is heavy, and blossom higher up */
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7 + k * 1.3,
+        up = -0.6 + i * 0.33,
+        w = Math.sqrt(1 - up * up) * 1.04;
+      fruit(x + Math.sin(a) * w * r, y + up * r * 0.9, z + Math.cos(a) * w * r, 0.24 + rnd1(k * 7 + i) * 0.06, i + k);
     }
     for (let i = 0; i < 4; i++) {
-      const t = i * 1.7 + k,
-        up = 0.55 - i * 0.2,
-        w = Math.sqrt(1 - up * up) * 1.08;
-      g.sph('#fff7ea', x + Math.sin(t) * w * r, y + up * r * 0.82, z + Math.cos(t) * w * r, 0.11);
-      g.sph('#ffd23f', x + Math.sin(t) * w * r * 1.09, y + up * r * 0.82, z + Math.cos(t) * w * r * 1.09, 0.045);
+      const a = i * 1.9 + k * 2.1 + 0.6,
+        up = 0.75 - i * 0.28,
+        w = Math.sqrt(1 - up * up) * 1.05;
+      petals(x + Math.sin(a) * w * r, y + up * r * 0.93, z + Math.cos(a) * w * r, 0.095, '#fff7ea');
     }
   });
-  /* a couple that fell */
-  for (const [x, z] of [[1.7, -0.9], [-1.4, 1.2], [-1.9, -0.5]]) g.sph('#ff8c1a', x, 0.42, z, 0.27);
-  return g.build();
+  const leaf = new THREE.BufferGeometry();
+  leaf.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  leaf.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  leaf.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  /* no lighting trick for the back of a leaf: both sides use the soft direction above */
+  const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
+  leafMat.onBeforeCompile = (s) => {
+    s.uniforms.wind = treeWind;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float wind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat sway = max(0., position.y - 3.) * .022;\ntransformed.x += sin(wind * 1.7 + position.y * .8) * sway + sin(wind * 5.3 + position.x * 7. + position.z * 5.) * .022;\ntransformed.y += sin(wind * 4.1 + position.z * 8.) * .018;\ntransformed.z += cos(wind * 1.4 + position.x * .7) * sway;');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal = normal * faceDirection;', ''));
+  };
+  leafMat.customProgramCacheKey = () => 'orange tree leaves';
+  return { trunk: fuse([trunk]), rest: g.build(), leaf, leafMat, restMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), trunkMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }) };
+});
+function plantedTree() {
+  const t = orangeTree(),
+    g = new THREE.Group(),
+    leaves = new THREE.Mesh(t.leaf, t.leafMat);
+  leaves.onBeforeRender = () => (treeWind.value = performance.now() / 1000);
+  g.add(new THREE.Mesh(t.trunk, t.trunkMat), new THREE.Mesh(t.rest, t.restMat), leaves);
+  for (const m of g.children) m.castShadow = m.receiveShadow = true;
+  g.rotation.y = Math.random() * 6.28;
+  return g;
 }
 const bubbleSkin = once(() => new THREE.MeshStandardMaterial({ color: '#bfe9ff', emissive: '#6fb8e8', emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.42, depthWrite: false }));
 const bubbleShine = once(() => new THREE.MeshBasicMaterial({ color: '#ffffff' }));
@@ -17330,7 +17562,7 @@ function babyThrow(u) {
     .sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
   if (!who) return;
   u.orangeT = G.t + p.every;
-  const from = [u.x + Math.cos(u.yaw) * 1.1 + Math.sin(u.yaw) * 0.8, u.y + 4.3, u.z - Math.sin(u.yaw) * 1.1 + Math.cos(u.yaw) * 0.8],
+  const from = [u.x - Math.cos(u.yaw) * 0.8 + Math.sin(u.yaw) * 1.5, u.y + 3.8, u.z + Math.sin(u.yaw) * 0.8 + Math.cos(u.yaw) * 1.5],
     m = new THREE.Group(),
     fruit = new THREE.Mesh(BALL, orangeMat());
   fruit.scale.setScalar(0.38);
@@ -17359,55 +17591,180 @@ function babyThrow(u) {
   SND.play('throw', u.me ? undefined : u.x, u.z, 0.6, { pitch: 1.4 });
 }
 /* ---------- the stampede ---------- */
+/* sculpted the same way as the heroes, with the same fur. Front legs and back legs are one piece each. */
 const herdGeo = once(() => {
-  const F = '#7d5330',
-    W = '#a87a50',
-    K = '#3f2717',
-    body = new Geo(),
-    leg = new Geo();
-  body.sph(F, 0, 1.45, 0.35, 0.8, 0.8, 1.25);
-  body.sph(F, 0, 1.55, -0.45, 0.72, 0.74, 0.8);
-  body.sph(W, 0, 1.12, 0.2, 0.62, 0.48, 1.0);
-  body.sph(F, 0, 2.05, -1.2, 0.54, 0.52, 0.6);
-  body.sph(F, 0, 1.94, -1.7, 0.4, 0.36, 0.44);
-  body.sph(K, 0, 2.08, -2.08, 0.2, 0.14, 0.1);
-  for (const s of [-1, 1]) {
-    body.sph(F, s * 0.34, 2.55, -1.02, 0.13, 0.19, 0.09);
-    body.sph('#ffffff', s * 0.37, 2.24, -1.56, 0.13);
-    body.sph('#140c06', s * 0.4, 2.24, -1.67, 0.075);
-    body.box('#2a1a0e', s * 0.37, 2.42, -1.6, 0.3, 0.07, 0.07, 0, 0, s * 20);
-  }
-  leg.cyl(F, 0, -0.42, 0, 0.21, 0.85);
-  leg.sph(K, 0, -0.86, -0.07, 0.24, 0.13, 0.31);
-  return { body: body.build(), leg: leg.build() };
+  const F = '#b8946c',
+    W = '#dcc7a6',
+    D = '#8d6845',
+    K = '#3a2820',
+    c = new Clay(),
+    d = new Geo();
+  c.limb(F, [0, 1.62, 0.9], 0.8, [0, 1.66, -0.35], 0.72, 0.3);
+  c.ball(F, 0, 1.62, 1.05, 0.82, 0.84, 0.78);
+  c.ball(W, 0, 1.2, 0.25, 0.62, 0.5, 1.05, { k: 0.16 });
+  c.pair((s) => {
+    c.ball(F, s * 0.42, 1.35, 1.0, 0.42, 0.56, 0.56);
+    c.ball(F, s * 0.4, 1.42, -0.45, 0.36, 0.5, 0.42);
+  });
+  c.limb(F, [0, 1.8, -0.5], 0.64, [0, 2.22, -1.1], 0.5, 0.3);
+  c.pair((s) => {
+    c.limb(F, [s * 0.17, 2.38, -1.1], 0.36, [s * 0.18, 2.32, -1.98], 0.29, 0.16);
+    c.limb(F, [s * 0.15, 2.06, -1.1], 0.35, [s * 0.15, 2.02, -1.88], 0.27, 0.16);
+    c.ball(W, s * 0.17, 2.05, -2.08, 0.22, 0.22, 0.2, { k: 0.06 });
+    c.ball(D, s * 0.36, 2.8, -0.86, 0.12, 0.15, 0.07, { turn: [-20, s * 28, s * -20], k: 0.05 });
+    c.ball(K, s * 0.37, 2.81, -0.92, 0.07, 0.09, 0.035, { turn: [-20, s * 28, s * -20], k: 0.02 });
+    locks(c, F, 0.1, [
+      [s * 0.5, 2.0, -0.95, s * 0.12, -0.2, 0.2],
+      [s * 0.62, 1.7, -0.2, s * 0.12, -0.16, 0.26],
+      [s * 0.72, 1.5, 0.6, s * 0.1, -0.2, 0.26],
+    ]);
+    /* a completely blank stare: round eyes, a tiny pupil right in the middle, no brows */
+    d.sph('#ffffff', s * 0.41, 2.6, -1.3, 0.17, 0.18, 0.17);
+    d.sph('#140c06', s * 0.505, 2.6, -1.435, 0.05, 0.055, 0.05);
+    d.sph('#120b08', s * 0.14, 2.43, -2.36, 0.05, 0.07, 0.03);
+    d.box('#f3e3b4', s * 0.055, 1.83, -2.17, 0.1, 0.17, 0.045);
+  });
+  c.ball(K, 0, 2.42, -2.2, 0.35, 0.18, 0.17, { k: 0.05 });
+  c.ball(W, 0, 1.8, -1.8, 0.22, 0.12, 0.28, { k: 0.1 });
+  locks(c, D, 0.09, [
+    [0, 2.78, -0.95, 0, 0.14, 0.2],
+    [0, 2.5, -0.55, 0, 0.16, 0.26],
+    [0, 2.3, -0.1, 0, 0.14, 0.28],
+    [0.3, 1.7, 1.75, 0.04, -0.2, 0.2],
+    [-0.3, 1.7, 1.75, -0.04, -0.2, 0.2],
+  ]);
+  /* the hips are at 0. One leg of each pair is a little ahead, the way they really gallop. */
+  const pair = (thick, far) => {
+    const l = new Clay();
+    for (const s of [-1, 1]) {
+      const z = s * 0.2;
+      l.chain(F, [[s * 0.42, 0.1, z * 0.3, thick], [s * 0.45, -0.42, far + z * 0.7, thick * 0.66], [s * 0.45, -0.86, z, 0.14]], 0.14);
+      l.ball(K, s * 0.45, -0.94, z - 0.09, 0.2, 0.11, 0.28, { k: 0.06 });
+      for (let t = -1; t < 2; t++) l.limb(K, [s * 0.45 + t * 0.1, -0.95, z - 0.26], 0.07, [s * 0.45 + t * 0.13, -0.98, z - 0.42], 0.045, 0.03);
+    }
+    return fuse([l.mesh(0.09, capyCoat, 0.7)]);
+  };
+  const hat = new Geo();
+  hat.sph('#ff8c1a', 0, 3.02, -1.0, 0.24, 0.22, 0.24);
+  hat.cyl('#5a3a1a', 0, 3.27, -1.0, 0.025, 0.1);
+  hat.sph('#4fae45', 0.1, 3.28, -1.0, 0.13, 0.025, 0.07, 0, 0, 18);
+  const clay = c.mesh(0.1, capyCoat, 0.75);
+  /* the plain one, and one that wears an orange */
+  return { body: fuse([clay], d), fancy: fuse([clay], mergeGeo(d, hat)), fore: pair(0.27, 0.1), hind: pair(0.36, -0.16) };
 });
+const mergeGeo = (a, b) => {
+  const g = new Geo();
+  for (const l of ['p', 'n', 'c', 'k']) g[l] = [...a[l], ...b[l]];
+  return g;
+};
+/* a few different coats */
+const herdMats = once(() =>
+  ['#b59c86', '#9c8371', '#c4ab8c', '#84695a'].map((c) => {
+    const m = animalMat();
+    m.color.set(c);
+    return m;
+  }),
+);
+/* The dust they kick up. Every cloud is one point, and the graphics card does all the work, so hundreds of them cost one draw. */
+const HerdDust = {
+  N: 1500,
+  i: 0,
+  make() {
+    const g = new THREE.BufferGeometry();
+    this.pos = new THREE.BufferAttribute(new Float32Array(this.N * 3), 3);
+    this.info = new THREE.BufferAttribute(new Float32Array(this.N * 4).fill(-99), 4); /* born, life, size, shade */
+    this.drift = new THREE.BufferAttribute(new Float32Array(this.N * 3), 3);
+    g.setAttribute('position', this.pos);
+    g.setAttribute('info', this.info);
+    g.setAttribute('drift', this.drift);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { t: { value: 0 }, tall: { value: 700 }, pic: { value: FX.smokeTexture }, sun: { value: 1 } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `attribute vec4 info; attribute vec3 drift; uniform float t, tall; varying float vA, vS, vR;
+void main() {
+  float age = t - info.x, k = clamp(age / info.y, 0., 1.);
+  vec3 p = position + drift * (1. - exp(-2.2 * max(age, 0.))) / 2.2;
+  vec4 q = modelViewMatrix * vec4(p, 1.);
+  float r = info.z * (.4 + 1.15 * sqrt(k));
+  vS = info.w; vR = info.w * 40. + k * (info.w - .5) * 2.;
+  vA = (age < 0. || age > info.y) ? 0. : smoothstep(0., .08, k) * (1. - k * k) * smoothstep(1.2, 5., -q.z);
+  gl_Position = vA > 0. ? projectionMatrix * q : vec4(2., 2., 2., 1.);
+  gl_PointSize = min(tall * projectionMatrix[1][1] * r / max(.1, -q.z), 420.);
+}`,
+      fragmentShader: `uniform sampler2D pic; uniform float sun; varying float vA, vS, vR;
+void main() {
+  vec2 c = gl_PointCoord - .5;
+  float s = sin(vR), o = cos(vR);
+  float a = texture2D(pic, mat2(o, s, -s, o) * c + .5).a * vA * .95;
+  if (a < .004) discard;
+  gl_FragColor = vec4(mix(vec3(.42, .33, .22), vec3(.78, .67, .50), vS) * sun * (1.08 - c.y * .5), a);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`,
+    });
+    this.mesh = new THREE.Points(g, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.onBeforeRender = (r) => {
+      mat.uniforms.t.value = G.t;
+      mat.uniforms.tall.value = r.getDrawingBufferSize(_size2).y / 2;
+      if (Math.abs(G.t - this.last) > 4) this.mesh.visible = false;
+    };
+  },
+  add(x, y, z, size, life, vx, vy, vz) {
+    if (!this.mesh) this.make();
+    if (this.mesh.parent !== G.scene) G.scene.add(this.mesh);
+    const i = (this.i = (this.i + 1) % this.N);
+    this.pos.setXYZ(i, x, y, z);
+    this.info.setXYZW(i, G.t, life, size, Math.random());
+    this.drift.setXYZ(i, vx, vy, vz);
+    this.pos.needsUpdate = this.info.needsUpdate = this.drift.needsUpdate = true;
+    this.last = G.t;
+    this.mesh.visible = true;
+  },
+  /* a big cloud all at once */
+  cloud(x, y, z, r, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28,
+        q = Math.sqrt(Math.random()) * r;
+      this.add(x + Math.cos(a) * q, y + rnd(0.3, 1.6), z + Math.sin(a) * q, rnd(2.2, 3.8), rnd(0.9, 1.8), Math.cos(a) * 3, rnd(0.6, 2.2), Math.sin(a) * 3);
+    }
+  },
+};
+const _size2 = new THREE.Vector2();
 const herdRoll = (n) => {
   const v = Math.sin(n * 91.7 + 3.1) * 43758.5453;
   return v - Math.floor(v);
 };
 /* one capybara on all fours, from his team's spawn to the other one */
 function stampeder(u, a, i) {
-  const { body, leg } = herdGeo(),
+  const { body, fancy, fore, hind } = herdGeo(),
     s = u.team ? 1 : -1 /* which end is home */,
-    spread = ((i * 7) % 15) - 7,
-    x0 = -s * (spread * 1.9 + (herdRoll(i) - 0.5)),
-    z0 = s * (MAP.gate + 10 + herdRoll(i + 50) * 4) * MAP_SIZE,
+    col = (i * 3 + ((i / 7) | 0)) % 7 /* each one gets a column of the map, so they never all take the same road */,
+    room = Math.min(20, MAP.half * 0.24) * MAP_SIZE,
+    x0 = clamp(((col - 3) / 3) * room + (herdRoll(i) - 0.5) * room * 0.5, -room, room),
+    z0 = s * (MAP.gate + 9 + herdRoll(i + 50) * 5) * MAP_SIZE,
     end = -s * (MAP.gate + 12) * MAP_SIZE,
     g = new THREE.Group(),
-    legs = [[-0.45, -0.55], [0.45, -0.55], [-0.45, 0.95], [0.45, 0.95]].map(([x, z]) => {
-      const m = new THREE.Mesh(leg, critterMat());
-      m.position.set(x, 0.99, z);
+    mat = herdMats()[(herdRoll(i + 70) * 4) | 0],
+    legs = [
+      [fore, -0.5],
+      [hind, 1.0],
+    ].map(([geo, z]) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(0, 1.04, z);
       g.add(m);
       return m;
     }),
-    trunk = new THREE.Mesh(body, critterMat());
+    trunk = new THREE.Mesh(i % 9 === 4 ? fancy : body, mat);
   trunk.castShadow = true;
   g.add(trunk);
-  g.scale.setScalar(0.92 + herdRoll(i + 9) * 0.3);
-  const goal = NAV.nodes.length ? nodeAt(0, 0, end, true) : null,
-    way = goal ? field(goal, i % 5) : null,
-    off = [(herdRoll(i + 20) - 0.5) * 3, (herdRoll(i + 30) - 0.5) * 3],
+  g.scale.setScalar(0.85 + herdRoll(i + 9) * 0.4);
+  const goal = NAV.nodes.length ? nodeAt(((col - 3) / 3) * room * 0.8, 0, end, true) : null,
+    way = goal ? field(goal, 5 + col) : null,
+    off = [(herdRoll(i + 20) - 0.5) * 7, (herdRoll(i + 30) - 0.5) * 3],
     hit = new Set();
+  let dusty = herdRoll(i + 60) * 0.1;
   let to = null,
     lost = !way;
   addZone(u, {
@@ -17439,9 +17796,15 @@ function stampeder(u, a, i) {
       let turn = Math.atan2(-dx, -dz) - g.rotation.y;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       g.rotation.y += G.t - c.born < 0.05 ? turn : turn * Math.min(1, dt * 12);
-      g.rotation.x = Math.sin(run) * 0.1;
-      legs.forEach((m, k) => (m.rotation.x = Math.sin(run + (k < 2 ? 0 : 2.6) + k * 0.4) * 0.95));
-      if (Math.random() < dt * 5) FX.puff(c.x, c.y + 0.4, c.z, 1.6, 0.4, '#d8c3a2', 0.45, 1);
+      g.rotation.x = Math.sin(run + 0.6) * 0.13;
+      legs.forEach((m, k) => (m.rotation.x = Math.sin(run + k * 2.6) * 0.95));
+      /* dust thrown back by the feet, hanging in the air behind them */
+      dusty -= dt;
+      if (dusty <= 0) {
+        dusty = rnd(0.045, 0.085);
+        const q = (rnd(-1, 1) * g.scale.x) / l;
+        HerdDust.add(c.x - (dx / l) * 1.3 - dz * q * 0.7, c.y + 0.45, c.z - (dz / l) * 1.3 + dx * q * 0.7, rnd(2.1, 3.8), rnd(0.9, 1.8), (dx / l) * 5 + rnd(-2.5, 2.5), rnd(1.2, 3.8), (dz / l) * 5 + rnd(-2.5, 2.5));
+      }
       for (const e of G.units) {
         if (e.team === u.team || e.dead || e.safe || hit.has(e) || e.trampled > G.t) continue;
         if (Math.hypot(e.x - c.x, e.z - c.z) > 1.5 + e.r || Math.abs(e.y - c.y) > 5) continue;
@@ -17454,10 +17817,11 @@ function stampeder(u, a, i) {
         }
         SND.play('thwack', e.x, e.z, 0.7);
         ev('shakeAt', e.x, e.z, 0.35);
+        HerdDust.cloud(e.x, e.y, e.z, 1.4, 6);
       }
       if (Math.abs(c.z - end) < 7 || (lost && (c.z - end) * s < 0)) {
         c.gone = 1;
-        FX.puff(c.x, c.y + 1, c.z, 2.4, 0.4, '#d8c3a2', 0.5, 1);
+        HerdDust.cloud(c.x, c.y, c.z, 1.2, 5);
       }
     },
   });
@@ -19423,7 +19787,7 @@ const AB = {
         dur: a.dur,
         col: '#6fe07a',
         op: 0.2,
-        geo: treeGeo(),
+        model: plantedTree(),
         step(z, dt) {
           if (pr.hp <= 0) {
             z.gone = 1;
@@ -19436,6 +19800,8 @@ const AB = {
               heal(e, a.hps * dt, u);
               if (e.hp < e.max && Math.random() < dt * 4) FX.burst(e.x, e.cy + 1, e.z, '#7dff9a', 1, 3, 0.6, -4);
             }
+          /* petals and loose leaves drifting down */
+          if (Math.random() < dt * 7) FX.burst(z.x + rnd(-2.6, 2.6), z.y + rnd(3.6, 6), z.z + rnd(-2.6, 2.6), pick(['#fff7ea', '#fff7ea', '#8ed653']), 1, 1.2, 1.6, 2.2);
         },
         end() {
           G.props = G.props.filter((q) => q !== pr);
@@ -19458,6 +19824,7 @@ const AB = {
       SND.play('splat', p.x, p.z, 0.7, { pitch: 2.2 });
       for (const e of enemies(u))
         if (!e.safe && Math.hypot(e.x - p.x, e.cy - p.y, e.z - p.z) < a.r + e.r && los(p.x, p.y + 0.3, p.z, e.x, e.cy, e.z)) {
+          damage(e, a.dmg, u);
           setStat(e, 'sleep', a.dur);
           if (e.sleep > G.t) endCopter(e);
         }
@@ -19476,6 +19843,8 @@ const AB = {
   },
   stampede(u, a) {
     let made = 0;
+    const home = (u.team ? 1 : -1) * (MAP.gate + 8) * MAP_SIZE;
+    for (let i = -3; i < 4; i++) HerdDust.cloud(i * 5, groundY(i * 5, 6, home), home, 3, 7);
     addZone(u, {
       x: u.x,
       y: u.y,
@@ -40172,7 +40541,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 40,
+const PARTY_VERSION = 41,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

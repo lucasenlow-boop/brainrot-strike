@@ -2004,58 +2004,58 @@ const HEROES = {
       d: 'A giant oak bursts out of the ground where he looks and rains acorns from every branch for 9 seconds. Each one dents the floor and hurts enemies for up to 60. Teammates who touch a fallen acorn eat it and heal 45.',
     },
   },
-  giraffe: {
-    step: 'stepHoof',
-    name: 'Giraffe',
-    short: 'Giraffe',
+  capybara: {
+    step: 'stepClaw',
+    name: 'Capybara',
+    short: 'Capybara',
     role: 'Support',
     hp: 225,
-    speed: 16,
-    look: 'Eats trees and minds his own business',
-    c1: '#8a4a1e',
-    c2: '#5fa04a',
+    speed: 17,
+    look: 'Unbothered. Friends with everyone',
+    c1: '#9a6b43',
+    c2: '#ff9a2e',
     guns: ['UMP45', 'Barrett', 'Bow'],
     sides: ['DesertEagle', 'Luger'],
     P: {
-      k: 'standHeal',
-      name: 'Tall',
-      hps: 10,
-      see: 45,
-      d: 'While standing still he heals 10 per second and looks over everything: he sees enemies within 45 studs through walls.',
+      k: 'babyOrange',
+      name: 'Baby on Board',
+      heal: 25,
+      every: 2,
+      range: 32,
+      below: 0.5,
+      d: 'A baby capybara rides on his back. Every 2 seconds it throws an orange to a hurt teammate close by, healing 25. It only feeds him when he is below half health.',
     },
     Q: {
       k: 'plant',
-      name: 'Acacia Snack',
+      name: 'Orange Tree',
       cd: 15,
       hps: 50,
       r: 14,
       dur: 6,
-      hp: 160,
-      thorn: 18,
-      every: 0.5,
-      reach: 34,
-      d: 'Plants an acacia that heals teammates around it for 50 per second and shoots thorns at the nearest enemy for 18. Enemies can shoot it.',
+      hp: 200,
+      d: 'Grows an orange tree that heals teammates around it for 50 per second. It has 200 health and enemies can shoot it down.',
     },
     E: {
-      k: 'hook',
-      name: 'Tongue Grab',
-      cd: 14,
-      dmg: 60,
-      range: 62,
-      heal: 90,
-      d: 'Shoots out his long purple tongue. Enemies get yanked right in front of him for 60 damage. Teammates get pulled to safety and healed for 90. Stick it to a wall and it pulls him there.',
+      k: 'bubble',
+      name: 'Sleepy Bubble',
+      cd: 12,
+      v: 28,
+      life: 2.4,
+      r: 9,
+      dur: 1,
+      d: 'Blows a slow floating bubble. When it pops, every enemy close to it falls asleep for 1 second.',
     },
     X: {
-      k: 'copter',
-      name: 'Neck Copter',
-      cost: 2100,
-      dur: 6,
-      r: 15,
-      dmg: 48,
-      every: 0.45,
-      heal: 65,
-      fly: 16,
-      d: 'Spins like a helicopter for 6 seconds. Hits everyone close for 48 damage and flings them away, and heals teammates nearby for 65 per second. Hold jump to fly.',
+      k: 'stampede',
+      name: 'Capybara Stampede',
+      cost: 2200,
+      dur: 3,
+      every: 0.1,
+      speed: 34,
+      dmg: 20,
+      stun: 0.25,
+      safe: 0.4,
+      d: 'For 3 seconds capybaras pour out of your spawn and run all the way to the enemy spawn. Each one that hits an enemy does 20 damage and staggers them.',
     },
   },
   penguin: {
@@ -2180,7 +2180,7 @@ const HEROES = {
     look: 'Undefeated, and she brought her kid to the fight',
     c1: '#9a6a45',
     c2: '#e5432d',
-    guns: ['Winchester', 'Bow', 'M79'],
+    guns: ['Winchester', 'Bow', 'SCARL'],
     sides: ['Magnum44', 'DesertEagle'],
     P: {
       k: 'hops',
@@ -4765,69 +4765,43 @@ const ANIMAL = {
     };
   },
 
-  giraffe() {
-    const T = '#e3b873',
+  capybara() {
+    const F = '#b5854f',
+      W = '#d9b181',
+      K = '#4a2f1c',
       c = new Clay(),
       h = new Clay(),
       d = new Geo();
-    torso(c, { col: T, hip: 1.9, top: 2.95, w: 0.86, deep: 0.84 });
-    c.chain(T, [
-      [0, 2, 0.75, 0.1],
-      [0, 1.2, 1.15, 0.05],
-    ]);
-    c.ball('#1d1412', 0, 1, 1.2, 0.12, 0.3, 0.12, { k: 0.04 });
-    h.chain(
-      T,
-      [
-        [0, 2.95, 0, 0.6],
-        [0, 3.6, 0, 0.36],
-        [0, 4.7, -0.15, 0.28],
-      ],
-      0.3,
-    );
-    h.limb(T, [0, 4.9, -0.25], 0.34, [0, 4.62, -0.8], 0.25, 0.16);
-    h.limb(T, [0, 4.62, -0.8], 0.24, [0, 4.42, -1.25], 0.19, 0.1);
-    h.ball('#c49a68', 0, 4.37, -1.33, 0.2, 0.19, 0.17, { k: 0.08 });
+    torso(c, { col: F, belly: W, hip: 1.55, top: 2.9, w: 0.98, deep: 0.94 });
+    c.ball(F, 0, 1.85, 0.2, 1.02, 0.86, 0.98);
+    c.ball(W, 0, 1.95, -0.46, 0.66, 0.74, 0.5, { k: 0.12 });
+    /* a thick neck and a big square head with a blunt nose */
+    h.limb(F, [0, 2.9, 0], 0.62, [0, 3.55, -0.12], 0.6, 0.3);
+    h.ball(F, 0, 3.92, -0.1, 0.64, 0.56, 0.7);
+    h.limb(F, [0, 3.9, -0.4], 0.5, [0, 3.76, -1.42], 0.48, 0.34);
+    h.ball(W, 0, 3.66, -1.46, 0.5, 0.4, 0.34, { k: 0.12 });
+    h.ball(K, 0, 3.9, -1.74, 0.34, 0.17, 0.13, { k: 0.05 });
     h.pair((s) => {
-      h.limb(T, [s * 0.15, 5.12, -0.2], 0.09, [s * 0.19, 5.48, -0.16], 0.075, 0.06);
-      h.ball('#1d1412', s * 0.19, 5.54, -0.16, 0.115, 0.1, 0.115, { k: 0.03 });
-      h.ball(T, s * 0.52, 4.98, -0.1, 0.3, 0.12, 0.09, { turn: [0, s * 25, s * 14], k: 0.08 });
-      d.eye('#2a180d', s * 0.3, 4.87, -0.52, 0.12, s, 0.05, -0.45);
-      d.sph('#241510', s * 0.1, 4.48, -1.45, 0.035, 0.055, 0.03);
+      h.ball(F, s * 0.46, 4.42, 0.12, 0.13, 0.16, 0.1, { turn: [0, s * 20, s * -18], k: 0.06 });
+      h.ball(K, s * 0.47, 4.43, 0.03, 0.07, 0.09, 0.05, { turn: [0, s * 20, s * -18], k: 0.03 });
+      d.eye('#241408', s * 0.45, 4.18, -0.72, 0.12, s * 0.75, 0.15, -0.66);
+      d.sph('#1c1008', s * 0.17, 3.93, -1.88, 0.07, 0.1, 0.04);
     });
-    h.limb('#8a4a22', [0, 4.95, 0.12], 0.08, [0, 3.2, 0.45], 0.12, 0.05);
+    mouthLine(d, h, [[-0.22, 3.48], [0, 3.55], [0.22, 3.48]], 0.022, K);
+    d.cyl(K, 0, 3.66, -1.82, 0.02, 0.22);
     return {
       body: c,
       head: h,
       detail: d,
-      hip: [0.42, 1.9, 0.05],
-      hand: '#4a382c',
-      coat: 0.5,
-      portrait: [5.8, 0.75],
-      leg: { hip: 1.9, thigh: 0.42, shin: 0.18, col: T, foot: 'hoof', sole: '#4a3a30' },
-      arm: { at: [0.74, 2.95, -0.05], upper: 0.25, fore: 0.17, paw: 'hoof' },
+      hip: [0.5, 1.5, 0.05],
+      hand: K,
+      coat: 0.45,
+      portrait: [5.1, 0.85],
+      leg: { hip: 1.5, thigh: 0.48, shin: 0.26, col: F, foot: 'paw', long: 1.1, sole: K },
+      arm: { at: [0.86, 2.65, -0.05], upper: 0.28, fore: 0.21, paw: 'paw' },
       paint(col, x, y, z) {
-        if (col[0] < 0.6) return;
-        /* brown patches with pale lines between them, like cracked mud */
-        const f = y > 4.3 && z < -0.05 ? 5.5 : 2.7,
-          X = x * f,
-          Y = y * f,
-          Z = z * f;
-        let a = 9,
-          b = 9;
-        for (let q = 0; q < 27; q++) {
-          const i = Math.floor(X) + (q % 3) - 1,
-            j = Math.floor(Y) + (((q / 3) | 0) % 3) - 1,
-            k = Math.floor(Z) + ((q / 9) | 0) - 1,
-            e = Math.hypot(i + hash3(i, j, k) - X, j + hash3(j, k, i) - Y, k + hash3(k, i, j) - Z);
-          if (e < a) {
-            b = a;
-            a = e;
-          } else if (e < b) b = e;
-        }
-        if (z < -0.75) return;
-        if (b - a > 0.13) mixTo(col, rgb('#8a4a1e'), 0.9);
-        else mixTo(col, rgb('#f6e3b8'), 0.6);
+        /* coarse, mottled fur */
+        mixTo(col, rgb('#6e4628'), noise3(x * 4, y * 2.5, z * 4) * 0.35);
       },
     };
   },
@@ -5658,22 +5632,23 @@ const FINE = {
     for (let i = 0; i < 6; i++) locks(c, i % 2 ? D : F, 0.2, [[(i - 2.5) * 0.14, 2.3 + i * 0.4, 2.6, 0, 0.26, 0.32]]);
     freckles(d, h, 0.15, 3.74);
   },
-  giraffe(c, h, d) {
-    const T = '#e3b873';
-    for (let i = 0; i < 11; i++) h.limb(i % 2 ? '#8a4a22' : '#6b3818', [0, 5.05 - i * 0.17, 0.12 + i * 0.03], 0.075, [0, 5.14 - i * 0.17, 0.4 + i * 0.03], 0.03, 0.03);
+  capybara(c, h, d, b) {
+    const F = '#9a6b43',
+      D = '#6e4628';
     h.pair((s) => {
-      locks(h, '#1d1412', 0.05, [
-        [s * 0.19, 5.58, -0.16, s * 0.05, 0.12, 0],
-        [s * 0.17, 5.58, -0.16, s * -0.04, 0.12, -0.04],
+      locks(h, D, 0.06, [
+        [s * 0.55, 3.75, -0.35, s * 0.2, -0.14, 0.08],
+        [s * 0.5, 3.55, -0.3, s * 0.16, -0.2, 0.06],
       ]);
-      h.ball('#b98a5a', s * 0.54, 4.98, -0.17, 0.2, 0.06, 0.04, { turn: [0, s * 25, s * 14], k: 0.02 });
-      h.ball('#c49a68', s * 0.1, 4.44, -1.4, 0.09, 0.09, 0.08, { k: 0.05 });
-      /* long lashes */
-      for (let i = 0; i < 4; i++) d.cyl('#1d1412', s * (0.4 + i * 0.035), 5.02, -0.7 + i * 0.07, 0.012, 0.16, -50 + i * 10, s * -20, s * -(20 + i * 10));
-      c.ball(T, s * 0.36, 2.75, -0.55, 0.34, 0.34, 0.3, { k: 0.14 });
+      /* whisker dots */
+      for (let i = 0; i < 3; i++) d.sph('#4a2f1c', s * (0.3 + i * 0.05), 3.68 - i * 0.05, -1.72 + i * 0.07, 0.025);
     });
-    mouthLine(d, h, [[-0.17, 4.33], [0, 4.27], [0.17, 4.33]], 0.016, '#6b4028');
+    locks(h, D, 0.07, [
+      [0, 4.5, -0.05, 0, 0.2, 0.08],
+      [0.14, 4.48, 0.04, 0.06, 0.16, 0.1],
+    ]);
   },
+
   penguin(c, h, d) {
     /* a monocle on a chain, and a stiff little tail */
     const e = d.eyes.find((q) => q.x > 0);
@@ -5778,7 +5753,7 @@ const GROW = {
   skunk: [1.15, 3.4],
   monkey: [1.13, 3.45],
   squirrel: [1.05, 3],
-  giraffe: [1.07, 4.1],
+  capybara: [1.08, 3.6],
   penguin: [1.12, 3.4],
   crocodile: [1.03, 4],
   kangaroo: [1.13, 3.5],
@@ -5914,13 +5889,35 @@ const SILLY = {
     b.cyl('#fbf7ec', -0.95, 1.7, -0.1, 0.24, 0.26, 0, 0, 90);
     b.cyl('#c9b79a', -1.0, 1.7, -0.1, 0.08, 0.28, 0, 0, 90);
   },
-  /* tongue hanging out and a neck brace of scarves */
-  giraffe(d, b) {
-    d.sph('#5b3a63', 0.16, 4.16, -1.42, 0.075, 0.4, 0.05, 0, 0, 12);
-    for (let i = 0; i < 5; i++)
-      b.tor(['#e5432d', '#ffd23d', '#2f8dff'][i % 3], 0, 3.55 + i * 0.17, 0, 0.42 - i * 0.012, 0.24, 90, 0, i * 5);
-    b.box('#e5432d', 0.4, 3.1, -0.35, 0.24, 0.85, 0.07, 0, -30, 8);
-    for (let i = 0; i < 4; i++) b.box('#ffd23d', 0.33 + i * 0.05, 2.62, -0.4 + i * 0.03, 0.035, 0.16, 0.05, 0, -30, 8);
+  /* an orange balanced on his head, and a baby on his back */
+  capybara(d, b) {
+    d.sph('#ff8c1a', 0, 4.7, -0.12, 0.23, 0.21, 0.23);
+    d.cyl('#5a3a1a', 0, 4.93, -0.12, 0.025, 0.09);
+    d.sph('#4fae45', 0.1, 4.93, -0.12, 0.13, 0.025, 0.07, 0, 0, 18);
+    const F = '#e0b47c',
+      K = '#3f2717',
+      x = 0,
+      y = 0,
+      z = 0,
+      n0 = b.p.length;
+    b.sph(F, x, y, z + 0.08, 0.35, 0.38, 0.4);
+    b.sph(F, x, y + 0.5, z - 0.08, 0.29, 0.27, 0.3);
+    b.sph(F, x, y + 0.45, z - 0.32, 0.21, 0.17, 0.2);
+    b.sph(K, x, y + 0.51, z - 0.51, 0.1, 0.07, 0.05);
+    for (const s of [-1, 1]) {
+      b.sph(F, x + s * 0.2, y + 0.76, z, 0.075, 0.1, 0.05);
+      b.sph('#ffffff', x + s * 0.17, y + 0.6, z - 0.3, 0.085);
+      b.sph('#140c06', x + s * 0.18, y + 0.6, z - 0.375, 0.048);
+      b.sph(F, x + s * 0.24, y + 0.08, z - 0.3, 0.1, 0.1, 0.17);
+      b.sph(F, x + s * 0.27, y - 0.3, z - 0.02, 0.13, 0.11, 0.21);
+    }
+    b.sph('#ff8c1a', x, y + 0.14, z - 0.47, 0.17);
+    b.sph('#4fae45', x + 0.06, y + 0.32, z - 0.47, 0.09, 0.02, 0.05, 0, 0, 20);
+    for (let i = n0; i < b.p.length; i += 3) {
+      b.p[i] = b.p[i] * 1.3 + 1.02;
+      b.p[i + 1] = b.p[i + 1] * 1.3 + 3.15;
+      b.p[i + 2] = b.p[i + 2] * 1.3 + 0.4;
+    }
   },
   /* top hat, monocle, bow tie */
   penguin(d, b) {
@@ -6013,7 +6010,7 @@ const GOOGLY = {
   skunk: { size: 2.21, cross: -0.2, lid: 0.42, tint: '#2b2527' },
   monkey: { size: 1.89, cross: -0.3, lid: 0, tint: '#b98a6b' },
   squirrel: { size: 2.2, odd: [1.08, 0.92], cross: 0.28, lid: 0, tint: '#b5562a' },
-  giraffe: { size: 1.84, cross: 0.1, lid: 0.45, tint: '#e3b873' },
+  capybara: { size: 1.75, cross: 0.08, lid: 0.55, tint: '#9a6b43' },
   penguin: { size: 2.10, cross: 0.15, lid: 0, tint: '#20242c' },
   crocodile: { size: 1.89, cross: -0.3, lid: 0.2, tint: '#5c7a3c' },
   kangaroo: { size: 1.84, cross: 0.25, lid: 0, tint: '#9a6a45', brow: [16, '#5c3a20'] },
@@ -6069,7 +6066,7 @@ const DEAD_FACE = {
   skunk: [0.12, 3.95, 1],
   monkey: [0.14, 4.02, 1.2],
   squirrel: [0.1, 3.55, 1.05],
-  giraffe: [-0.12, 4.12, 1.4],
+  capybara: [0.1, 3.42, 1.1],
   penguin: [0.08, 4.12, 0.9],
   crocodile: [0.16, 4.68, 1.3],
   kangaroo: [0.1, 4.16, 1.1],
@@ -12997,75 +12994,14 @@ const VOICES = {
     die: [{ d: 0.9, pitch: [0, 1900, 0.2, 1500, 1, 380], loud: [0, 0.2, 0.05, 1, 1, 0.01], mouth: [[1900, 900, 2], [3500, 2200, 2.6, 0.6]], bright: 9, breath: 0.4, vib: [14, 0.07], drive: 1.8 }],
     talk: again(3, 0.13, { d: 0.09, pitch: [0, 800, 0.4, 1300, 1, 800], mouth: [[1700, 1300, 2]], bright: 8, breath: 0.45, drive: 1.5 }),
   },
-  giraffe: {
+  capybara: {
     cry: [
-      /* a long low moan with a snort at the end */
-      {
-        d: 1.2,
-        pitch: [0, 150, 0.3, 215, 0.75, 190, 1, 120],
-        mouth: [
-          [430, 380, 2.4, 1.3],
-          [900, 760, 3, 0.7],
-        ],
-        bright: 9,
-        breath: 0.3,
-        rough: [19, 0.35],
-        vib: [5, 0.03],
-        drive: 1.6,
-      },
-      {
-        at: 1.15,
-        d: 0.45,
-        pitch: [0, 70, 1, 50],
-        mouth: [
-          [500, 320, 1.5],
-          [1700, 1200, 1.5, 0.7],
-        ],
-        bright: 4,
-        breath: 1.6,
-        flap: [26, 0.8],
-        g: 0.8,
-      },
+      ...again(3, 0.16, { d: 0.11, pitch: [0, 380, 0.4, 620, 1, 330], mouth: [[900, 700, 2.4, 1.2], [2100, 1800, 2.8, 0.7]], bright: 9, breath: 0.35, drive: 1.6 }),
+      { at: 0.52, d: 0.6, pitch: [0, 520, 0.3, 940, 1, 700], mouth: [[1100, 1300, 2.4], [2600, 2900, 2.6, 0.7]], bright: 8, breath: 0.25, vib: [13, 0.06], drive: 1.4 },
     ],
-    hurt: [
-      {
-        d: 0.42,
-        pitch: [0, 190, 0.3, 280, 1, 170],
-        mouth: [
-          [600, 500, 2.4],
-          [1200, 1000, 3],
-        ],
-        bright: 10,
-        breath: 0.4,
-        drive: 1.7,
-      },
-    ],
-    die: [
-      {
-        d: 1.7,
-        pitch: [0, 260, 0.25, 220, 1, 66],
-        mouth: [
-          [620, 280, 2.2],
-          [1200, 600, 3],
-        ],
-        bright: 9,
-        breath: 0.4,
-        rough: [16, 0.4],
-      },
-    ],
-    talk: [
-      {
-        d: 1.3,
-        pitch: [0, 88, 0.5, 98, 1, 86],
-        mouth: [
-          [190, 185, 3, 1.3],
-          [380, 370, 4, 0.6],
-        ],
-        bright: 5,
-        breath: 0.08,
-        vib: [4, 0.02],
-      },
-    ],
+    hurt: [{ d: 0.2, pitch: [0, 600, 0.3, 880, 1, 420], mouth: [[1100, 800, 2.4], [2400, 2000, 2.6, 0.7]], bright: 10, breath: 0.4, drive: 1.7 }],
+    die: [{ d: 1.1, pitch: [0, 780, 0.25, 560, 1, 170], mouth: [[1000, 450, 2.2], [2200, 1100, 2.6, 0.6]], bright: 8, breath: 0.45, vib: [9, 0.07], drive: 1.6 }],
+    talk: again(5, 0.11, { d: 0.07, pitch: [0, 190, 0.5, 260, 1, 200], mouth: [[500, 450, 3, 1.2], [1300, 1200, 3, 0.5]], bright: 5, breath: 0.3 }),
   },
   penguin: {
     cry: [
@@ -15646,6 +15582,10 @@ class Unit {
       stam: 1 /* the eagle's, from 0 to 1 */,
       wind: 0 /* when he started charging a throw */,
       copter: 0,
+      sleep: 0,
+      orangeT: 0,
+      trampled: 0,
+      punchAt: -9,
       under: 0 /* the croc is in the ground until then */,
       sunk: 0 /* and this is how deep, from 0 to 1 */,
       rolled: 0,
@@ -15795,7 +15735,7 @@ class Unit {
   }
   get off() {
     const t = G.t;
-    return this.dead || this.stun > t || this.frozen > t || this.down > t || this.groove > t;
+    return this.dead || this.stun > t || this.frozen > t || this.down > t || this.groove > t || this.sleep > t;
   } /* cannot act */
   get held() {
     return this.off;
@@ -15983,7 +15923,7 @@ function kill(t, src, o) {
   t.hp = 0;
   t.respawn = G.t + (Mode.now?.wait?.(t) ?? (G.mode === 'practice' ? (t.dummy ? 2.5 : 6) : CFG.respawn));
   t.st.d++;
-  t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = t.banana = t.splat = t.wind = t.storm = t.prowl = t.eater = t.sharp = t.nado = t.ears = t.wet = 0;
+  t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = t.banana = t.splat = t.wind = t.storm = t.prowl = t.eater = t.sharp = t.nado = t.ears = t.wet = t.sleep = 0;
   t.wasFrozen = t.frozen > G.t;
   t.dash = t.charge = t.cast = t.dive = t.flung = t.riding = null;
   t.again = {};
@@ -17258,6 +17198,271 @@ function plantGeo() {
     );
   return g.build();
 }
+/* ---------- the capybara's things ---------- */
+/* a proper orange tree: roots, a forked trunk, a thick round crown, fruit and blossom */
+function treeGeo() {
+  const g = new Geo(),
+    rnd1 = (n) => {
+      const v = Math.sin(n * 127.1) * 43758.5453;
+      return v - Math.floor(v);
+    };
+  g.cyl('#6b4a2c', 0, 0.12, 0, 1.5, 0.24);
+  for (let i = 0; i < 6; i++) {
+    const t = i * 1.047;
+    g.sph('#7a4a28', Math.sin(t) * 0.75, 0.28, Math.cos(t) * 0.75, 0.22, 0.18, 0.62, 0, i * 60);
+  }
+  for (let i = 0; i < 9; i++) {
+    const t = i * 2.4,
+      r = 1.2 + rnd1(i) * 0.6;
+    g.cone(i % 2 ? '#4fae45' : '#6fcf55', Math.sin(t) * r, 0.45, Math.cos(t) * r, 0.14, 0.55);
+  }
+  g.cyl('#7a4a28', 0, 1.6, 0, 0.5, 3, 0, 0, 0, 1.35);
+  g.cyl('#8a5a34', -0.55, 3.5, 0, 0.24, 1.9, 0, 0, 34);
+  g.cyl('#8a5a34', 0.55, 3.5, 0.1, 0.24, 1.9, 0, 0, -34);
+  g.cyl('#8a5a34', 0, 3.6, -0.5, 0.22, 1.8, -30, 0, 0);
+  g.sph('#4a2e18', 0.02, 1.7, -0.5, 0.17, 0.24, 0.08);
+  const greens = ['#2f7d38', '#3f9e46', '#54b356', '#6cc45a'],
+    clumps = [[0, 5.2, 0, 1.75], [-1.5, 4.5, 0.2, 1.25], [1.5, 4.5, -0.1, 1.25], [0, 4.5, -1.45, 1.2], [0.1, 4.4, 1.45, 1.2], [-0.8, 5.7, -0.7, 1.05], [0.9, 5.6, 0.8, 1.05], [0, 6.3, 0, 0.95]];
+  clumps.forEach(([x, y, z, r], k) => {
+    g.add('low', greens[k % 3], x, y, z, r, r * 0.82, r, k * 33);
+    for (let i = 0; i < 22; i++) {
+      const up = rnd1(k * 31 + i) * 2 - 0.7,
+        t = i * 2.4 + k,
+        w = Math.sqrt(Math.max(0, 1 - up * up));
+      g.sph(greens[(i + k) % 4], x + Math.sin(t) * w * r, y + up * r * 0.82, z + Math.cos(t) * w * r, 0.32, 0.14, 0.24, i * 40, t * 57, i * 23);
+    }
+    for (let i = 0; i < 3; i++) {
+      const t = i * 2.1 + k * 1.3,
+        up = -0.35 + i * 0.3,
+        w = Math.sqrt(1 - up * up) * 1.05,
+        ox = x + Math.sin(t) * w * r,
+        oy = y + up * r * 0.82,
+        oz = z + Math.cos(t) * w * r;
+      g.sph(i % 2 ? '#ff8c1a' : '#ffa32e', ox, oy, oz, 0.3);
+      g.sph('#4fae45', ox + 0.1, oy + 0.3, oz, 0.16, 0.04, 0.09, 0, 0, 20);
+    }
+    for (let i = 0; i < 4; i++) {
+      const t = i * 1.7 + k,
+        up = 0.55 - i * 0.2,
+        w = Math.sqrt(1 - up * up) * 1.08;
+      g.sph('#fff7ea', x + Math.sin(t) * w * r, y + up * r * 0.82, z + Math.cos(t) * w * r, 0.11);
+      g.sph('#ffd23f', x + Math.sin(t) * w * r * 1.09, y + up * r * 0.82, z + Math.cos(t) * w * r * 1.09, 0.045);
+    }
+  });
+  /* a couple that fell */
+  for (const [x, z] of [[1.7, -0.9], [-1.4, 1.2], [-1.9, -0.5]]) g.sph('#ff8c1a', x, 0.42, z, 0.27);
+  return g.build();
+}
+const bubbleSkin = once(() => new THREE.MeshStandardMaterial({ color: '#bfe9ff', emissive: '#6fb8e8', emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.42, depthWrite: false }));
+const bubbleShine = once(() => new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+function bubbleMesh() {
+  const g = new THREE.Group(),
+    skin = new THREE.Mesh(BALL, bubbleSkin()),
+    shine = new THREE.Mesh(BALL, bubbleShine()),
+    z = new THREE.Sprite(zMat());
+  skin.scale.setScalar(1.5);
+  shine.scale.set(0.24, 0.34, 0.12);
+  shine.position.set(-0.6, 0.75, 1.05);
+  z.scale.setScalar(1.3);
+  g.add(skin, shine, z);
+  return g;
+}
+const zMat = once(
+  () =>
+    new THREE.SpriteMaterial({
+      depthWrite: false,
+      transparent: true,
+      map: paintTexture(128, (c, s) => {
+        c.lineJoin = c.lineCap = 'round';
+        const path = () => {
+          c.beginPath();
+          c.moveTo(s * 0.26, s * 0.24);
+          c.lineTo(s * 0.74, s * 0.24);
+          c.lineTo(s * 0.26, s * 0.76);
+          c.lineTo(s * 0.74, s * 0.76);
+          c.stroke();
+        };
+        c.strokeStyle = '#23406e';
+        c.lineWidth = s * 0.23;
+        path();
+        c.strokeStyle = '#dff4ff';
+        c.lineWidth = s * 0.11;
+        path();
+      }),
+    }),
+);
+/* Z's drifting up off the head of somebody who is asleep. */
+function sleepZs(u) {
+  if (!(u.sleep > G.t)) return;
+  if (u.zzz && !u.zzz.gone && G.zones.includes(u.zzz)) return;
+  const g = new THREE.Group(),
+    zs = [0, 1, 2].map(() => {
+      const m = new THREE.Sprite(zMat());
+      g.add(m);
+      return m;
+    });
+  u.zzz = addZone(u, {
+    shape: g,
+    x: u.x,
+    y: u.y,
+    z: u.z,
+    r: 0,
+    dur: 30,
+    step(c) {
+      if (u.dead || !(u.sleep > G.t)) return void (c.gone = 1);
+      g.visible = !u.me;
+      g.position.set(u.x, u.y + u.h1 + 0.2, u.z);
+      zs.forEach((m, i) => {
+        const q = ((G.t - c.born) * 1.1 + i / 3) % 1;
+        m.position.set(Math.sin(q * 6 + i) * 0.45 + q * 0.9, q * 2.6, 0);
+        m.scale.setScalar(0.5 + q * 0.9);
+      });
+    },
+  });
+}
+/* The baby on his back throws oranges. Each one flies over and heals when it gets there. */
+const orangeMat = once(() => new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff8c1a', emissiveIntensity: 0.25, roughness: 0.6 }));
+function babyThrow(u) {
+  const p = u.h.P;
+  if (p.k !== 'babyOrange' || u.dead || u.dummy || !live() || G.t < u.orangeT) return;
+  const who = allies(u)
+    .filter((e) => e.hp < e.max && !(e.rotten > G.t) && (e === u ? e.hp < e.max * p.below : dist3(u, e) < p.range && canSee(u, e)))
+    .sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+  if (!who) return;
+  u.orangeT = G.t + p.every;
+  const from = [u.x + Math.cos(u.yaw) * 1.1 + Math.sin(u.yaw) * 0.8, u.y + 4.3, u.z - Math.sin(u.yaw) * 1.1 + Math.cos(u.yaw) * 0.8],
+    m = new THREE.Group(),
+    fruit = new THREE.Mesh(BALL, orangeMat());
+  fruit.scale.setScalar(0.38);
+  m.add(fruit);
+  const time = 0.5;
+  addZone(u, {
+    shape: m,
+    x: from[0],
+    y: from[1],
+    z: from[2],
+    r: 0,
+    dur: 2,
+    step(c, dt) {
+      const q = Math.min(1, (G.t - c.born) / time);
+      m.position.set(lerp(from[0], who.x, q), lerp(from[1], who.cy + 0.8, q) + Math.sin(q * Math.PI) * 3, lerp(from[2], who.z, q));
+      m.rotation.x += dt * 10;
+      if (q < 1) return;
+      c.gone = 1;
+      if (who.dead) return;
+      heal(who, p.heal, u);
+      FX.burst(who.x, who.cy + 1, who.z, '#ff9a2e', 10, 6, 0.5);
+      FX.burst(who.x, who.cy + 1, who.z, '#7dff9a', 6, 4, 0.6, -4);
+      SND.play('munch', who.me ? undefined : who.x, who.z, 0.6, { pitch: 1.3 });
+    },
+  });
+  SND.play('throw', u.me ? undefined : u.x, u.z, 0.6, { pitch: 1.4 });
+}
+/* ---------- the stampede ---------- */
+const herdGeo = once(() => {
+  const F = '#7d5330',
+    W = '#a87a50',
+    K = '#3f2717',
+    body = new Geo(),
+    leg = new Geo();
+  body.sph(F, 0, 1.45, 0.35, 0.8, 0.8, 1.25);
+  body.sph(F, 0, 1.55, -0.45, 0.72, 0.74, 0.8);
+  body.sph(W, 0, 1.12, 0.2, 0.62, 0.48, 1.0);
+  body.sph(F, 0, 2.05, -1.2, 0.54, 0.52, 0.6);
+  body.sph(F, 0, 1.94, -1.7, 0.4, 0.36, 0.44);
+  body.sph(K, 0, 2.08, -2.08, 0.2, 0.14, 0.1);
+  for (const s of [-1, 1]) {
+    body.sph(F, s * 0.34, 2.55, -1.02, 0.13, 0.19, 0.09);
+    body.sph('#ffffff', s * 0.37, 2.24, -1.56, 0.13);
+    body.sph('#140c06', s * 0.4, 2.24, -1.67, 0.075);
+    body.box('#2a1a0e', s * 0.37, 2.42, -1.6, 0.3, 0.07, 0.07, 0, 0, s * 20);
+  }
+  leg.cyl(F, 0, -0.42, 0, 0.21, 0.85);
+  leg.sph(K, 0, -0.86, -0.07, 0.24, 0.13, 0.31);
+  return { body: body.build(), leg: leg.build() };
+});
+const herdRoll = (n) => {
+  const v = Math.sin(n * 91.7 + 3.1) * 43758.5453;
+  return v - Math.floor(v);
+};
+/* one capybara on all fours, from his team's spawn to the other one */
+function stampeder(u, a, i) {
+  const { body, leg } = herdGeo(),
+    s = u.team ? 1 : -1 /* which end is home */,
+    spread = ((i * 7) % 15) - 7,
+    x0 = -s * (spread * 1.9 + (herdRoll(i) - 0.5)),
+    z0 = s * (MAP.gate + 10 + herdRoll(i + 50) * 4) * MAP_SIZE,
+    end = -s * (MAP.gate + 12) * MAP_SIZE,
+    g = new THREE.Group(),
+    legs = [[-0.45, -0.55], [0.45, -0.55], [-0.45, 0.95], [0.45, 0.95]].map(([x, z]) => {
+      const m = new THREE.Mesh(leg, critterMat());
+      m.position.set(x, 0.99, z);
+      g.add(m);
+      return m;
+    }),
+    trunk = new THREE.Mesh(body, critterMat());
+  trunk.castShadow = true;
+  g.add(trunk);
+  g.scale.setScalar(0.92 + herdRoll(i + 9) * 0.3);
+  const goal = NAV.nodes.length ? nodeAt(0, 0, end, true) : null,
+    way = goal ? field(goal, i % 5) : null,
+    off = [(herdRoll(i + 20) - 0.5) * 3, (herdRoll(i + 30) - 0.5) * 3],
+    hit = new Set();
+  let to = null,
+    lost = !way;
+  addZone(u, {
+    shape: g,
+    x: x0,
+    y: groundY(x0, 6, z0),
+    z: z0,
+    r: 0,
+    dur: 30,
+    step(c, dt) {
+      if (!lost && (!to || Math.hypot(to.x + off[0] - c.x, to.z + off[1] - c.z) < 3)) {
+        const n = to || nodeAt(c.x, c.y, c.z),
+          next = n ? way.next[n.id] : -1;
+        if (next >= 0) to = NAV.nodes[next];
+        else lost = true;
+      }
+      const tx = lost ? x0 : to.x + off[0],
+        tz = lost ? end : to.z + off[1],
+        dx = tx - c.x,
+        dz = tz - c.z,
+        l = Math.hypot(dx, dz) || 1,
+        step = a.speed * dt;
+      c.x += (dx / l) * step;
+      c.z += (dz / l) * step;
+      const floor = groundY(c.x, Math.max(c.y, lost ? c.y : to.y) + 2, c.z);
+      if (floor > -20) c.y += clamp(floor - c.y, -45 * dt, 45 * dt);
+      const run = (G.t - c.born) * 19 + i;
+      g.position.set(c.x, c.y + Math.abs(Math.sin(run)) * 0.35, c.z);
+      let turn = Math.atan2(-dx, -dz) - g.rotation.y;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      g.rotation.y += G.t - c.born < 0.05 ? turn : turn * Math.min(1, dt * 12);
+      g.rotation.x = Math.sin(run) * 0.1;
+      legs.forEach((m, k) => (m.rotation.x = Math.sin(run + (k < 2 ? 0 : 2.6) + k * 0.4) * 0.95));
+      if (Math.random() < dt * 5) FX.puff(c.x, c.y + 0.4, c.z, 1.6, 0.4, '#d8c3a2', 0.45, 1);
+      for (const e of G.units) {
+        if (e.team === u.team || e.dead || e.safe || hit.has(e) || e.trampled > G.t) continue;
+        if (Math.hypot(e.x - c.x, e.z - c.z) > 1.5 + e.r || Math.abs(e.y - c.y) > 5) continue;
+        hit.add(e);
+        e.trampled = G.t + a.safe;
+        damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
+        if (!e.dead) {
+          push(e, dx, dz, 7, 11);
+          setStat(e, 'stun', a.stun);
+        }
+        SND.play('thwack', e.x, e.z, 0.7);
+        ev('shakeAt', e.x, e.z, 0.35);
+      }
+      if (Math.abs(c.z - end) < 7 || (lost && (c.z - end) * s < 0)) {
+        c.gone = 1;
+        FX.puff(c.x, c.y + 1, c.z, 2.4, 0.4, '#d8c3a2', 0.5, 1);
+      }
+    },
+  });
+}
+
 /* ---------- the eagle's things ---------- */
 /* One wing, pointing toward +x from the shoulder. The left one is the same, mirrored. */
 const wingGeo = once((tips) => {
@@ -19207,8 +19412,8 @@ const AB = {
     const land = (p) => {
       const y = groundY(p.x, p.y, p.z);
       SND.play('sprout', p.x, p.z);
-      const pr = { x: p.x, y, z: p.z, hp: a.hp, team: u.team };
-      let shot = G.t + 0.5;
+      const pr = { x: p.x, y, z: p.z, hp: a.hp, max: a.hp, team: u.team, tree: 1, u, mid: 3.4, fat: 6 };
+      G.props = G.props.filter((q) => !(q.tree && q.u === u));
       G.props.push(pr);
       addZone(u, {
         x: p.x,
@@ -19218,27 +19423,72 @@ const AB = {
         dur: a.dur,
         col: '#6fe07a',
         op: 0.2,
-        geo: plantGeo(),
+        geo: treeGeo(),
         step(z, dt) {
-          if (pr.hp <= 0) z.gone = 1;
-          for (const e of allies(u)) if (within(z, e)) heal(e, a.hps * dt, u);
-          if (G.t < shot) return;
-          shot = G.t + a.every;
-          const foe = enemies(u)
-            .filter((e) => !e.safe && !hidden(e) && dist3(pr, e) < a.reach && los(pr.x, pr.y + 3, pr.z, e.x, e.cy, e.z))
-            .sort((q, w) => dist3(pr, q) - dist3(pr, w))[0];
-          if (!foe) return;
-          FX.tracer([pr.x, pr.y + 3, pr.z], [foe.x, foe.cy, foe.z], '#c9f08a', 1.6, 0.1);
-          SND.play('whiz', pr.x, pr.z, 0.8);
-          damage(foe, a.thorn, u, { kind: 'ability', gun: 'Acacia thorns' });
+          if (pr.hp <= 0) {
+            z.gone = 1;
+            if (Net.host) Net.tell('tx', Net.id(u));
+          }
+          const me = G.me;
+          pr.seen = !!me && dist3(pr, me) < 60 && los(me.x, me.eyeY, me.z, pr.x, pr.y + 3, pr.z);
+          for (const e of allies(u))
+            if (within(z, e)) {
+              heal(e, a.hps * dt, u);
+              if (e.hp < e.max && Math.random() < dt * 4) FX.burst(e.x, e.cy + 1, e.z, '#7dff9a', 1, 3, 0.6, -4);
+            }
         },
         end() {
           G.props = G.props.filter((q) => q !== pr);
-          FX.burst(pr.x, pr.y + 2, pr.z, '#54b356', 14, 10, 0.6);
+          FX.burst(pr.x, pr.y + 4, pr.z, '#54b356', 24, 12, 0.8);
+          FX.burst(pr.x, pr.y + 4, pr.z, '#ff8c1a', 14, 10, 0.8);
         },
       });
     };
-    shootBall(u, { col: '#54b356', size: 0.55, v: 70, up: 8, g: 60, trail: '#a5e07a', end: land, onAlly: (e, p) => land(p) });
+    shootBall(u, { col: '#ff8c1a', size: 0.55, v: 70, up: 8, g: 60, trail: '#a5e07a', end: land, onAlly: (e, p) => land(p) });
+    return true;
+  },
+  bubble(u, a) {
+    let popped = false;
+    const pop = (p) => {
+      if (popped) return;
+      popped = true;
+      FX.ring(p.x, groundY(p.x, p.y, p.z) + 0.3, p.z, a.r, '#bfe9ff', 0.5, 0.9);
+      FX.burst(p.x, p.y, p.z, '#d9f3ff', 30, 14, 0.7);
+      FX.burst(p.x, p.y, p.z, '#ffc4ec', 14, 10, 0.7);
+      SND.play('splat', p.x, p.z, 0.7, { pitch: 2.2 });
+      for (const e of enemies(u))
+        if (!e.safe && Math.hypot(e.x - p.x, e.cy - p.y, e.z - p.z) < a.r + e.r && los(p.x, p.y + 0.3, p.z, e.x, e.cy, e.z)) {
+          setStat(e, 'sleep', a.dur);
+          if (e.sleep > G.t) endCopter(e);
+        }
+    };
+    shootBall(u, {
+      shape: bubbleMesh(),
+      v: a.v,
+      life: a.life,
+      pad: 1.1,
+      quiet: 1,
+      onFoe: (e, p) => pop(p),
+      end: pop,
+    });
+    SND.play('squish', u.me ? undefined : u.x, u.z, 0.9, { pitch: 1.6 });
+    return true;
+  },
+  stampede(u, a) {
+    let made = 0;
+    addZone(u, {
+      x: u.x,
+      y: u.y,
+      z: u.z,
+      r: 0,
+      dur: a.dur,
+      shape: new THREE.Group(),
+      step(z) {
+        const due = Math.min(Math.round(a.dur / a.every), Math.floor((G.t - z.born) / a.every) + 1);
+        while (made < due) stampeder(u, a, made++);
+      },
+    });
+    SND.play('stepHeavy', u.x, u.z, 1.4);
     return true;
   },
   hook(u, a) {
@@ -20253,6 +20503,12 @@ Object.assign(AB, {
       was = null,
       flat = 0;
     u.swing = 1;
+    u.punchAt = G.t;
+    if (!u.me) {
+      FX.num(u.x, u.y + u.tall + 1.8, u.z, 'BOING!', '#ff5a3c', true);
+      FX.ring(u.x, u.y + 0.3, u.z, 5, '#ffd23f', 0.35, 0.8);
+      FX.puff(u.x, u.y + 0.6, u.z, 2.6, 0.35, '#e8dcc4', 0.5, 1);
+    }
     SND.play('boing', u.me ? undefined : u.x, u.z);
     if (u.me) ev('zoomOut', 12);
     addZone(u, {
@@ -21818,7 +22074,7 @@ function moveUnit(u, dt) {
   if (u.storm > t || u.nado > t) sp *= u.h.X.fast || 1;
   if (u.h.P.auto && !u.ground) sp *= 1 + u.h.P.fast;
   if (u.near) sp *= 1.1;
-  const wantC = i.crouch && !u.held && !(u.prowl > t) ? 1 : 0;
+  const wantC = i.crouch && !u.held && !(u.prowl > t) && !(u.ears > t) ? 1 : 0;
   if (wantC || !u.crouch || !hitBox(u.x, u.y + 0.1, u.z, u.r * 0.9, u.tall, walkTeam(u)))
     u.crouch = clamp(u.crouch + (wantC ? 1 : -1) * dt * 8, 0, 1);
   if (onFours(u)) u.quad = Math.min(1, u.quad + dt * 6);
@@ -22212,6 +22468,8 @@ function stepUnit(u, dt) {
   } else if (u.bot && !u.dummy) botStep(u, dt);
   if (u.dummy) dummyStep(u, dt);
   Passive.step(u, dt);
+  sleepZs(u);
+  IceWall.as(u, () => babyThrow(u));
   IceWall.as(u, () => actUnit(u, dt));
 }
 /* Stunned, frozen, knocked down, stuck, grabbed or pulled away: the spinning is over for good. */
@@ -22640,12 +22898,12 @@ function botThink(u) {
   /* The little soldiers count as enemies too. A close one comes before an animal further away,
      but nobody turns away from somebody who is nearly dead or right in his face. */
   const pest = G.props
-      .filter((c) => (c.soldier || c.bird) && c.team !== u.team && c.hp > 0 && c.on !== u && dist3(c, u) < 75)
+      .filter((c) => (c.soldier || c.bird || c.tree) && c.team !== u.team && c.hp > 0 && c.on !== u && dist3(c, u) < 75)
       .sort((p, q) => dist3(p, u) - dist3(q, u))
       .find((c) => los(u.x, u.eyeY, u.z, c.x, c.y + 1.25, c.z)),
     near = pest ? dist3(pest, u) : 0,
     foe = best ? dist3(u, best) : 0;
-  ai.pest = pest && (!best || (pest.soldier && near < 45 && near < foe * 0.8 && foe > 14 && best.hp > best.max * 0.35)) ? pest : null;
+  ai.pest = pest && (!best || ((pest.soldier || pest.tree) && near < 45 && near < foe * 0.8 && foe > 14 && best.hp > best.max * 0.35)) ? pest : null;
   if (live()) botAbilities(u, best);
 }
 /* When bots use each ability. Each rule returns the chance (0 to 1) of using it right now, checked five times a second.
@@ -22688,6 +22946,8 @@ const BOT_RULES = {
   oak: { want: (s) => (s.pain(24) > 170 ? 0.9 : s.foes(30) >= 2 ? 0.75 : 0), aim: (s) => s.feet },
   plant: { want: (s) => (s.pain(13) > 35 ? 0.8 : s.onPoint && s.e ? 0.3 : 0), pitch: -1.1 },
   hook: { want: (s) => (s.d > 9 && s.d < 58 ? 0.75 : 0), aim: (s) => lead(s, 105) },
+  bubble: { want: (s) => (s.e && s.d > 5 && s.d < 55 ? 0.7 : 0), aim: (s) => lead(s, 28) },
+  stampede: { want: (s) => (s.foes(60) >= 2 ? 0.9 : s.e ? 0.4 : 0) },
   copter: { close: 1, want: (s) => (s.d < 18 ? 0.85 : s.pain(24) > 200 ? 0.6 : 0) },
   fishCannon: {
     want: (s) => ((s.friend = s.ally(0, 70, 35)) ? 1 : s.d < 40 ? 0.5 : 0),
@@ -23468,7 +23728,7 @@ const SLIDES = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'stepOff', 'cro
 const FLIPS = [
   ...['hp', 'temp', 'slot', 'reload', 'reloadTime', 'stun', 'frozen', 'down', 'groove', 'sick', 'copter', 'dance'],
   ...['frenzy', 'bat', 'banana', 'splat', 'invis', 'mark', 'markTeam', 'diedAt', 'bornAt', 'ground', 'running', 'dead', 'rolled', 'disarmed', 'lidUp', 'lidHp'],
-  ...['sharp', 'nado', 'nadoGore', 'snatchAt', 'swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt', 'wingL', 'wingR', 'ears', 'smackAt', 'smackN', 'wet'],
+  ...['sharp', 'nado', 'nadoGore', 'snatchAt', 'swipeAt', 'swipeN', 'swipeHit', 'prowl', 'eater', 'storm', 'rakeAt', 'holdAt', 'ripAt', 'wingL', 'wingR', 'ears', 'smackAt', 'smackN', 'wet', 'sleep', 'punchAt'],
 ];
 const TAPE_WIDTH = SLIDES.length + FLIPS.length + 5;
 /* sounds that are only for you while you play */
@@ -24189,8 +24449,8 @@ const Net = {
   },
 };
 const TIMED =
-    'snared stun frozen down groove slow sick disarmed mark exposed rotten wired splat invis bat copter dance frenzy under quick banana wingL wingR ears wet'.split(' '),
-  DONE_TO_YOU = [...TIMED.slice(0, 13), 'wingL', 'wingR', 'wet'],
+    'snared stun frozen down groove slow sick disarmed mark exposed rotten wired splat invis bat copter dance frenzy under quick banana wingL wingR ears wet sleep'.split(' '),
+  DONE_TO_YOU = [...TIMED.slice(0, 13), 'wingL', 'wingR', 'wet', 'sleep'],
   HIT_PARTS = [...LIMBS, 'wingL', 'wingR'],
   STATES = ['setup', 'live', 'roundEnd', 'over'],
   KINDS = ['bullet', 'melee', 'ability', 'round'],
@@ -24281,6 +24541,10 @@ const FROM_GUEST = {
 };
 /* ---------- things the host says to everyone ---------- */
 const FROM_HOST = {
+  /* a capybara's tree was shot down */
+  tx(_, who) {
+    for (const p of G.props) if (p.tree && p.u === G.units[who]) p.hp = 0;
+  },
   /* a block of ice cracked or broke */
   /* the bear has somebody in his paws */
   rg(_, who, whom) {
@@ -24728,7 +24992,7 @@ function bolt(a, b) {
 const ZOMBIES = {
   walker: {
     name: 'Walker',
-    animals: ['tiger', 'monkey', 'squirrel', 'raccoon', 'giraffe', 'eagle', 'crocodile', 'monkey'],
+    animals: ['tiger', 'monkey', 'squirrel', 'raccoon', 'capybara', 'eagle', 'crocodile', 'monkey'],
     ...{ hp: 105, speed: 10.5, dmg: 24, every: 1.2, smash: 34, pay: 7, from: 1, often: 10 },
   },
   runner: {
@@ -26073,6 +26337,9 @@ const IC = {
   oak: 'M12 21v-9M12 16l4-3M12 14l-3-2M7 12a4 4 0 01-1-8 5 5 0 0111-1 4.500 4.500 0 012 9zM5 17v2M19 16v3M8 19v2',
   plant: 'M12 21v-9M12 12c0-5 3-8 8-8 0 5-3 8-8 8M12 16c0-4-3-6-8-6 0 4 3 6 8 6',
   hook: 'M3 7h8c5 0 9 2 9 6a4 4 0 01-8 0M3 11h7M16 9l4 4',
+  babyOrange: 'M12 8a7 7 0 100 14 7 7 0 000-14M12 8V4M12 5c1-3 5-3 6-2-1 3-4 3-6 2M9 13h.01',
+  bubble: 'M10 5a8 8 0 100 16 8 8 0 000-16M6.500 11c.500-1.500 1.500-2.500 3-3M17 3h5l-5 5h5',
+  stampede: 'M2 17h4M3 12h3M9 18v-6c0-3 2-5 5-5h3l5 3v3h-3v5M9 15h10M12 7V5',
   copter: 'M2 6h20M12 6v5M12 11a5 5 0 100 10 5 5 0 000-10M5 3l14 6',
   fishCannon: 'M2 10l10-4 3 7-10 4zM6 17a3 3 0 100 5 3 3 0 000-5M15 8c3-3 5-3 7-1-2 3-4 4-7 3M20 4l2 3-3 1M8 9l2 5',
   igloo: 'M2 20a10 10 0 0120 0zM9 20v-3a3 3 0 016 0v3M4 14h5M15 14h5M12 10v4M8 10h8',
@@ -26920,7 +27187,7 @@ function readInput(dt) {
       help *
       (me.aimK > 0.3 ? s.aimSens : 1) *
       z *
-      (me.stun > G.t || me.frozen > G.t ? 0.25 : 1);
+      (me.stun > G.t || me.frozen > G.t || me.sleep > G.t ? 0.25 : 1);
   let mx = IN.mx,
     my = IN.my;
   IN.mx = IN.my = 0;
@@ -29793,6 +30060,18 @@ const Characters = {
     }
     if (u.h.claws && !u.zombie) PawSwipe.pose(u, m, a, dt);
     if (Tusker.is(u) && !u.zombie) Tusker.pose(u, m, a);
+    const jab = (t - (u.punchAt ?? -9)) / 0.75;
+    if (u.hero === 'kangaroo' && !u.zombie && !u.dead && jab >= 0 && jab < 1) {
+      /* snaps out fast, holds, then draws back */
+      const k = smooth(clamp(jab / 0.1, 0, 1)) * (1 - smooth(clamp((jab - 0.62) / 0.38, 0, 1)));
+      m.tilt.rotation.x -= 0.34 * k;
+      m.tilt.rotation.y += 0.55 * k;
+      m.tilt.position.y += Math.sin(Math.min(1, jab * 1.6) * Math.PI) * 0.9;
+      m.legL.rotation.x = lerp(m.legL.rotation.x, 0.8, k);
+      m.legR.rotation.x = lerp(m.legR.rotation.x, -0.6, k);
+      m.gun.position.lerp(V3(1.3, 1.8, 0.1), k);
+      poseArms(m, [V3(1.1, 2.3, 0.2), V3(-0.3, 3.0, -3.0), k]);
+    }
     if (u.h.E.k === 'rake' && !u.zombie) Claws.pose(u, m, a, dt);
     if ((u.hero === 'cheetah' || u.hero === 'tiger') && !u.zombie) AllFours.pose(u, m, a, dt);
     if (u.h.X.k === 'manEater') RedEyes.wear(u, m);
@@ -29858,6 +30137,13 @@ const Characters = {
     if (!u.ground && !u.dash) tilt.rotation.x += clamp(-u.vy / 160, -0.2, 0.2);
     if (u.dash) tilt.rotation.x -= 0.42;
     if (u.stun > t) tilt.rotation.z += Math.sin(t * 22) * 0.12;
+    if (u.sleep > t) {
+      tilt.rotation.x -= 0.42 + Math.sin(t * 3) * 0.06;
+      tilt.rotation.z += 0.3 + Math.sin(t * 2) * 0.05;
+      tilt.position.y -= 0.45;
+      m.legL.rotation.x = 0.55;
+      m.legR.rotation.x = -0.3;
+    }
     /* flat on the floor, legs in the air, then a push back up */
     if (u.prowl > t && u.cast?.drag) tilt.rotation.z += Math.sin(t * 13) * 0.09;
     if (u.down > t) {
@@ -32812,7 +33098,6 @@ const Tusker = {
       m.tilt.rotation.x -= 0.1 * Math.sin(q * Math.PI);
       m.tilt.rotation.z -= u.smackN * 0.12 * (done - back);
     }
-    if (u.ears > G.t) m.tilt.rotation.x -= 0.1;
     if (this.spraying(u)) m.tilt.rotation.x += 0.12 + Math.sin(G.t * 40) * 0.008;
   },
 
@@ -37370,7 +37655,7 @@ UI.toast('You lost a wing', (left ? 'You can barely fly' : 'You cannot fly') + '
   cast(u, a, again) {
     Characters.cast(u);
     Callouts.used(u, a, again);
-    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'bandage', 'sandbags', 'oak', 'pizza', 'boomerang', 'poop', 'cheeseBazooka'].includes(a.k))
+    if (u.me && ['bomb', 'puddle', 'plant', 'hook', 'bandage', 'sandbags', 'oak', 'pizza', 'boomerang', 'poop', 'cheeseBazooka', 'bubble'].includes(a.k))
       GunView.toss = 1;
   },
   ulted(u, a) {
@@ -37399,7 +37684,7 @@ UI.toast('You lost a wing', (left ? 'You can barely fly' : 'You cannot fly') + '
     el.classList.add('pop');
   },
   status(u, kind) {
-    if (u.me && !['sick', 'slow', 'wet'].includes(kind)) UI.toast({ stun: 'Stunned!', frozen: 'Frozen!', down: 'Knocked down!', groove: 'You have to dance!', snared: 'You are stuck!' }[kind]);
+    if (u.me && !['sick', 'slow', 'wet'].includes(kind)) UI.toast({ stun: 'Stunned!', frozen: 'Frozen!', down: 'Knocked down!', groove: 'You have to dance!', sleep: 'You fell asleep!', snared: 'You are stuck!' }[kind]);
   },
 
   /* ---------- the match ---------- */
@@ -37812,7 +38097,7 @@ function hud(dt) {
     ease = (k, to, rate) => (eye[k] = lerp(eye[k], to, 1 - Math.exp(-rate * dt)));
   eye.hurt = Screen.hurt;
   ease('low', hurt > 0.62 ? (hurt - 0.62) / 0.38 : 0, 4);
-  ease('dizzy', RedEyes.holder(u) ? 0 : u.down > t || u.stun > t ? 1 : Nerves.k * 0.34, u.down > t || Nerves.k > 0.3 ? 9 : 3);
+  ease('dizzy', RedEyes.holder(u) ? 0 : u.down > t || u.stun > t || u.sleep > t ? 1 : Nerves.k * 0.34, u.down > t || Nerves.k > 0.3 ? 9 : 3);
   eye.dark = RedEyes.dark;
   eye.heat = Owl.heat || 0;
   eye.sharp = Owl.zoom || 0;
@@ -38236,7 +38521,7 @@ const Overlay = {
   },
   wallBars(u) {
     for (const c of G.props) {
-      const p = c.team === u.team && (c.soldier || (c.bird && !(c.on && c.on.me))) && c.seen && proj(c.x, c.y + (c.soldier ? 3 : 2.7), c.z);
+      const p = (c.tree || (c.team === u.team && (c.soldier || (c.bird && !(c.on && c.on.me))))) && c.seen && proj(c.x, c.y + (c.tree ? 7.8 : c.soldier ? 3 : 2.7), c.z);
       if (p) leanBar(p[0] - 14, p[1], 28, 4, clamp(c.hp / c.max, 0, 1), teamCol(c.team));
     }
     for (const w of G.walls) {
@@ -39887,7 +40172,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 39,
+const PARTY_VERSION = 40,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

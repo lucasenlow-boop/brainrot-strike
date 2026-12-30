@@ -2251,15 +2251,17 @@ const HEROES = {
     },
     Q: {
       k: 'pizza',
-      name: 'Pizza Party',
+      name: 'Pizza Box',
       cd: 8,
-      slices: 5,
-      fan: 30,
+      v: 72,
+      dmg: 70,
+      kb: 45,
+      lift: 14,
+      slices: 8,
+      spread: 6.5,
       heal: 80,
-      self: 45,
-      dmg: 28,
-      blind: 1.2,
-      d: 'Throws 5 slices. Each one heals a teammate for 80, or hits an enemy in the face for 28. He eats one himself for 45.',
+      stay: 10,
+      d: 'Throws a pizza box. A direct hit does 70 damage and knocks the enemy back. The box bursts into 8 slices on an enemy or on the ground. Each slice heals the first hurt teammate to walk over it for 80.',
     },
     E: {
       k: 'lid',
@@ -21339,39 +21341,25 @@ Object.assign(AB, {
 
   /* ---------- raccoon ---------- */
   pizza(u, a) {
-    const [dx, dy, dz] = u.dir();
-    heal(u, a.self, u);
-    for (let i = 0; i < a.slices; i++) {
-      const turn = rad((i / (a.slices - 1) - 0.5) * a.fan),
-        s = Math.sin(turn),
-        c = Math.cos(turn);
-      shootBall(u, {
-        shape: new THREE.Mesh(pizzaGeo(), foodMat(u)),
-        quiet: i > 0,
-        dir: [dx * c + dz * s, dy, dz * c - dx * s],
-        v: 82,
-        up: 5,
-        g: 24,
-        life: 0.62,
-        trail: foodCol(u),
-        frisbee: i + 1,
-        onAlly(e, p) {
-          cheeseSplat(p.x, p.y, p.z, 8);
-          FX.ring(e.x, e.y + 0.3, e.z, 3.5, '#7dff9a', 0.4);
-          heal(e, a.heal, u);
-          FX.burst(e.x, e.cy, e.z, '#7dff9a', 12, 8, 0.6, -4);
-          SND.play('munch', e.x, e.z);
-        },
-        onFoe(e, p) {
-          cheeseSplat(p.x, p.y, p.z, 18);
-          damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
-          e.wash = Math.max(e.wash, G.t + a.blind);
-          SND.play('splat', e.x, e.z);
-        },
-        end: (p) => cheeseSplat(p.x, p.y, p.z, 10),
-      });
-    }
-    FX.ring(u.x, u.y + 0.3, u.z, 4, '#ffcf4a', 0.35);
+    shootBall(u, {
+      shape: new THREE.Mesh(pizzaBoxGeo(), toyMat()),
+      v: a.v,
+      up: 7,
+      g: 55,
+      pad: 1.1,
+      frisbee: 1,
+      trail: foodCol(u),
+      onFoe(e, p) {
+        cheeseSplat(p.x, p.y, p.z, 22);
+        FX.ring(e.x, e.y + 0.3, e.z, 4.5, '#ffcf4a', 0.35);
+        FX.burst(p.x, p.y, p.z, '#c99a5b', 16, 14, 0.6, 30);
+        SND.play('splat', e.x, e.z);
+        damage(e, a.dmg, u, { kind: 'ability', gun: a.name });
+        push(e, p.vx, p.vz, a.lift, a.kb);
+        pizzaBurst(u, a, p);
+      },
+      end: (p) => pizzaBurst(u, a, p),
+    });
     return true;
   },
   lid(u, a) {
@@ -22323,7 +22311,29 @@ const foodMat = (u) => {
   }));
 };
 const foodCol = (u) => (u.team === (G.me?.team ?? 0) ? '#4f9dff' : '#ff4a3a');
-function dropSnack(u, x, y, z, amount, dur) {
+/* The box pops open and the slices fly out in a circle. Walls stop them short. */
+function pizzaBurst(u, a, p) {
+  const sp = Math.hypot(p.vx, p.vy, p.vz) || 1,
+    x = p.x - (p.vx / sp) * 0.8,
+    z = p.z - (p.vz / sp) * 0.8,
+    floor = groundY(x, p.y + 1, z);
+  if (floor < -20) return;
+  const y = Math.max(p.y, floor) + 0.8,
+    face = Math.atan2(p.vx, p.vz);
+  cheeseSplat(p.x, p.y, p.z, 20);
+  FX.ring(x, floor + 0.2, z, a.spread + 2, '#ffcf4a', 0.45);
+  FX.burst(x, y, z, '#c99a5b', 26, 18, 0.7, 34);
+  FX.burst(x, y, z, '#ffcf4a', 16, 12, 0.5, 20);
+  SND.play('splat', x, z);
+  for (let i = 0; i < a.slices; i++) {
+    const turn = face + (i / a.slices) * Math.PI * 2,
+      sx = Math.sin(turn),
+      sz = Math.cos(turn),
+      r = clamp(rayWorld(x, y, z, sx, 0, sz, a.spread + 0.8) - 0.8, 0, a.spread);
+    dropSnack(u, x + sx * r, y, z + sz * r, a.heal, a.stay, [x, y, z]);
+  }
+}
+function dropSnack(u, x, y, z, amount, dur, from) {
   const m = new THREE.Mesh(pizzaGeo(), foodMat(u)),
     floor = groundY(x, y + 2, z);
   if (floor < -20) return;
@@ -22339,12 +22349,20 @@ function dropSnack(u, x, y, z, amount, dur) {
         age = G.t - born,
         hop = age < 0.5 ? Math.sin((age / 0.5) * Math.PI) * 2.6 : 0;
       m.position.y = floor + 1.2 + hop + (age < 0.5 ? 0 : Math.sin(G.t * 3 + x) * 0.25);
+      /* a slice out of a pizza box flies from the box to its spot before anyone can eat it */
+      if (from) {
+        const k = Math.min(1, age / 0.5);
+        m.position.x = lerp(from[0], x, k);
+        m.position.z = lerp(from[2], z, k);
+        if (k < 1) m.position.y = lerp(from[1], floor + 1.2, k) + hop;
+      }
       m.rotation.set(age < 0.5 ? age * Math.PI * 4 : 0.5, G.t * 2.5, 0);
       m.scale.setScalar(1.25 * Math.min(1, 0.2 + age * 3) + (age > 0.5 ? Math.sin(G.t * 6) * 0.06 : 0));
       if (age > 0.5 && !(c.glint > G.t)) {
         c.glint = G.t + 0.45;
         FX.burst(x + rnd(-0.8, 0.8), floor + 0.5, z + rnd(-0.8, 0.8), foodCol(u), 1, 3, 0.6, -6);
       }
+      if (from && age < 0.5) return;
       const e = allies(u).find((q) => q.hp < q.max - 1 && within(c, q));
       if (!e) return;
       c.gone = 1;
@@ -22520,6 +22538,23 @@ const boomerangGeo = once(() => {
       g.box(['#fff3dc', '#e5432d', '#ffcf1f'][i], s * (0.45 + i * 0.3), 0.01, 0.22 + i * 0.235, 0.13, 0.15, 0.43, 0, s * -38);
   }
   g.sph('#a8602a', 0, 0, -0.05, 0.34, 0.075, 0.3);
+  return g.build();
+});
+/* A closed pizza box with a little pizza printed on the lid. */
+const pizzaBoxGeo = once(() => {
+  const g = new Geo();
+  g.box('#c99a5b', 0, 0, 0, 1.9, 0.32, 1.9);
+  g.box('#dcb176', 0, 0.21, 0, 2, 0.1, 2);
+  for (const s of [-1, 1]) {
+    g.box('#8f6232', s * 0.99, 0.22, 0, 0.06, 0.12, 2);
+    g.box('#8f6232', 0, 0.22, s * 0.99, 2, 0.12, 0.06);
+  }
+  g.box('#8f6232', 0, 0.02, -0.97, 0.7, 0.14, 0.05);
+  g.cyl('#c8342a', 0, 0.27, 0, 0.7, 0.04);
+  g.cyl('#fbf7ec', 0, 0.29, 0, 0.6, 0.04);
+  g.cyl('#f3c14b', 0, 0.31, 0, 0.5, 0.04);
+  for (let i = 0; i < 5; i++) g.cyl('#c8342a', Math.sin(i * 1.257) * 0.28, 0.34, Math.cos(i * 1.257) * 0.28, 0.09, 0.03);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) g.box('#3f8f4a', x * 0.7, 0.27, z * 0.7, 0.3, 0.03, 0.3);
   return g.build();
 });
 const pizzaGeo = once(() => {
@@ -23532,8 +23567,19 @@ const BOT_RULES = {
   boomerang: { want: (s) => (s.d < 44 ? 0.75 : 0), aim: (s) => lead(s, 80) },
   knockout: { close: 1, want: (s) => (s.d < 30 ? 0.9 : 0) },
   pizza: {
-    want: (s) => ((s.friend = s.ally(0, 42, 35)) ? 1 : s.u.max - s.u.hp > 45 ? 0.8 : s.d < 30 ? 0.3 : 0),
-    aim: (s) => (s.friend ? [s.friend.x + s.friend.vx * 0.3, s.friend.cy + 0.6, s.friend.z + s.friend.vz * 0.3] : s.chest),
+    /* drops the box by a hurt friend, or throws it at an enemy */
+    want: (s) => ((s.friend = s.ally(0, 42, 35)) ? 1 : s.e && s.d < 45 ? 0.75 : s.u.max - s.u.hp > 45 ? 0.6 : 0),
+    aim: (s) => {
+      const u = s.u,
+        e = s.e && s.d < 45 ? s.e : null;
+      const [x, y, z] = s.friend
+        ? [s.friend.x, s.friend.y, s.friend.z]
+        : e
+          ? [e.x + (e.vx * s.d) / 72, e.cy, e.z + (e.vz * s.d) / 72]
+          : [u.x - Math.sin(u.yaw) * 4, u.y, u.z - Math.cos(u.yaw) * 4];
+      const t = Math.hypot(x - u.x, z - u.z) / 72;
+      return [x, y + 27.5 * t * t - 7 * t, z];
+    },
   },
   lid: {
     want: (s) => {
@@ -26920,7 +26966,7 @@ const IC = {
   springFist: 'M2 9v8M2 13l2-4 2 7 2-7 2 7 2-4M12 9a4 4 0 014-4h2a4 4 0 014 4v5a4 4 0 01-4 4h-6zM12 9v9M18 9c-2 0-3 1-3 3',
   boomerang: 'M4 20C4 10 10 4 20 4c1 0 1 3 0 3C12 8 8 12 7 20c0 1-3 1-3 0M14 14a5 5 0 01-3 6M17 12a9 9 0 01-3 9',
   knockout: 'M12 2l2.500 6 6-1.500-3 5.500 4.500 4.500-6.500.500L14 23l-4-5-6 2 2-6-4-4 6-1-1-6 4 3z',
-  pizza: 'M3 5c6-3 12-3 18 0L12 22zM5 8c5-2 9-2 14 0M10 12h.01M14 11h.01M12 16h.01',
+  pizza: 'M3 8l9-4 9 4v8l-9 4-9-4zM3 8l9 4 9-4M12 12v8M12 8h.01',
   lid: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7a5 5 0 100 10 5 5 0 000-10M10 12h4',
   cheeseBazooka: 'M2 13l11-6 2 4-11 6zM5 17l1 4h3l-1-5M16 4l6 2-4 5zM14 13l3 3M18 13l3 1',
   ride: 'M12 22a6 6 0 006-6c0-3-2-5-6-5s-6 2-6 5a6 6 0 006 6M9 15h.01M15 15h.01M12 11a3 3 0 100-6 3 3 0 000 6M8 6a2 2 0 112-3M16 6a2 2 0 10-2-3',
@@ -40742,7 +40788,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 46,
+const PARTY_VERSION = 47,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

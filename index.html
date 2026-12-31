@@ -39965,6 +39965,10 @@ $('#end').addEventListener('click', (e) => {
 });
 /* Back to the main menu from anywhere. */
 function toMenu() {
+  if (Clip.on) {
+    Clip.after = null;
+    Clip.stop();
+  }
   Party.leaveMatch();
   release();
   IN.paused = false;
@@ -41005,6 +41009,7 @@ const Party = {
     const mine = game.units.findIndex((u) => u[5] === this.self);
     if (!MAPS[game.map] || mine < 0) return;
     this.match = game;
+    if (G.state !== 'menu') toMenu();
     this.hide();
     showPage(null);
     Waves.level = hordeLevel(game.horde);
@@ -41080,12 +41085,12 @@ const Party = {
     if (!Net.others.size) Net.log = [];
     this.say({ note: { id: this.match.id, ...Net.note() } });
     const p = Net.others.get(Net.hostPeer),
-      quiet = Net.guest && p?.seen && performance.now() - p.seen > 1500;
+      quiet = Net.guest && G.state !== 'over' && p?.seen && performance.now() - p.seen > 1500;
     if (quiet !== this.quiet) {
       this.quiet = quiet;
       if (quiet) UI.toast('Waiting for the host');
     }
-    if (Net.guest && p?.seen && performance.now() - p.seen > GONE_AFTER * 3) {
+    if (Net.guest && G.state !== 'over' && p?.seen && performance.now() - p.seen > GONE_AFTER * 3) {
       this.drop('You lost the connection to the host');
     }
   },
@@ -41093,6 +41098,8 @@ const Party = {
   /* ---------- the screen ---------- */
   show() {
     this.open = true;
+    this.drawn = '';
+    this.pressing = false;
     this.card.hero = this.card.hero || menuHero;
     this.trouble = '';
     this.tellCard();
@@ -41105,14 +41112,15 @@ const Party = {
   draw() {
     const el = $('#party');
     el.hidden = !this.open;
-    if (!this.open) return;
+    if (!this.open || this.pressing) return;
     const at = document.activeElement?.id,
       typing = at === 'nick' || (at === 'code' && !this.busy && !this.room && !this.trouble);
     if (typing || el.querySelector('.link')?.matches(':focus')) return;
-    paint(
-      el,
-      `<header><h1>${this.host ? (this.host === this.self ? 'Your party' : `${esc(this.find(this.host)?.card?.name || 'Party')}'s party`) : 'Play with friends'}</h1><label class="nick">Your name<input id="nick" maxlength="14" value="${esc(this.name())}"></label></header>${this.host ? this.lobbyPage() : this.joinPage()}`,
-    );
+    const html = `<header><h1>${this.host ? (this.host === this.self ? 'Your party' : `${esc(this.find(this.host)?.card?.name || 'Party')}'s party`) : 'Play with friends'}</h1><label class="nick">Your name<input id="nick" maxlength="14" value="${esc(this.name())}"></label></header>${this.host ? this.lobbyPage() : this.joinPage()}`;
+    /* news comes in 20 times a second while a friend is still in the match, and swapping the buttons that often makes them impossible to click */
+    if (html === this.drawn) return;
+    this.drawn = html;
+    paint(el, html);
   },
   /* Before you are in a party: one button to make one, one box to join one. */
   joinPage() {
@@ -41208,6 +41216,14 @@ const Party = {
   },
 };
 $('#party').addEventListener('click', (e) => Party.click(e));
+/* the buttons hold still while you press them */
+$('#party').addEventListener('pointerdown', () => (Party.pressing = true));
+for (const type of ['pointerup', 'pointercancel', 'blur'])
+  addEventListener(type, () => {
+    if (!Party.pressing) return;
+    Party.pressing = false;
+    setTimeout(() => Party.draw(), 0);
+  });
 /* so the others hear about it right away */
 addEventListener('pagehide', () => Party.room?.leave());
 /* a link with a code in it goes straight to that party */

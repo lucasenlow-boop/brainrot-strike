@@ -16886,8 +16886,9 @@ const canSee = (u, e) => los(u.x, u.eyeY, u.z, e.x, e.cy, e.z) || los(u.x, u.eye
 const LIMBS = ['armL', 'armR', 'legL', 'legR'];
 const LIMB_NAME = { armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg' };
 const LIMB_LIMIT = 0.3; /* share of max health one limb can take */
+const TANK_LIMBS = 1.3; /* a tank's limbs take 30% more than that */
 /* The practice target has lots of health but normal arms and legs. */
-const limbHealth = (u) => (u.dummy === 'target' ? u.h.hp : u.max) * LIMB_LIMIT;
+const limbHealth = (u) => (u.dummy === 'target' ? u.h.hp : u.max) * LIMB_LIMIT * (u.h.role === 'Tank' ? TANK_LIMBS : 1);
 const freshLimbs = () => ({ armL: 0, armR: 0, legL: 0, legR: 0 });
 const armsLeft = (u) => 2 - u.gone.armL - u.gone.armR,
   legsLeft = (u) => 2 - u.gone.legL - u.gone.legR;
@@ -42083,7 +42084,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 51,
+const PARTY_VERSION = 52,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

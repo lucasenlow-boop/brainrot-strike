@@ -77,12 +77,12 @@ body:not(.phone):has(#home:not([hidden])) #top .logo{visibility:hidden}
 .who .bits b{padding:.32em .8em .24em;background:#0b0b10cc;font:800 1.1rem/1 var(--disp);text-transform:uppercase;clip-path:var(--lean)}
 .who .bits b:first-child{background:#fff;color:var(--ink)}.who p{font-size:1.15rem;font-weight:600;margin:.5rem 0 0}.who .row{justify-content:flex-end}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.maps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;width:min(78rem,100%)}
+.maps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.3rem;width:min(78rem,100%)}
 .maps button{position:relative;height:8.6rem;overflow:hidden;background:var(--ink);clip-path:polygon(1.1rem 0,100% 0,calc(100% - 1.1rem) 100%,0 100%);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .maps button:not(.on) img{filter:brightness(.72) saturate(.85)}
 .maps .on{transform:translateY(-.5rem)}
 .maps img{width:100%;height:100%;object-fit:cover;transition:transform .3s}:where(:root:not(.touch)) .maps button:hover img{transform:scale(1.07)}
-.maps span{position:absolute;inset:auto 0 0 0;padding:1.6rem 1.2rem .5rem 1rem;background:linear-gradient(#0b0b1000,#0b0b10f2 62%);font:800 1.02rem/1 var(--disp);text-transform:uppercase}
+.maps span{position:absolute;inset:auto 0 0 0;padding:1.6rem .9rem .5rem .8rem;background:linear-gradient(#0b0b1000,#0b0b10f2 62%);font:800 .92rem/1 var(--disp);text-transform:uppercase}
 .maps .on span{padding-top:.5rem;background:var(--sun);color:var(--ink)}
 .maps em{position:absolute;inset:0 0 1.6rem;display:grid;place-items:center;font:italic 900 4.4rem/1 var(--disp);color:var(--sun)}
 
@@ -3376,7 +3376,43 @@ function prim(name) {
   if (t === 'cyl') g = new THREE.CylinderGeometry(+(a || 1), 1, 1, +(b || 18));
   if (t === 'tube') g = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
   if (t === 'tor') g = new THREE.TorusGeometry(1, +(a || 0.3), 7, 18);
+  if (t === 'fir' || t === 'puff' || t === 'rock') return (_prim[k] = wildPrim(t));
   return (_prim[k] = g.toNonIndexed());
+}
+/* Shapes that look like they grew: a ragged ring of fir branches, a clump of leaves, and a chipped rock. */
+function wildPrim(t) {
+  const P = [],
+    N = [];
+  if (t === 'fir') {
+    const n = 20,
+      rim = (i) => {
+        const a = ((i % n) / n) * 6.2832,
+          out = i % 2 ? 0.7 : 1 - hash3(i % n, 1, 6) * 0.14;
+        return [Math.cos(a) * out, i % 2 ? -0.3 : -0.5, Math.sin(a) * out];
+      };
+    for (let i = 0; i < n; i++) {
+      const a = rim(i),
+        b = rim(i + 1);
+      P.push(0, 0.5, 0, ...b, ...a, 0, -0.16, 0, ...a, ...b);
+      for (const [x, , z] of [[0, 0, 0], b, a]) N.push(x, 0.55, z);
+      N.push(0, -1, 0, a[0] * 0.6, -0.8, a[2] * 0.6, b[0] * 0.6, -0.8, b[2] * 0.6);
+    }
+  } else {
+    const q = new THREE.IcosahedronGeometry(1, 1).attributes.position,
+      v = new THREE.Vector3();
+    for (let i = 0; i < q.count; i++) {
+      v.fromBufferAttribute(q, i).normalize();
+      const key = [v.x, v.y, v.z].map((c) => Math.round(c * 50)),
+        k = 1 + (hash3(key[0], key[1], key[2] + 7) - 0.5) * (t === 'rock' ? 0.34 : 0.42);
+      N.push(v.x, v.y, v.z);
+      P.push(v.x * k, v.y * k, v.z * k);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  if (t === 'rock') g.computeVertexNormals(); /* flat sides */
+  return g;
 }
 const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
@@ -8289,6 +8325,7 @@ function makeMapKit(look, add) {
     LEAVES = [
       ...look.trees,
       ...look.hills,
+      ...(look.leaves || []),
       '#4f9a3b',
       '#6aa64f',
       '#7fb85c',
@@ -11923,6 +11960,933 @@ MAPS.city = {
         g.box((v + i) % 3 ? '#4d6b7d' : '#6d8b9d', x, v, z, w + 0.3, 2.4, w * 0.86);
         g.box((v + i) % 3 ? '#4d6b7d' : '#6d8b9d', x, v, z, w * 0.86, 2.4, w + 0.3);
       }
+    }
+  },
+};
+</script>
+<script>
+/* ==================== MAP: PINE HOLLOW ==================== */
+/* A forest camp around a giant old oak. Three ways through the trees: a log cabin with a deck on the west side,
+   a boulder path up the middle, and a sawmill under a rocky ridge on the east side. */
+Object.assign(COVER, {
+  greencar: parkedCar('#5f8a63'),
+  /* an A shaped tent */
+  tent: {
+    solid: [
+      [0, 0, 7.4, 8.6, 1.9],
+      [0, 0, 5, 8.6, 3.7, 1.9],
+      [0, 0, 2.4, 8.6, 5.5, 3.7],
+    ],
+    draw(g) {
+      const C = '#e07b39',
+        len = Math.hypot(4.3, 6.1);
+      for (const s of [-1, 1]) {
+        g.box(C, s * 2.1, 3, 0, 0.16, len, 9, 0, 0, s * 35);
+        g.box('#f6e7cf', s * 2.15, 3.06, 0, 0.18, len * 0.98, 0.7, 0, 0, s * 35);
+        for (const z of [-4, 4]) g.cyl('#e9e2d2', s * 4.9, 0.9, z, 0.05, 3, 0, 0, s * 52);
+      }
+      for (const z of [-4.2, 4.2]) {
+        for (let i = 0; i < 7; i++) g.box(Math.abs(z) && i < 5 ? '#3a2a24' : C, 0, 0.45 + i * 0.82, z, 7 - i * 1.12, 0.84, 0.1);
+        g.box(C, -1.9, 2.1, z + Math.sign(z) * 0.1, 1.3, 4.2, 0.1, 0, 0, -28);
+      }
+      g.cyl('#8f5c30', 0, 6, 0, 0.14, 9.6, 90);
+    },
+  },
+  /* a stack of cut logs */
+  logpile: {
+    solid: [
+      [0, 0, 8, 6, 2.1],
+      [0, 0, 8, 4, 4],
+    ],
+    draw(g) {
+      [[-2.1, 1], [0, 1], [2.1, 1], [-1.05, 2.8], [1.05, 2.8]].forEach(([z, y], i) => {
+        g.add('cyl:1:10', i % 2 ? '#6b4a30' : '#5f4029', 0, y, z, 1.02, 8 + (i % 3) * 0.4, 1.02, 0, 0, 90);
+        for (const s of [-1, 1]) {
+          g.add('cyl:1:10', '#d9ae74', s * (4.02 + (i % 3) * 0.2), y, z, 0.86, 0.08, 0.86, 0, 0, 90);
+          g.add('cyl:1:10', '#b98a5a', s * (4.05 + (i % 3) * 0.2), y, z, 0.45, 0.08, 0.45, 0, 0, 90);
+        }
+      });
+    },
+  },
+  /* planks fresh from the saw */
+  lumber: {
+    solid: [[0, 0, 5, 8, 4]],
+    draw(g) {
+      for (let r = 0; r < 5; r++)
+        for (let i = 0; i < 4; i++) g.box(['#d9ae74', '#cf9f63', '#e2bb85'][(i + r) % 3], -1.85 + i * 1.23, 0.55 + r * 0.76, hash3(i, r, 5) * 0.5 - 0.25, 1.16, 0.6, 7.9);
+      for (let r = 0; r < 5; r++) for (const z of [-2.8, 0, 2.8]) g.box('#8a5b38', 0, 0.2 + r * 0.76, z, 4.9, 0.14, 0.3);
+    },
+  },
+});
+/* Short grass with lighter and darker blades. It repeats, so nothing in it may stand out. */
+function grassTexture() {
+  const S = 512,
+    cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#5d7f3c';
+  c.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++) {
+    const x = hash3(i, 1, 21) * S,
+      y = hash3(i, 2, 21) * S,
+      a = hash3(i, 3, 21) * 6.28,
+      l = 5 + hash3(i, 4, 21) * 9,
+      q = hash3(i, 5, 21);
+    c.strokeStyle = q < 0.4 ? 'rgba(52,80,34,.55)' : q < 0.8 ? 'rgba(120,153,72,.5)' : 'rgba(160,178,98,.4)';
+    c.lineWidth = 1 + q;
+    /* drawn again past the edge, so the picture repeats without a line */
+    for (const ox of [0, x > S - 15 ? -S : x < 15 ? S : null])
+      for (const oy of [0, y > S - 15 ? -S : y < 15 ? S : null]) {
+        if (ox === null || oy === null) continue;
+        c.beginPath();
+        c.moveTo(x + ox, y + oy);
+        c.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l);
+        c.stroke();
+      }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+MAPS.woods = {
+  name: 'Pine Hollow',
+  about: 'A forest camp with a log cabin, a sawmill, and a lookout tower',
+  half: 72,
+  gate: 98,
+  pointY: 0,
+  killY: -40,
+  stage: [27, 40],
+  water: 1,
+  photo: [
+    [52, 20, -35],
+    [0, 8, 0],
+  ],
+  packs: [
+    [-50, 0, -61, 1],
+    [47.5, 0, -60, 0],
+    [66, 6, -43, 0],
+    [-66, 0, -22, 0],
+  ],
+  vantage: [
+    [-33, 12, -29],
+    [-52, 10, -46.5],
+    [-38, 10, -46.5],
+    [62, 6, -30],
+    [62, 6, -54],
+    [-4, 0, -50],
+  ],
+  cover: [
+    ['greencar', 22, -72],
+    ['logpile', -54, -80],
+    ['logpile', 44, -84, 1],
+    ['logpile', -44, -34],
+    ['lumber', 34.5, -54],
+    ['lumber', 51, -69],
+    ['tent', 30, -33, 1],
+    ['tent', 43, -25],
+    ['table', 31, -21],
+    ['crates', -35, -56, 1],
+    ['barrels', -58, -12],
+    ['barrels', 29, -58],
+  ],
+  look: {
+    spawn: '#8a5b38',
+    roof: '#4d6350',
+    corners: ['#7f817a', '#7f817a'],
+    trees: ['#3f6b3c', '#4c7a45'],
+    hills: ['#41664a', '#4c7350', '#587f57'],
+    leaves: ['#2f5a3a', '#37663f', '#2a5234', '#41704a', '#6f9a42', '#7fa84c', '#5d8a3a', '#507a34', '#d9a13b', '#e0b04a', '#c98a2e'],
+    town: ['#8a5b38'],
+    tower: '#8a5b38',
+    field: '#5f7f42',
+    sky: ['#2f79bd', '#8cc5e6', '#eef3e2', '#ffe7bd'],
+    sunGlow: '#fff0c2',
+    fog: '#dbe8dc',
+    ambient: ['#f4faf0', '#8d9a6a', 0.9],
+    sun: ['#ffe9bd', 0.66],
+  },
+  /* the dirt paths, on Blue's half */
+  PATHS: [
+    [[0, -100], [4, -82], [-7, -66], [-8, -56], [-3, -42], [-2, -18]],
+    [[-22, -100], [-29, -86], [-27, -60], [-24, -44], [-20, -30], [-12, -18]],
+    [[-29, -86], [-45, -87], [-67, -80], [-68, -44], [-62, -24], [-44, -6], [-24, -2]],
+    [[22, -100], [25, -82], [26, -50], [20, -32], [12, -18]],
+    [[25, -82], [36, -79], [57.5, -79], [57.5, -44], [50, -34], [36, -12], [20, -6]],
+    [[-45, -87], [-45, -50], [-39, -44], [-22, -40]],
+  ],
+  /* nothing grows in these: x0, z0, x1, z1 */
+  CLEAR: [
+    [-65, -76, -30, -41],
+    [28, -78, 58, -43],
+    [-58, -36, -26, -22],
+    [58, -78, 72, -8],
+    [18, -78, 27, -66],
+    [24, -39, 49, -16],
+    [-33, -98, 33, -90],
+    [-60, -84, -48, -76],
+    [-22, -71, -14, -53],
+    [39, -90, 49, -78],
+  ],
+  PINES: ['#2f5a3a', '#37663f', '#2a5234', '#41704a'],
+  LEAFY: ['#6f9a42', '#7fa84c', '#5d8a3a'],
+  GOLD: ['#d9a13b', '#e0b04a', '#c98a2e'],
+  ROCKS: ['#8d9088', '#7f837c', '#9a9c93'],
+  /* kept open, so the lookout tower, the deck, and the ridge can see the point: from, to, and how wide */
+  VIEWS: [
+    [-33, -29, 0, 0, 7.5],
+    [-46, -46, -6, -6, 5.5],
+    [62, -34, 6, -6, 4.5],
+  ],
+  creek: (x) => 6 * Math.sin(x * 0.075),
+  /* how far a spot is from the closest path */
+  offPath(x, z) {
+    let best = 1e9;
+    for (const list of this.PATHS)
+      for (let i = 1; i < list.length; i++) {
+        const [ax, az] = list[i - 1],
+          [bx_, bz] = list[i],
+          dx = bx_ - ax,
+          dz = bz - az,
+          k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+        best = Math.min(best, Math.hypot(ax + dx * k - x, az + dz * k - z));
+      }
+    return best;
+  },
+  inWater(x, z, pad = 0) {
+    const r = Math.hypot(x, z);
+    return (r > 18.6 - pad && r < 22.6 + pad) || (r > 20 && Math.abs(z - this.creek(x)) < 2.6 + pad);
+  },
+  build(kit) {
+    kit.look.cobbles = [grassTexture(), null];
+    kit.groundSlab(-130, -190, 130, 190);
+    this.ground(kit);
+    this.water(kit);
+    this.oak(kit);
+    this.cabin(kit);
+    this.tower(kit);
+    this.sawmill(kit);
+    this.ridge(kit);
+    this.rocks(kit);
+    this.forest(kit);
+    this.grass(kit);
+    this.camp(kit);
+    this.edge(kit);
+  },
+
+  /* ---------- small tools ---------- */
+  /* something solid that gets its looks somewhere else, or one plain color with no trim */
+  block({ g, bx, both }, x0, y0, z0, x1, y1, z1, col) {
+    bx(x0, y0, z0, x1, y1, z1, null);
+    if (col) both(() => g.box(col, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0));
+  },
+  LOGS: ['#a8673a', '#9a5a2c', '#a87848'],
+  /* A wall of stacked logs along X or Z. holes are [from, to, bottom, top]. */
+  logWall(kit, way, at, a, b, top, holes = []) {
+    const { g, both } = kit,
+      part = (p, q, y0, y1) => {
+        if (q - p < 0.1 || y1 - y0 < 0.1) return;
+        const box = way === 'x' ? [p, y0, at - 0.65, q, y1, at + 0.65] : [at - 0.65, y0, p, at + 0.65, y1, q];
+        this.block(kit, ...box);
+        const n = Math.max(1, Math.round((y1 - y0) / 1.25)),
+          h = (y1 - y0) / n;
+        both(() => {
+          for (let i = 0; i < n; i++) {
+            const y = y0 + (i + 0.5) * h,
+              c = this.LOGS[(Math.round(y * 3) + n) % 3];
+            if (way === 'x') g.add('cyl:1:8', c, (p + q) / 2, y, at, h * 0.56, q - p, h * 0.56, 0, 22.5, 90);
+            else g.add('cyl:1:8', c, at, y, (p + q) / 2, h * 0.56, q - p, h * 0.56, 90, 0, 0);
+          }
+        });
+      };
+    let from = a;
+    for (const [p, q, y0, y1] of holes) {
+      part(from, p, 0, top);
+      part(p, q, 0, y0);
+      part(p, q, y1, top);
+      from = q;
+    }
+    part(from, b, 0, top);
+  },
+  boulder(kit, x, z, rx, rz, h, floor = 0, seed = 1) {
+    this.block(kit, x - rx * 0.84, floor, z - rz * 0.84, x + rx * 0.84, floor + h * 0.93, z + rz * 0.84);
+    kit.both(() => {
+      kit.g.add('rock', this.ROCKS[seed % 3], x, floor + h * 0.36, z, rx * 1.2, h * 0.66, rz * 1.2, 0, seed * 67);
+      kit.g.add('rock', this.ROCKS[(seed + 1) % 3], x + rx * 0.9, floor + 0.3, z - rz * 0.5, rx * 0.4, h * 0.2, rz * 0.4, 0, seed * 31);
+      /* moss on top */
+      kit.g.add('puff', '#6d8f4c', x - rx * 0.1, floor + h * 0.86, z, rx * 0.62, h * 0.12, rz * 0.6, 0, seed * 40);
+    });
+  },
+  pine(g, x, z, h, seed, y = 0, layers = 6) {
+    const c = this.PINES,
+      wide = h * 0.19,
+      low = h * 0.27;
+    g.add('cyl:0.35:7', '#5a4030', x, y + h * 0.4, z, h * 0.028 + 0.25, h * 0.8, h * 0.028 + 0.25);
+    for (let i = 0; i < layers; i++) {
+      const k = i / (layers - 1),
+        tall = h * lerp(0.3, 0.2, k);
+      g.add('fir', c[(seed + i) % 4], x, y + lerp(low, h - tall, k) + tall / 2, z, wide * (1.08 - k * 0.76), tall, wide * (1.08 - k * 0.76), (hash3(seed, i, 1) - 0.5) * 7, seed * 50 + i * 37, (hash3(seed, i, 2) - 0.5) * 7);
+    }
+  },
+  leafy(g, x, z, h, seed, y = 0) {
+    const gold = seed % 5 === 0,
+      c = gold ? this.GOLD : this.LEAFY,
+      birch = seed % 2 === 0;
+    g.add('cyl:0.6:8', birch ? '#e4e0d4' : '#6b4a30', x, y + h * 0.33, z, 0.62, h * 0.66, 0.62);
+    if (birch) for (let i = 0; i < 6; i++) g.box('#3a3835', x + Math.cos(i * 2.3) * 0.42, y + 1.2 + i * h * 0.08, z + Math.sin(i * 2.3) * 0.42, 0.5, 0.16, 0.5, 0, i * 50);
+    for (let i = 0; i < 3; i++) g.add('cyl:0.5:6', birch ? '#d8d3c6' : '#6b4a30', x + Math.sin(i * 2.1 + seed) * 1.3, y + h * 0.58, z + Math.cos(i * 2.1 + seed) * 1.3, 0.24, h * 0.3, 0.24, Math.cos(i * 2.1 + seed) * 30, 0, -Math.sin(i * 2.1 + seed) * 30);
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.4 + seed,
+        r = i === 7 ? 0 : h * 0.13,
+        up = h * (0.64 + (i % 4) * 0.075 + (i === 7 ? 0.06 : 0)),
+        s = h * (0.15 + hash3(seed, i, 7) * 0.05);
+      g.add('puff', c[i % 3], x + Math.cos(a) * r, y + up, z + Math.sin(a) * r, s, s * 0.8, s, 0, i * 70);
+    }
+  },
+
+  /* ---------- dirt paths and dark patches, painted over the grass ---------- */
+  ground({ stretch }) {
+    const W_ = 1024,
+      H_ = 1536,
+      wide = 156,
+      long = 234,
+      cv = document.createElement('canvas');
+    cv.width = W_;
+    cv.height = H_;
+    const c = cv.getContext('2d'),
+      px = W_ / wide,
+      at = (x, z, s) => [(x * s + wide / 2) * px, (z * s + long / 2) * px];
+    for (let i = 0; i < 150; i++) {
+      const [x, y] = at((hash3(i, 1, 4) - 0.5) * 150, (hash3(i, 2, 4) - 0.5) * 230, 1),
+        r = (5 + hash3(i, 3, 4) * 12) * px,
+        q = c.createRadialGradient(x, y, 0, x, y, r),
+        col = ['60,84,34', '150,160,84', '92,82,48'][i % 3];
+      q.addColorStop(0, `rgba(${col},.34)`);
+      q.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = q;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    c.lineCap = c.lineJoin = 'round';
+    const path = (list, s) => {
+      c.beginPath();
+      c.moveTo(...at(...list[0], s));
+      for (let i = 1; i < list.length - 1; i++) {
+        const [ax, az] = list[i],
+          [bx_, bz] = list[i + 1];
+        c.quadraticCurveTo(...at(ax, az, s), ...at((ax + bx_) / 2, (az + bz) / 2, s));
+      }
+      c.lineTo(...at(...list[list.length - 1], s));
+      c.stroke();
+    };
+    for (const [w, col] of [
+      [8.6, 'rgba(112,94,58,.2)'],
+      [7.4, 'rgba(118,96,62,.3)'],
+      [6, 'rgba(134,106,70,.5)'],
+      [4.6, 'rgba(150,120,82,.6)'],
+      [2.6, 'rgba(166,135,95,.45)'],
+    ]) {
+      c.lineWidth = w * px;
+      c.strokeStyle = col;
+      for (const s of [1, -1]) for (const list of this.PATHS) path(list, s);
+      /* worn ground under the oak, and along the water */
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(W_ / 2, H_ / 2, (11 + w * 0.5) * px, 0, 7);
+      c.fill();
+      c.beginPath();
+      c.arc(W_ / 2, H_ / 2, 20.6 * px, 0, 7);
+      c.stroke();
+      for (const s of [1, -1]) {
+        c.beginPath();
+        for (let x = 20; x <= 78; x += 2) c.lineTo(...at(x, this.creek(x), s));
+        c.stroke();
+      }
+    }
+    /* sawdust, and bare dirt around the buildings */
+    for (const s of [1, -1])
+      for (const [x, z, r, col] of [
+        [43, -60, 19, '201,166,112'],
+        [-45, -60, 17, '140,112,74'],
+        [32, -25, 11, '134,106,70'],
+      ]) {
+        const [a, b] = at(x, z, s),
+          q = c.createRadialGradient(a, b, r * px * 0.5, a, b, r * px);
+        q.addColorStop(0, `rgba(${col},.75)`);
+        q.addColorStop(1, `rgba(${col},0)`);
+        c.fillStyle = q;
+        c.fillRect(a - r * px, b - r * px, r * 2 * px, r * 2 * px);
+      }
+    /* pebbles, needles, and grass growing back in */
+    for (let i = 0; i < 26000; i++) {
+      const q = hash3(i, 7, 2);
+      c.fillStyle = q < 0.45 ? 'rgba(70,92,40,.35)' : q < 0.75 ? 'rgba(84,62,38,.3)' : 'rgba(196,172,128,.28)';
+      const s = 1 + hash3(i, 6, 2) * 2.4;
+      c.fillRect(hash3(i, 8, 2) * W_, hash3(i, 9, 2) * H_, s, s);
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.anisotropy = 16;
+    const m = stretch(
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(wide, long).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      ),
+    );
+    m.position.y = 0.03;
+    m.receiveShadow = true;
+  },
+
+  /* ---------- a shallow creek that runs around the oak. You can walk right through it ---------- */
+  water({ g, both, bx, stretch }) {
+    const P = [],
+      strip = (n, f) => {
+        for (let i = 0; i < n; i++) {
+          const [a, b] = f(i / n),
+            [c, d] = f((i + 1) / n);
+          P.push(...a, ...b, ...c, ...c, ...b, ...d);
+        }
+      };
+    strip(72, (k) => {
+      const a = -k * 6.2832,
+        w = Math.sin(a * 6) * 0.25;
+      return [18.7 + w, 22.5 + w].map((r) => [Math.cos(a) * r, 0, Math.sin(a) * r]);
+    });
+    for (const s of [1, -1])
+      strip(40, (k) => {
+        const x = lerp(21.2, 130, k),
+          z = this.creek(x),
+          w = 2.3 + Math.sin(x * 0.3) * 0.35;
+        return [z - w, z + w].map((q) => [x * s, 0, q * s]);
+      });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const m = new THREE.MeshStandardMaterial({ color: '#3b7d8c', roughness: 0.16, transparent: true, opacity: 0.86, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    m.shiny = 1;
+    this.wind = { value: 0 };
+    m.onBeforeCompile = (s) => {
+      s.uniforms.wind = this.wind;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vAt;\nuniform float wind;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float rip = sin(vAt.x * 1.7 + sin(vAt.y * 1.3 + wind * .9) * 1.4 + wind * 1.6) * sin(vAt.y * 2.1 + sin(vAt.x * .9 - wind * .7) * 1.6 - wind * 1.1);
+          diffuseColor.rgb *= .84 + rip * .16;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .95, .95), smoothstep(.8, .97, rip) * .6);`,
+        );
+    };
+    const mesh = stretch(new THREE.Mesh(geo, m));
+    mesh.position.y = 0.06;
+    mesh.receiveShadow = true;
+    /* stones along the banks */
+    both(() => {
+      for (let i = 0; i < 46; i++) {
+        const a = (i / 46) * Math.PI + 0.03,
+          r = i % 2 ? 23 : 18.2,
+          s = 0.45 + hash3(i, 1, 8) * 0.55;
+        if (Math.abs(Math.cos(a)) * r > 21 && i % 2) continue;
+        g.add('rock', this.ROCKS[i % 3], Math.cos(a) * r, 0.12, -Math.sin(a) * r, s, s * 0.6, s * 0.8, 0, i * 50);
+      }
+      for (let i = 0; i < 44; i++) {
+        const x = -(24 + i * 1.16),
+          s = 0.45 + hash3(i, 2, 8) * 0.6;
+        g.add('rock', this.ROCKS[i % 3], x, 0.12, this.creek(x) + (i % 2 ? 2.9 : -2.9), s, s * 0.6, s * 0.8, 0, i * 50);
+      }
+    });
+    /* plank bridges where the paths cross */
+    const bridge = (x0, z0, x1, z1, along) => {
+      bx(x0, 0, z0, x1, 0.4, z1, null);
+      both(() => {
+        const n = Math.round((along === 'z' ? z1 - z0 : x1 - x0) / 0.8);
+        for (let i = 0; i < n; i++) {
+          const c = ['#a87848', '#8f5c30', '#b98a5a'][(i * 7) % 3];
+          if (along === 'z') g.box(c, (x0 + x1) / 2, 0.24, z0 + (i + 0.5) * 0.8, x1 - x0, 0.34, 0.7);
+          else g.box(c, x0 + (i + 0.5) * 0.8, 0.24, (z0 + z1) / 2, 0.7, 0.34, z1 - z0);
+        }
+      });
+    };
+    bridge(-5.5, -24, 1.5, -17.4, 'z');
+    bridge(-52, -2, -45, 6, 'z');
+  },
+
+  /* ---------- the old oak on the point ---------- */
+  oak(kit) {
+    const { g } = kit,
+      BARK = '#6a4b33';
+    solid(-2.6, 0, -2.6, 2.6, 34, 2.6);
+    g.stack = null;
+    g.add('cyl:0.62:12', BARK, 0, 10, 0, 3.3, 20, 3.3);
+    /* roots you can hop over */
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + 0.2;
+      g.add('cyl:0.3:7', i % 2 ? BARK : '#5f4029', Math.cos(a) * 3.7, 0.7, Math.sin(a) * 3.7, 0.85, 4.8, 0.85, Math.sin(a) * 66, 0, -Math.cos(a) * 66);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * 0.785,
+        lean = 40 + (i % 3) * 9;
+      g.add('cyl:0.45:7', BARK, Math.cos(a) * 5, 20.5 + (i % 2) * 2.5, Math.sin(a) * 5, 1.05, 13, 1.05, Math.sin(a) * lean, 0, -Math.cos(a) * lean);
+    }
+    for (let i = 0; i < 38; i++) {
+      const a = i * 2.4,
+        r = Math.sqrt((i + 0.5) / 38) * 14,
+        s = 4.4 + hash3(i, 3, 3) * 2;
+      g.add('puff', ['#5d8a3a', '#6f9a42', '#507a34', '#7fa84c'][i % 4], Math.cos(a) * r, 31 - r * 0.45 + hash3(i, 5, 3) * 3 + (r < 7 ? 3 : 0), Math.sin(a) * r, s, s * 0.72, s, 0, i * 40);
+    }
+    /* a door for somebody very small, a rope swing, and mushrooms */
+    kit.both(() => {
+      g.box('#4b2f1c', 0, 1.3, -3.05, 1.5, 2.4, 0.3);
+      g.add('cyl:1:12', '#4b2f1c', 0, 2.5, -3.05, 0.75, 0.3, 0.75, 90);
+      g.sph('#ffd65a', 0.45, 1.3, -3.25, 0.1);
+      for (const x of [-1, 1]) g.box('#d8c8a4', -8.5 + x, 11.5, -4, 0.1, 17, 0.1);
+      g.box('#a87848', -8.5, 3, -4, 2.6, 0.22, 0.9);
+      for (let i = 0; i < 7; i++) {
+        const a = -0.5 - i * 0.36,
+          s = 0.5 + (i % 3) * 0.28,
+          x = Math.cos(a) * 5.4,
+          z = Math.sin(a) * 5.4;
+        g.add('cyl:0.8:7', '#f1e9d8', x, s * 0.7, z, s * 0.28, s * 1.4, s * 0.28);
+        g.add('dome', '#c8372f', x, s * 1.2, z, s * 0.95, s * 0.8, s * 0.95);
+        for (let k = 0; k < 4; k++) g.add('bud', '#fff6e8', x + Math.cos(k * 1.7) * s * 0.55, s * 1.78, z + Math.sin(k * 1.7) * s * 0.55, s * 0.14, s * 0.08, s * 0.14);
+      }
+    });
+    this.boulder(kit, -10.5, -7.5, 2.6, 2.2, 4, 0, 4);
+    this.boulder(kit, 8.5, -11, 2.2, 2.4, 3.8, 0, 2);
+  },
+
+  /* ---------- the log cabin: run through it, or climb to the deck ---------- */
+  cabin(kit) {
+    const { g, both } = kit,
+      [x0, x1, z0, z1] = [-58, -32, -72, -50];
+    this.logWall(kit, 'x', z0, x0, x1, 9, [[-48.5, -41.5, 0, 7.8], [-38.5, -34.5, 3.4, 7]]);
+    this.logWall(kit, 'x', z1, x0, x1, 9, [[-55.5, -50.5, 3.4, 7], [-43, -36, 0, 7.8]]);
+    this.logWall(kit, 'z', x0, z0, z1, 9, [[-63, -58, 3.4, 7]]);
+    this.logWall(kit, 'z', x1, z0, z1, 9, [[-65, -58, 0, 7.8]]);
+    /* log ends where the walls cross */
+    both(() => {
+      for (const x of [x0, x1]) for (const z of [z0, z1]) for (let i = 0; i < 7; i++) {
+        g.add('cyl:1:8', '#d9ae74', x + (x === x0 ? -1 : 1), 0.65 + i * 1.28, z, 0.55, 0.9, 0.55, 0, 0, 90);
+        g.add('cyl:1:8', '#d9ae74', x, 0.65 + i * 1.28, z + (z === z0 ? -1 : 1), 0.55, 0.9, 0.55, 90);
+      }
+      /* floor boards and door frames */
+      for (let i = 0; i < 13; i++) g.box(['#c79a66', '#b98a5a', '#d2a873'][i % 3], x0 + 1 + i * 2, 0.06, -61, 1.94, 0.1, 21);
+      for (const [x, z, w] of [[-45, z0, 7], [-39.5, z1, 7]]) {
+        for (const s of [-1, 1]) g.box('#5a3018', x + (s * w) / 2, 3.9, z, 0.5, 7.8, 1.9);
+        g.box('#5a3018', x, 7.9, z, w + 0.5, 0.5, 1.9);
+      }
+      for (const s of [-1, 1]) g.box('#5a3018', x1, 3.9, -61.5 + s * 3.5, 1.9, 7.8, 0.5);
+      for (const [x, z] of [[-36.5, z0], [-53, z1]]) {
+        g.box('#5a3018', x, 3.3, z, 5.4, 0.4, 2);
+        g.box('#5a3018', x, 7.1, z, 5.4, 0.4, 2);
+        for (const s of [-1, 1]) g.box('#2f7d6b', x + s * 3.6, 5.2, z + (z === z0 ? -0.9 : 0.9), 2, 3.8, 0.24);
+      }
+      g.box('#5a3018', x0, 3.3, -60.5, 2, 0.4, 5.4);
+      g.box('#5a3018', x0, 7.1, -60.5, 2, 0.4, 5.4);
+      /* a rug, a lamp, and a stuffed fish with a big opinion of itself */
+      g.add('cyl:1:20', '#a83a30', -45, 0.13, -61, 4.4, 0.06, 4.4);
+      g.add('cyl:1:20', '#f0d9a8', -45, 0.15, -61, 3.2, 0.06, 3.2);
+      g.add('cyl:1:20', '#a83a30', -45, 0.17, -61, 2.2, 0.06, 2.2);
+      g.cyl('#33383d', -45, 8.2, -61, 0.06, 1.6);
+      g.add('cyl:0.5:10', '#ffe2a0', -45, 7.2, -61, 0.9, 0.9, 0.9);
+      g.box('#5a3018', -46.5, 5.6, -51, 3.4, 1.8, 0.3);
+      g.sph('#5f8fa3', -46.5, 5.6, -51.3, 1.2, 0.55, 0.3);
+      g.add('cyl:0.1:5', '#5f8fa3', -45.1, 5.6, -51.3, 0.5, 0.7, 0.16, 0, 0, 90);
+    });
+    /* ceiling, and a roof that steps up under its shingles */
+    this.block(kit, x0 - 0.6, 9, z0 - 0.6, x1 + 0.6, 10, z1 + 0.6, '#c79a66');
+    for (let i = 0; i < 6; i++) this.block(kit, x0 - 0.6, 10 + i * 1.3, z0 + i * 1.83, x1 + 0.6, 11.3 + i * 1.3, z1 - i * 1.83);
+    both(() => {
+      const slope = Math.atan2(7.8, 11) * (180 / Math.PI),
+        len = Math.hypot(7.8, 11) + 1.6;
+      for (const s of [-1, 1]) {
+        g.box('#4d6350', (x0 + x1) / 2, 14.15, -61 + s * 5.9, x1 - x0 + 3.4, 0.5, len, s * slope);
+        g.box('#5a3018', x0 - 1.6, 14, -61 + s * 5.9, 0.4, 0.9, len, s * slope);
+        g.box('#5a3018', x1 + 1.6, 14, -61 + s * 5.9, 0.4, 0.9, len, s * slope);
+      }
+      g.box('#3f5243', (x0 + x1) / 2, 18.2, -61, x1 - x0 + 3.6, 0.5, 1.2);
+      for (const x of [x0 - 0.5, x1 + 0.5]) {
+        for (let i = 0; i < 6; i++) g.add('cyl:1:8', this.LOGS[i % 3], x, 10.6 + i * 1.3, -61, 0.7, 21 - i * 3.6, 0.7, 90);
+        g.box('#f3e3bd', x + Math.sign(x + 45) * 0.66, 12.8, -61, 0.2, 2.6, 2.6);
+        g.box('#27424f', x + Math.sign(x + 45) * 0.74, 12.8, -61, 0.2, 2.1, 2.1);
+      }
+    });
+    /* fireplace and chimney */
+    this.block(kit, -58.4, 0, -69.5, -54.5, 9, -65);
+    this.block(kit, -58.4, 10, -69, -55.4, 21, -65.5);
+    both(() => {
+      for (let i = 0; i < 17; i++)
+        for (let k = 0; k < 3; k++) {
+          const y = 0.7 + i * 1.22,
+            inside = y < 9.2;
+          g.add('rock', this.ROCKS[(i + k) % 3], inside ? -56.4 : -56.9, y, -68.6 + k * 1.45, inside ? 2.1 : 1.6, 0.86, 1.05, 0, i * 40 + k * 70);
+        }
+      g.box('#1c1512', -54.4, 1.8, -67.2, 0.3, 2.8, 2.6);
+      for (let i = 0; i < 4; i++) g.add('cyl:0.05:6', ['#ff9a2e', '#ffd65a'][i % 2], -54.2, 1.3 + (i % 2) * 0.3, -68 + i * 0.5, 0.35, 1.5, 0.35);
+      g.box('#5a3018', -54.5, 4.4, -67.2, 1.2, 0.5, 5);
+    });
+    this.block(kit, -40, 0, -70.8, -33, 2.4, -67.8);
+    both(() => {
+      g.box('#5a3018', -36.5, 1, -69.3, 7, 1, 3.2);
+      g.box('#f4ecdc', -36.5, 1.8, -69.3, 6.8, 0.8, 3);
+      g.box('#2c6f93', -35.4, 2.05, -69.3, 4.7, 0.6, 3.15);
+      g.box('#ffffff', -39, 2.4, -69.3, 1.3, 0.5, 2.3);
+      g.box('#5a3018', -40, 2, -69.3, 0.3, 3.4, 3.2);
+    });
+    /* the deck over the porch, and the stairs up to it */
+    for (let i = 0; i < 10; i++) this.block(kit, -64, 0, -74 + i * 2.2, -58.8, i + 1, -74 + (i + 1) * 2.2, i % 2 ? '#8f5c30' : '#a87848');
+    this.block(kit, -64, 9, -52, -58, 10, -43, '#a87848');
+    this.block(kit, -58, 9, -49.4, -32, 10, -43, '#a87848');
+    both(() => {
+      for (let i = 0; i < 16; i++) g.box(i % 2 ? '#b98a5a' : '#a87848', -63 + i * 2, 10.04, -46.2, 1.9, 0.1, 6.4);
+    });
+    for (const x of [-63.3, -54, -46.5, -32.7]) this.block(kit, x - 0.5, 0, -44, x + 0.5, 9, -43, '#6b4a30');
+    const rail = (ax, az, bx_, bz) => {
+      const long = Math.max(bx_ - ax, bz - az);
+      this.block(kit, ax, 10, az, bx_, 12.5, bz);
+      both(() => {
+        const alongX = bx_ - ax > bz - az,
+          n = Math.round(long / 2.2);
+        for (let i = 0; i <= n; i++) {
+          const x = alongX ? lerp(ax, bx_, i / n) : (ax + bx_) / 2,
+            z = alongX ? (az + bz) / 2 : lerp(az, bz, i / n);
+          g.box('#6b4a30', x, 11.2, z, 0.34, 2.5, 0.34);
+        }
+        for (const y of [10.9, 11.7, 12.45]) g.box('#8f5c30', (ax + bx_) / 2, y, (az + bz) / 2, alongX ? long : 0.36, 0.34, alongX ? 0.36 : long);
+      });
+    };
+    rail(-64, -43.4, -48, -43);
+    rail(-41, -43.4, -32, -43);
+    rail(-64, -52, -63.6, -43);
+    rail(-32.4, -49, -32, -43);
+  },
+
+  /* ---------- the lookout tower ---------- */
+  tower(kit) {
+    const { g, both } = kit,
+      [x0, x1, z0, z1] = [-38, -28, -34, -24];
+    for (const x of [x0 + 0.6, x1 - 0.6]) for (const z of [z0 + 0.6, z1 - 0.6]) this.block(kit, x - 0.55, 0, z - 0.55, x + 0.55, 20, z + 0.55, '#6b4a30');
+    this.block(kit, x0 - 0.6, 11, z0 - 0.6, x1 + 0.6, 12, z1 + 0.6, '#a87848');
+    for (let i = 0; i < 12; i++) this.block(kit, -56 + i * 1.5, 0, -32.6, -56 + (i + 1) * 1.5, i + 1, -26.4, i % 2 ? '#a87848' : '#8f5c30');
+    const side = (ax, az, bx_, bz) => {
+      this.block(kit, ax, 12, az, bx_, 14.6, bz);
+      both(() => {
+        const alongX = bx_ - ax > bz - az,
+          long = alongX ? bx_ - ax : bz - az,
+          n = Math.round(long / 1.1);
+        for (let i = 0; i < n; i++)
+          g.box(['#8a5b38', '#7f4f28', '#8f5c30'][(i * 5) % 3], alongX ? ax + ((i + 0.5) * long) / n : (ax + bx_) / 2, 13.25, alongX ? (az + bz) / 2 : az + ((i + 0.5) * long) / n, alongX ? 1 : 0.4, 2.5, alongX ? 0.4 : 1);
+        g.box('#5a3018', (ax + bx_) / 2, 14.55, (az + bz) / 2, alongX ? long + 0.5 : 0.7, 0.3, alongX ? 0.7 : long + 0.5);
+      });
+    };
+    side(x0, z0 - 0.4, x1, z0);
+    side(x0, z1, x1, z1 + 0.4);
+    side(x1, z0, x1 + 0.4, z1);
+    side(x0 - 0.4, -26, x0, z1);
+    this.block(kit, x0 - 1, 20, z0 - 1, x1 + 1, 20.8, z1 + 1, '#5a3018');
+    both(() => {
+      g.add('cyl:0.02:4', '#4d6350', -33, 23.6, -29, 9.6, 5.8, 9.6, 0, 45);
+      /* crossed braces */
+      for (const z of [z0 + 0.6, z1 - 0.6]) for (const s of [-1, 1]) g.box('#7f4f28', -33, 8.2, z, 9.4, 0.4, 0.3, 0, 0, s * 28);
+      for (const s of [-1, 1]) g.box('#7f4f28', x1 - 0.6, 8.2, -29, 0.3, 0.4, 9.4, s * 28);
+      /* a flag */
+      g.cyl('#c9ced4', -33, 29, -29, 0.12, 6);
+      g.box('#e07b39', -31.3, 31, -29, 3.2, 1.8, 0.1);
+      g.box('#fff6e2', -31.3, 31, -29, 3.2, 0.5, 0.14);
+    });
+  },
+
+  /* ---------- the sawmill: a big roof on posts, open on most sides ---------- */
+  sawmill(kit) {
+    const { g, both, bx } = kit,
+      [x0, x1, z0, z1] = [30, 56, -75, -46],
+      BARN = '#a8452f';
+    for (const x of [x0 + 0.6, 43, x1 - 0.6]) for (const z of [z0 + 0.6, z1 - 0.6]) this.block(kit, x - 0.6, 0, z - 0.6, x + 0.6, 11, z + 0.6, '#6b4a30');
+    this.block(kit, x0 - 1.4, 11, z0 - 1.4, x1 + 1.4, 12, z1 + 1.4);
+    const boards = (ax, az, bx_, bz, top) => {
+      this.block(kit, ax, 0, az, bx_, top, bz);
+      both(() => {
+        const alongX = bx_ - ax > bz - az,
+          long = alongX ? bx_ - ax : bz - az,
+          n = Math.round(long / 1.3);
+        for (let i = 0; i < n; i++) {
+          const k = ((i + 0.5) * long) / n,
+            h = top - hash3(i, 3, Math.round(ax + 99)) * 0.3;
+          g.box(i % 3 ? BARN : '#96402c', alongX ? ax + k : (ax + bx_) / 2, h / 2, alongX ? (az + bz) / 2 : az + k, alongX ? long / n - 0.06 : 0.6, h, alongX ? 0.6 : long / n - 0.06);
+        }
+        for (const y of [1.4, top - 1.4]) g.box('#f0e2c6', (ax + bx_) / 2, y, (az + bz) / 2, alongX ? long : 0.76, 0.5, alongX ? 0.76 : long);
+      });
+    };
+    boards(x0, z0, x0 + 0.8, -63, 11);
+    boards(x0, -53, x0 + 0.8, z1, 5);
+    boards(x1 - 0.8, -71, x1, -61, 11);
+    boards(43, z0, 50, z0 + 0.8, 11);
+    both(() => {
+      /* a tin roof with ribs, patched and a little rusty */
+      for (let i = 0; i < 20; i++) g.box(['#8b979b', '#7d898e', '#97a2a5', '#9c7a5e'][(i * 7) % 11 === 3 ? 3 : i % 3], x0 - 0.7 + i * 1.44, 12.1, -60.5, 1.42, 0.3, 32.4);
+      for (let i = 0; i < 21; i++) g.box('#6b767a', x0 - 1.4 + i * 1.44, 12.3, -60.5, 0.2, 0.3, 32.4);
+      g.box('#5d676b', 43, 11.85, -60.5, 28.6, 0.3, 32.2);
+      for (const z of [-75.6, -60.5, -46.2]) g.box('#5a3018', 43, 10.6, z, 28, 0.8, 0.7);
+      g.box('#f0e2c6', 46.5, 8.4, -75.6, 5, 1.6, 0.2);
+    });
+    MAPS.city.words(kit, 46.5, 8.4, -75.8, 180, 5.6, 1.8, 'SAWMILL', '#5a3018', '#ffe9bd');
+    /* the saw, halfway through a log */
+    bx(40.4, 0, -67, 44.6, 4.8, -54, null);
+    both(() => {
+      g.box('#5a6166', 42.5, 1.5, -60.5, 4, 3, 13);
+      for (const s of [-1, 1]) g.box('#33383d', 42.5 + s * 1.5, 3.1, -60.5, 0.3, 0.3, 13);
+      g.add('cyl:1:12', '#6b4a30', 42.5, 4.2, -63.4, 1.25, 7, 1.25, 90);
+      g.add('cyl:1:12', '#d9ae74', 42.5, 4.2, -59.86, 1.1, 0.1, 1.1, 90);
+      g.box('#d9ae74', 42, 3.5, -56.8, 0.5, 1.6, 5.6);
+      g.box('#d9ae74', 43.1, 3.5, -56.8, 0.5, 1.6, 5.6);
+      g.add('cyl:1:24', '#d4dadd', 42.5, 4.1, -59.4, 2.4, 0.12, 2.4, 0, 0, 90);
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * 6.283;
+        g.box('#c5ccd0', 42.5, 4.1 + Math.sin(a) * 2.45, -59.4 + Math.cos(a) * 2.45, 0.12, 0.42, 0.42, (-a * 180) / Math.PI + 20);
+      }
+      g.cyl('#c8372f', 42.5, 4.1, -59.4, 0.5, 0.4, 0, 0, 90);
+      /* sawdust */
+      for (const [x, z, s] of [[46.6, -55, 2.2], [38.4, -57, 1.5], [47.5, -51.5, 1.3]]) g.add('puff', '#dcb87f', x, 0, z, s, s * 0.5, s);
+    });
+  },
+
+  /* ---------- the rocky ridge on the east side ---------- */
+  ridge(kit) {
+    const { g, both } = kit;
+    this.block(kit, 59, 0, -64, 72, 6, -22);
+    for (let i = 0; i < 6; i++) {
+      const c = this.ROCKS[i % 3];
+      this.block(kit, 60, 0, -76 + i * 2, 72, i + 1, -74 + i * 2, c);
+      this.block(kit, 60, 0, -12 - i * 2, 72, i + 1, -10 - i * 2, c);
+    }
+    both(() => {
+      g.box('#7f837c', 65.5, 2.7, -43, 12.8, 5.4, 41.8);
+      g.box('#6d8f4c', 65.4, 5.8, -43, 13, 0.42, 42);
+      /* rough faces, kept close to the real edge */
+      for (let i = 0; i < 15; i++) {
+        const z = -62.6 + i * 2.8;
+        g.add('rock', this.ROCKS[i % 3], 59.9, 1.7, z, 1.5, 2.6, 2.3, 0, i * 50);
+        g.add('rock', this.ROCKS[(i + 1) % 3], 60.1, 4.1, z + 1.2, 1.5, 1.7, 2, 0, i * 90);
+        g.add('puff', '#7fa35a', 60, 5.75, z + 0.6, 1.2, 0.36, 1.6, 0, i * 30);
+      }
+    });
+    this.boulder(kit, 67.5, -53, 2.6, 3, 4.4, 6, 5);
+    this.boulder(kit, 62.5, -38, 2.2, 2.6, 3.4, 6, 3);
+    for (const [x, z, h, s] of [[69.5, -60, 20, 3], [69.8, -33, 22, 6], [64, -46.5, 18, 9]]) {
+      this.block(kit, x - 0.8, 6, z - 0.8, x + 0.8, 22, z + 0.8);
+      both(() => this.pine(g, x, z, h, s, 6));
+    }
+  },
+
+  /* ---------- boulders and big logs ---------- */
+  rocks(kit) {
+    const { g, both, bx } = kit;
+    [
+      [2, -61, 5.4, 4.6, 8.4],
+      [10.5, -65, 3, 3, 4.8],
+      [-16, -79, 3.4, 3, 5],
+      [15.5, -44, 3.4, 3, 5.4],
+      [14, -84, 2.8, 2.6, 4.4],
+      [-46, -17, 3.4, 3, 5],
+      [53, -22, 3, 3.2, 5],
+      [-28, -12, 2.6, 2.8, 4.4],
+    ].forEach(([x, z, rx, rz, h], i) => this.boulder(kit, x, z, rx, rz, h, 0, i + 7));
+    /* a hollow log. Only the mouse is small enough to run through it */
+    const [a, b, c, d] = [-20.6, -15.4, -69, -55];
+    bx(a, 0, c, a + 0.8, 5, d, null);
+    bx(b - 0.8, 0, c, b, 5, d, null);
+    bx(a, 4.2, c, b, 5.2, d, null);
+    both(() => {
+      for (let i = 0; i < 14; i++) {
+        const q = (i / 14) * 6.283;
+        g.box(i % 2 ? '#6b4a30' : '#5f4029', -18 + Math.cos(q) * 2.4, 2.55 + Math.sin(q) * 2.4, -62, 0.6, 1.2, 14.4, 0, 0, (q * 180) / Math.PI);
+      }
+      for (const z of [-69.2, -54.8]) g.tor('#d9ae74', -18, 2.55, z, 2.3, 0.2);
+      for (let i = 0; i < 7; i++) g.add('puff', '#6d8f4c', -18 + (hash3(i, 1, 1) - 0.5) * 2.4, 5, -67.6 + i * 2, 1.1, 0.3, 1.2);
+      g.add('cyl:0.7:7', '#6b4a30', -15.2, 4.4, -65, 0.5, 2.6, 0.5, 0, 0, -50);
+    });
+    /* a fallen tree to hide behind */
+    bx(4.5, 0, -32, 16, 2.9, -29, null);
+    both(() => {
+      g.add('cyl:0.82:10', '#6b4a30', 10.2, 1.5, -30.5, 1.55, 11.6, 1.55, 0, 0, 90);
+      g.add('cyl:1:10', '#d9ae74', 16.02, 1.5, -30.5, 1.35, 0.1, 1.35, 0, 0, 90);
+      for (let i = 0; i < 5; i++) g.add('cyl:0.3:6', '#5f4029', 5 + i * 0.1, 1.5 + Math.sin(i * 1.25) * 1.3, -30.5 + Math.cos(i * 1.25) * 1.3, 0.45, 2.6, 0.45, Math.cos(i * 1.25) * 70, 0, 40);
+      g.add('puff', '#6d8f4c', 11, 2.95, -30.4, 2.4, 0.3, 1);
+    });
+  },
+
+  /* ---------- trees you can hide behind ---------- */
+  forest(kit) {
+    const { g, both } = kit,
+      put = [];
+    for (let i = 0; i < 1500 && put.length < 44; i++) {
+      const x = (hash3(i, 1, 77) - 0.5) * 140,
+        z = -4 - hash3(i, 2, 77) * 91;
+      if (Math.hypot(x, z) < 26 || this.offPath(x, z) < 5 || this.inWater(x, z, 2.5)) continue;
+      if (this.CLEAR.some(([a, b, c, d]) => x > a - 1.5 && x < c + 1.5 && z > b - 1.5 && z < d + 1.5)) continue;
+      if (
+        this.VIEWS.some(([ax, az, bx_, bz, wide]) => {
+          const dx = bx_ - ax,
+            dz = bz - az,
+            k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+          return Math.hypot(ax + dx * k - x, az + dz * k - z) < wide;
+        })
+      )
+        continue;
+      if (put.some((q) => Math.hypot(q.x - x, q.z - z) < 7.4)) continue;
+      /* room to walk between a trunk and every wall, and its twin on the other side */
+      const X_ = x * MAP_SIZE,
+        Z_ = z * MAP_SIZE;
+      if (MAP.boxes.some((b) => b.y1 > 1 && b.y0 < 8 && b.x0 - 4.6 < X_ && b.x1 + 4.6 > X_ && b.z0 - 4.6 < Z_ && b.z1 + 4.6 > Z_ && b.x1 - b.x0 < 80)) continue;
+      put.push({ x, z, i });
+    }
+    for (const { x, z, i } of put) {
+      const leafy = hash3(i, 3, 77) < 0.3,
+        h = leafy ? 21 + hash3(i, 4, 77) * 6 : 27 + hash3(i, 4, 77) * 13,
+        r = leafy ? 0.75 : 1.05;
+      this.block(kit, x - r, 0, z - r, x + r, h * 0.7, z + r);
+      both(() => (leafy ? this.leafy(g, x, z, h, i) : this.pine(g, x, z, h, i)));
+      /* roots, needles and ferns at the foot */
+      both(() => {
+        for (let k = 0; k < 4; k++) g.add('cyl:0.3:5', '#5a4030', x + Math.cos(k * 1.57 + i) * r * 1.1, 0.25, z + Math.sin(k * 1.57 + i) * r * 1.1, 0.34, 1.8, 0.34, Math.sin(k * 1.57 + i) * 68, 0, -Math.cos(k * 1.57 + i) * 68);
+      });
+    }
+    this.trees = put;
+  },
+
+  /* ---------- grass that moves in the wind, ferns, and flowers ---------- */
+  grass({ stretch }) {
+    const P = [],
+      N = [],
+      C = [],
+      col = new THREE.Color(),
+      blade = (x, z, a, h, w, lean, hex) => {
+        const c = Math.cos(a) * w,
+          s = Math.sin(a) * w;
+        P.push(x - c, 0, z - s, x + c, 0, z + s, x + Math.sin(a) * lean, h, z - Math.cos(a) * lean);
+        N.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+        col.set(hex);
+        C.push(col.r * 0.5, col.g * 0.5, col.b * 0.5, col.r * 0.5, col.g * 0.5, col.b * 0.5, col.r * 1.1, col.g * 1.1, col.b * 1.1);
+      };
+    for (let i = 0; i < 6200; i++) {
+      const x = (hash3(i, 1, 9) - 0.5) * 143,
+        z = -hash3(i, 2, 9) * 96;
+      if (this.offPath(x, z) < 3.6 || this.inWater(x, z, 0.5) || Math.hypot(x, z) < 15) continue;
+      if ((x > -65 && x < -31 && z > -76 && z < -42) || (x > 29 && x < 72 && z > -76 && z < -10 && (x < 57 ? z < -45 : true))) continue;
+      const fern = i % 23 === 0,
+        flower = i % 17 === 0,
+        n = fern ? 9 : 5;
+      for (const s of [1, -1]) {
+        for (let k = 0; k < n; k++) {
+          const q = hash3(i, k, 10),
+            a = fern ? (k / n) * 6.28 : q * 6.28;
+          blade((x + (q - 0.5) * (fern ? 0.2 : 1.1)) * s, (z + (hash3(i, k, 11) - 0.5) * (fern ? 0.2 : 1.1)) * s, a + (s < 0 ? Math.PI : 0), fern ? 1.3 : 0.6 + q * 0.75, fern ? 0.26 : 0.1, fern ? 1.5 : 0.3, fern ? '#4f8a3e' : ['#6f9a42', '#86a84e', '#5d8a3a'][(i + k) % 3]);
+        }
+        if (flower) for (let k = 0; k < 4; k++) blade(x * s + Math.cos(k * 1.57) * 0.12, z * s + Math.sin(k * 1.57) * 0.12, k * 1.57, 1.25, 0.2, 0.25, ['#ffffff', '#f2c6e0', '#ffd65a', '#b9a3f0'][(i / 17) % 4 | 0]);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+    m.wind = this.wind;
+    m.onBeforeCompile = (s) => {
+      s.uniforms.wind = m.wind;
+      s.vertexShader =
+        'uniform float wind;\n' +
+        s.vertexShader
+          .replace('#include <begin_vertex>', 'vec3 transformed = position;\ntransformed.x += (sin(wind * 1.6 + position.x * .25 + position.z * .18) + sin(wind * 3.3 + position.z * .9) * .35) * position.y * .16;')
+          /* both sides of a blade catch the light the same way */
+          .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * vec3(0., 1., 0.);');
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 geometryNormal = normal;');
+    };
+    MAP.cloth = m;
+    const mesh = stretch(new THREE.Mesh(geo, m));
+    mesh.receiveShadow = true;
+  },
+
+  /* ---------- campfire, signposts, and the little things ---------- */
+  camp(kit) {
+    const { g, both, lamp } = kit;
+    both(() => {
+      for (let i = 0; i < 9; i++) g.add('rock', this.ROCKS[i % 3], 37 + Math.cos(i * 0.698) * 1.7, 0.2, -31 + Math.sin(i * 0.698) * 1.7, 0.55, 0.45, 0.55, 0, i * 40);
+      for (let i = 0; i < 4; i++) g.add('cyl:1:7', '#3a2a20', 37, 0.5, -31, 0.24, 2.6, 0.24, 62, i * 45);
+      for (let i = 0; i < 5; i++) g.add('cyl:0.05:6', ['#ff8a2e', '#ffd65a', '#ff5f2e'][i % 3], 37 + Math.cos(i * 1.26) * 0.4, 1.2 + (i % 2) * 0.4, -31 + Math.sin(i * 1.26) * 0.4, 0.45, 2, 0.45);
+      /* lanterns on posts along the paths */
+      for (const [x, z] of [[-13, -90], [13, -92], [-22, -48], [21, -50], [-8, -25], [40, -40]]) {
+        g.cyl('#4b3626', x, 3.4, z, 0.22, 6.8);
+        g.box('#4b3626', x + 0.7, 6.5, z, 1.8, 0.24, 0.24);
+        g.box('#33383d', x + 1.4, 5.6, z, 0.7, 0.16, 0.7);
+        g.box('#ffe7a0', x + 1.4, 5.1, z, 0.5, 0.8, 0.5);
+        g.box('#33383d', x + 1.4, 4.65, z, 0.7, 0.16, 0.7);
+      }
+      /* bushes too low to hide anybody */
+      for (let i = 0; i < 60; i++) {
+        const x = (hash3(i, 1, 31) - 0.5) * 138,
+          z = -6 - hash3(i, 2, 31) * 88;
+        if (Math.hypot(x, z) < 26 || this.offPath(x, z) < 4.6 || this.inWater(x, z, 1.5) || this.CLEAR.some(([a, b, c, d]) => x > a - 1 && x < c + 1 && z > b - 1 && z < d + 1)) continue;
+        for (let k = 0; k < 3; k++) g.add('puff', ['#4f8f45', '#5a9444', '#6aa64f'][(i + k) % 3], x + Math.cos(k * 2.1) * 0.9, 0.5, z + Math.sin(k * 2.1) * 0.9, 1.15, 0.95, 1.15, 0, i * 30 + k * 70);
+        if (i % 3 === 0) for (let k = 0; k < 6; k++) g.add('bud', '#c8372f', x + Math.cos(k) * 1.5, 0.9 + (k % 2) * 0.3, z + Math.sin(k) * 1.5, 0.13, 0.13, 0.13);
+      }
+      /* a tree stump with an axe in it */
+      g.add('cyl:0.86:10', '#6b4a30', -52, 0.9, -38, 1.3, 1.8, 1.3);
+      g.add('cyl:1:10', '#d9ae74', -52, 1.82, -38, 1.08, 0.08, 1.08);
+      g.box('#8f5c30', -51.4, 3.2, -38, 0.22, 3, 0.22, 0, 0, -32);
+      g.box('#c5ccd0', -52, 2.2, -38, 0.3, 1, 0.9, 0, 0, -32);
+    });
+    /* the sign by the middle path */
+    this.block(kit, 9, 0, -79.3, 9.6, 6, -78.7, '#5a3018');
+    this.block(kit, 15.4, 0, -79.3, 16, 6, -78.7, '#5a3018');
+    MAPS.city.words(kit, 12.5, 5, -79.5, 180, 7, 2, 'PINE HOLLOW', '#3f5243', '#ffe9bd');
+    both(() => g.box('#5a3018', 12.5, 5, -79.2, 7.4, 2.4, 0.3));
+  },
+
+  /* ---------- the end of the map: a fence, cliffs, and the deep woods ---------- */
+  edge({ g, both }) {
+    both(() => {
+      for (let i = 0; i < 29; i++) {
+        const z = -98 + i * 7;
+        g.add('cyl:1:7', '#6b4a30', -72.6, 1.9, z, 0.4, 3.9, 0.4);
+        for (const y of [1.4, 2.9]) g.add('cyl:1:6', '#8a5b38', -72.6, y, z + 3.5, 0.24, 7.2, 0.24, 90, 0, (hash3(i, 1, y) - 0.5) * 4);
+      }
+      /* cliffs beside each spawn */
+      for (const s of [-1, 1])
+        for (let i = 0; i < 9; i++)
+          for (let k = 0; k < 4; k++) {
+            const q = hash3(i, k, 40 + s);
+            g.add('rock', this.ROCKS[(i + k) % 3], s * (34.6 + i * 4.7), 2.6 + k * 6.4, -99.5 - q * 1.3, 3.4 + q, 4.5, 2.1, 0, 0, (q - 0.5) * 30);
+          }
+      for (const s of [-1, 1]) for (let i = 0; i < 9; i++) this.pine(g, s * (36 + i * 4.4), -106 - hash3(i, s + 2, 3) * 12, 20 + hash3(i, s + 2, 5) * 9, i + 3, s < 0 ? 26 : 24, 4);
+      for (let i = 0; i < 10; i++) g.add('puff', '#6d8f4c', -35 - i * 4, 25.9, -100, 2.6, 0.8, 1.6, 0, i * 40), g.add('puff', '#6d8f4c', 35 + i * 4, 23.9, -100, 2.6, 0.8, 1.6, 0, i * 40);
+    });
+  },
+  skyline({ g, both }) {
+    g.ao = 0.3;
+    both(() => {
+      for (let row = 0; row < 5; row++)
+        for (let i = 0; i < 31; i++) {
+          const q = hash3(i, row, 50),
+            z = -112 + i * 7.4 + (row % 2) * 3.6 + (q - 0.5) * 3,
+            x = -78 - row * 7.5 - hash3(i, row, 51) * 4;
+          if (Math.abs(z - -this.creek(-x)) < 4 && row < 4) continue;
+          if (row < 2 && i % 6 === 2) this.leafy(g, x, z, 26 + q * 7, i * 5 + row);
+          else this.pine(g, x, z, 30 + q * 16 + row * 3, i + row * 9, 0, row < 2 ? 5 : 4);
+        }
+      for (let i = 0; i < 24; i++) this.pine(g, -84 + i * 7.2, -134 - hash3(i, 3, 52) * 14, 34 + hash3(i, 4, 52) * 16, i, 0, 4);
+    });
+    g.ao = 0;
+    /* wooded hills, then mountains with snow on them */
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * 6.283 + 0.15;
+      g.add('low', this.look.hills[i % 3], Math.sin(a) * 235, -16, Math.cos(a) * 270, 62, 52 + ((i * 7) % 5) * 8, 62, 0, i * 50);
+    }
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * 6.283 + 0.4,
+        h = 150 + ((i * 11) % 5) * 26,
+        x = Math.sin(a) * 430,
+        z = Math.cos(a) * 430;
+      g.add('fir', '#8fa3b5', x, h * 0.42, z, 118, h, 118, 0, i * 47);
+      g.add('fir', '#f4f8fb', x, h * 0.42 + h * 0.325, z, 118 * 0.36, h * 0.36, 118 * 0.36, 0, i * 47);
     }
   },
 };
@@ -40843,7 +41807,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 49,
+const PARTY_VERSION = 50,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

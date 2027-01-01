@@ -2212,7 +2212,8 @@ const HEROES = {
       dmg: 70,
       tear: 1.6,
       back: 4,
-      d: 'Goes through everyone on the way out for 70 damage, and again on the way back. If it hits anyone, it is ready again the moment she catches it. If it misses, it comes back 4 seconds sooner.',
+      hitCd: 2 /* the wait after catching it when it hit somebody */,
+      d: 'Goes through everyone on the way out for 70 damage, and again on the way back. If it hits anyone, it is ready again 2 seconds after she catches it. If it misses, it comes back 4 seconds sooner.',
     },
     X: {
       k: 'knockout',
@@ -21275,20 +21276,20 @@ Object.assign(AB, {
             c.gone = 1;
             if (u.dead) return;
             const E = u.cds.E;
-            if (any) E.t = Math.min(E.t, G.t);
+            if (any) E.t = Math.min(E.t, G.t + a.hitCd);
             else E.t -= a.back;
             u.swing = 1;
             SND.play('lock', u.x, u.z);
             SND.play('thwack', u.me ? undefined : u.x, u.z, 0.7, { pitch: 1.4 });
             FX.ring(u.x, u.cy + 0.6, u.z, 2.6, any ? '#7dff9a' : '#ffe9b8', 0.3);
-            if (u.me) ev('toast', any ? 'Caught it, throw again!' : 'Caught it');
+            if (u.me) ev('toast', any ? `Caught it, ready in ${a.hitCd} seconds` : 'Caught it');
             return;
           }
         }
         if (!out && IceWall.bars(c, c.x + way[0] * v * dt, c.z + way[2] * v * dt, u.team, 0.3)) {
           /* a wall came up between them, so it breaks on the ice */
           c.gone = 1;
-          if (any) u.cds.E.t = Math.min(u.cds.E.t, G.t);
+          if (any) u.cds.E.t = Math.min(u.cds.E.t, G.t + a.hitCd);
           FX.burst(c.x, c.y, c.z, '#ffd9a0', 14, 14, 0.5);
           SND.play('thud', c.x, c.z);
           return;
@@ -21320,7 +21321,6 @@ Object.assign(AB, {
           any = true;
           jolt = 1;
           damage(e, a.dmg, u, { kind: 'melee', gun: a.name, tear: a.tear, dir: way });
-          push(e, way[0], way[2], 14, 26);
           FX.burst(c.x, c.y, c.z, '#fff3dc', 10, 14, 0.35);
           FX.burst(c.x, c.y, c.z, '#ffb43f', 8, 18, 0.4);
           FX.ring(c.x, c.y, c.z, 3, '#ffffff', 0.25);
@@ -40792,7 +40792,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 47,
+const PARTY_VERSION = 48,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [

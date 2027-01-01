@@ -12161,7 +12161,7 @@ MAPS.woods = {
     kit.look.cobbles = [grassTexture(), null];
     kit.groundSlab(-130, -190, 130, 190);
     this.ground(kit);
-    this.water(kit);
+    this.stream(kit);
     this.oak(kit);
     this.cabin(kit);
     this.tower(kit);
@@ -12336,7 +12336,7 @@ MAPS.woods = {
   },
 
   /* ---------- a shallow creek that runs around the oak. You can walk right through it ---------- */
-  water({ g, both, bx, stretch }) {
+  stream({ g, both, bx, stretch }) {
     const P = [],
       strip = (n, f) => {
         for (let i = 0; i < n; i++) {
@@ -15851,6 +15851,7 @@ const SND = {
   ambience(dt, x, z, active, wet = 1) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const near = wet * (active ? Math.pow(Math.max(0, 1 - Math.hypot(x, z) / 75), 2) * 0.3 : 0.05);
+    if (!Number.isFinite(near)) return; /* a bad number here must never stop the game */
     this.water.gain.value += (near - this.water.gain.value) * Math.min(1, dt * 4);
     this.birdT = (this.birdT ?? 2) - dt;
     if (this.birdT < 0) {

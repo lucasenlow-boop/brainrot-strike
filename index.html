@@ -62,10 +62,10 @@ body:not(.phone):has(#home:not([hidden])) #top .logo{visibility:hidden}
 .modes>button.on:not(.start)::before{content:"";position:absolute;left:0;top:.2em;bottom:.2em;width:.26em;background:var(--sun);transform:skewX(-10deg)}
 .about{padding:.1rem 0 .7rem 1.3rem;max-width:25rem;font-size:1.05rem;font-weight:500;color:#d5d6dd}
 .ladder{display:flex;align-items:flex-end;gap:.3rem;height:3.7rem;margin-top:1.1rem}
-.ladder button{width:2.5rem;height:calc(34% + var(--n)*11%);background:#ffffff2b;transform:skewX(-10deg);transition:background .1s}
+.ladder button{width:2.5rem;height:calc(28% + var(--n)*8%);background:#ffffff2b;transform:skewX(-10deg);transition:background .1s}
 :where(:root:not(.touch)) .ladder button:hover{background:#12131480}.ladder button.lit{background:var(--sun)}
 .about h3{font-size:1.9rem;margin:.7rem 0 .2rem}
-.sides{display:grid;grid-template-columns:auto auto;justify-content:start;gap:.4rem 1.6rem;margin-top:.9rem}.sides h4{margin:0;white-space:nowrap;font:800 1.15rem/1 var(--disp);text-transform:uppercase;opacity:.7}.sides .ladder{height:3.2rem;margin-top:.5rem}.sides .ladder button{width:1.5rem}.sides h3{margin:.45rem 0 0;font-size:1.7rem}
+.sides{display:grid;grid-template-columns:auto auto;justify-content:start;gap:.4rem 1.6rem;margin-top:.9rem}.sides h4{margin:0;white-space:nowrap;font:800 1.15rem/1 var(--disp);text-transform:uppercase;opacity:.7}.sides .ladder{height:3.2rem;margin-top:.5rem}.sides .ladder{gap:.22rem}.sides .ladder button{width:1.08rem}.sides h3{margin:.45rem 0 0;font-size:1.7rem}
 .start{margin-top:auto;width:100%;background:var(--sun);color:var(--ink);font:italic 900 4.6rem/.8 var(--disp);text-transform:uppercase;padding:.2em .45em .14em;clip-path:polygon(0 0,100% 0,calc(100% - .3em) 100%,0 100%);transition:background .1s,color .1s}
 /* when the modes do not fit, they scroll, and Play and the maps stay on screen */
 :where(:root:not(.tiny)) #home{grid-template-rows:minmax(0,1fr);min-height:0;height:100%}:where(:root:not(.tiny)) .modes{overflow-y:auto;scrollbar-width:none;padding-bottom:0}:where(:root:not(.tiny)) .modes>*{flex:none}:where(:root:not(.tiny)) .modes .start{position:sticky;bottom:0;z-index:1;margin-bottom:1.6rem;box-shadow:none}
@@ -3264,41 +3264,62 @@ const BOT_LEVELS = [
     name: 'Easy',
     d: 'They shoot back, but they miss a lot and forget about you quickly.',
     ...{ dmg: 0.45, err: 5.2, react: 0.7, settle: 1.2, turn: 4.5, head: 0.02, hear: 0.75, memory: 1 },
-    ...{ cover: 0.1, dodge: 0.15, team: 0.15, cast: 0.65, ult: 1, parts: 0, pay: 0.75, mates: 1.3 },
+    ...{ cover: 0.1, dodge: 0.15, team: 0.15, cast: 0.65, ult: 1, parts: 0, pay: 0.75, mates: 1.9 },
+  },
+  {
+    key: 'casual',
+    name: 'Casual',
+    d: 'They know what they are doing, but they aim slowly and miss plenty.',
+    ...{ dmg: 0.53, err: 4.4, react: 0.6, settle: 1.06, turn: 5.3, head: 0.035, hear: 0.83, memory: 1.35 },
+    ...{ cover: 0.18, dodge: 0.21, team: 0.22, cast: 0.76, ult: 1.12, parts: 0, pay: 0.8, mates: 2.6 },
+  },
+  {
+    key: 'steady',
+    name: 'Steady',
+    d: 'One step below a fair fight. They use cover now and then and punish mistakes.',
+    ...{ dmg: 0.61, err: 3.7, react: 0.51, settle: 0.93, turn: 6.1, head: 0.055, hear: 0.92, memory: 1.75 },
+    ...{ cover: 0.26, dodge: 0.28, team: 0.3, cast: 0.88, ult: 1.25, parts: 0, pay: 0.9, mates: 3.3 },
   },
   {
     key: 'normal',
     name: 'Normal',
     d: 'A fair fight. They take cover, chase you and use their abilities.',
     ...{ dmg: 0.7, err: 3, react: 0.42, settle: 0.8, turn: 7, head: 0.08, hear: 1, memory: 2.2 },
-    ...{ cover: 0.35, dodge: 0.35, team: 0.4, cast: 1, ult: 1.4, parts: 0, pay: 1, mates: 2 },
+    ...{ cover: 0.35, dodge: 0.35, team: 0.4, cast: 1, ult: 1.4, parts: 0, pay: 1, mates: 4 },
+  },
+  {
+    key: 'tough',
+    name: 'Tough',
+    d: 'A bit better than fair. They aim faster and help each other more.',
+    ...{ dmg: 0.77, err: 2.55, react: 0.35, settle: 0.67, turn: 8.4, head: 0.11, hear: 1.07, memory: 2.8 },
+    ...{ cover: 0.47, dodge: 0.47, team: 0.55, cast: 1.15, ult: 1.55, parts: 0, pay: 1.15, mates: 4.4 },
   },
   {
     key: 'hard',
     name: 'Hard',
     d: 'Quick and careful. They dodge, hide to heal and gang up on you. Some have gun parts.',
     ...{ dmg: 0.85, err: 2.1, react: 0.29, settle: 0.55, turn: 10, head: 0.15, hear: 1.15, memory: 3.5 },
-    ...{ cover: 0.6, dodge: 0.6, team: 0.7, cast: 1.3, ult: 1.7, parts: 1, pay: 1.3, mates: 2.4 },
+    ...{ cover: 0.6, dodge: 0.6, team: 0.7, cast: 1.3, ult: 1.7, parts: 1, pay: 1.3, mates: 4.8 },
   },
   {
     key: 'expert',
     name: 'Expert',
     d: 'Rarely miss, attack as a group and bring upgraded guns.',
     ...{ dmg: 0.95, err: 1.6, react: 0.22, settle: 0.4, turn: 13, head: 0.22, hear: 1.3, memory: 5 },
-    ...{ cover: 0.8, dodge: 0.8, team: 0.9, cast: 1.6, ult: 1.9, parts: 2, pay: 1.6, mates: 2.8 },
+    ...{ cover: 0.8, dodge: 0.8, team: 0.9, cast: 1.6, ult: 1.9, parts: 2, pay: 1.6, mates: 5.6 },
   },
   {
     key: 'brutal',
     name: 'Brutal',
     d: 'Not fair at all. Full damage and then some, with the best parts in the game.',
     ...{ dmg: 1.15, err: 0.95, react: 0.14, settle: 0.28, turn: 17, head: 0.3, hear: 1.5, memory: 7 },
-    ...{ cover: 0.95, dodge: 1, team: 1, cast: 2, ult: 2.2, parts: 3, pay: 2, mates: 3.1 },
+    ...{ cover: 0.95, dodge: 1, team: 1, cast: 2, ult: 2.2, parts: 3, pay: 2, mates: 6.2 },
   },
 ];
 /* Quick match uses this one: a little harder when you win, a little easier when you lose. */
 const ADAPTIVE = { key: 'auto', name: 'Matched' };
 
-/* The numbers at any point between two levels, so 2.5 is halfway from Normal to Hard. */
+/* The numbers at any point between two levels, so 4.5 is halfway from Normal to Tough. */
 function botLevel(x) {
   const a = BOT_LEVELS[Math.floor(clamp(x, 0, BOT_LEVELS.length - 1))],
     b = BOT_LEVELS[Math.ceil(clamp(x, 0, BOT_LEVELS.length - 1))],
@@ -3315,7 +3336,7 @@ function setBotLevel(x, mates) {
 }
 const levelAt = (key) => {
   const i = BOT_LEVELS.findIndex((l) => l.key === key);
-  return i < 0 ? 2 : i;
+  return i < 0 ? 4 : i;
 };
 /* The levels picked in the menu, for the enemy team and for yours. */
 const chosenLevel = () => BOT_LEVELS[levelAt(SV.diff)],
@@ -3324,7 +3345,7 @@ const chosenLevel = () => BOT_LEVELS[levelAt(SV.diff)],
 function adaptBots(win, st) {
   if (G.diff !== ADAPTIVE) return 0;
   const before = SV.skill,
-    step = (win ? 0.35 : -0.35) + clamp((st.k / Math.max(1, st.d) - 1) * 0.2, -0.25, 0.3);
+    step = (win ? 0.45 : -0.45) + clamp((st.k / Math.max(1, st.d) - 1) * 0.28, -0.35, 0.4);
   SV.skill = clamp(before + step, 0, BOT_LEVELS.length - 1);
   return SV.skill - before;
 }
@@ -3473,7 +3494,7 @@ class Geo {
     this.ao = 0;
   }
   /* shape, color, position, size, rotation in degrees */
-  add(kind_, col, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
+  add(kind_, col, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
     const g = prim(kind_),
       P = g.attributes.position.array,
       N = g.attributes.normal.array;
@@ -8949,6 +8970,38 @@ MAPS.piazza = {
     ['crates', -28, -11, 1],
     ['barrels', -17, -3],
     ['crates', 30, -51, 0, 14],
+    /* the street and the square */
+    ['planter', 11.5, -84, 1],
+    ['scooters', -11.9, -72, 1],
+    ['sacks', -1, -72],
+    ['lion', 2, -41.5, 1],
+    ['planter', -4, -27],
+    ['planter', -36.5, -37.5],
+    ['ape', 38, -38],
+    ['sacks', 46, -10, 1],
+    /* east alley */
+    ['ape', 69.9, -84, 1],
+    ['planter', 46.5, -76, 1],
+    ['well', 60, -76],
+    ['lion', 60, -46],
+    /* west alley, and under the balcony */
+    ['sacks', -53.3, -84, 1],
+    ['barrels', -69.5, -96],
+    ['well', -66, -70],
+    ['crates', -56, -62],
+    ['planter', -53, -21, 1],
+    ['table', -52, -38],
+    ['cart', -69.9, -38, 1],
+    ['scooters', -66, -18, 1],
+    /* up on the roof and the balcony */
+    ['planter', -38, -58, 0, 13],
+    ['table', -23, -57, 0, 13],
+    ['planter', -38, -86, 0, 13],
+    ['crates', -21, -73, 1, 13],
+    ['planter', -49, -20, 0, 13],
+    /* inside the cafe */
+    ['table', 17.2, -80],
+    ['table', 31, -64],
   ],
   look: {
     spawn: '#f2d9b0',
@@ -9245,6 +9298,49 @@ MAPS.piazza = {
       ])
         lamp(x, 0, z);
     });
+    thrifty(() => bandstand(kit, 63.5, -29));
+    thrifty(() => both(() => {
+      /* a round stone pattern in the floor, and flags over the square */
+      for (const [r, n, c] of [[9.5, 20, '#c98f6a'], [12.5, 26, '#8f9aa0'], [15.5, 32, '#c98f6a']])
+        for (let i = 0; i < n / 2; i++) {
+          const a = ((i + 0.5) / n) * 360 + 90;
+          g.box(c, Math.sin(rad(a)) * r, 0.04, Math.cos(rad(a)) * r, ((r * 6.283) / n) * 0.94, 0.06, 0.9, 0, a);
+        }
+      const FLAGS = ['#e5432d', '#fff3dc', '#2f7d6b', '#ffd65a'];
+      bunting(g, [-13, 12.4, -47], [13, 12.4, -47], 15, FLAGS, 1.2);
+      bunting(g, [-45, 12.4, -32], [-26, 9.5, -46], 13, FLAGS);
+      bunting(g, [45, 12.4, -48], [58.5, 10.5, -34], 11, FLAGS, 1);
+      [[-43.6, -44.4], [-15, -44.6], [-38, -44.6], [-20, -44.8], [14.6, -44.6], [43, -44.6], [22.6, -44.6], [34.4, -44.6]].forEach(([x, z], i) => pot(g, x, 0, z, i, 1.1));
+      [[-11.9, -90], [-11.9, -64], [11.8, -66], [11.8, -52], [46.3, -94], [46.3, -66], [46.3, -54]].forEach(([x, z], i) => pot(g, x, 0, z, i + 1, 1));
+      /* chimneys, a water tank, and drying herbs on the roof */
+      for (const [x, z] of [[-42, -93], [-16, -93]]) {
+        g.box('#c9653f', x, 14.6, z, 1.8, 3.2, 1.8);
+        g.box('#fff1d8', x, 16.3, z, 2.3, 0.4, 2.3);
+        for (const a of [-0.45, 0.45]) g.cyl('#d0704a', x + a, 16.9, z, 0.3, 0.9);
+      }
+      for (let i = 0; i < 7; i++) g.box('#b9563a', -43 + i * 4.7, 13.04, -71, 0.25, 0.06, 49);
+      for (const z of [-62, -79]) g.box('#b9563a', -29, 13.05, z, 32, 0.06, 0.25);
+      for (let i = 0; i < 6; i++) pot(g, -43.5, 13, -84 + i * 1.5, i, 0.8);
+      /* cafe floor tiles */
+      for (let i = 0; i < 7; i++) for (let k = 0; k < 11; k++) if ((i + k) % 2) g.box('#f3e6d2', 16.6 + i * 4.1, 0.03, -92.4 + k * 4.3, 4.1, 0.05, 4.3);
+      /* menu boards */
+      for (const [x, z] of [[21.4, -43.6], [12, -65.6]]) {
+        g.box(WOOD_DARK, x, 1.3, z, 1.6, 2.5, 0.2, -12);
+        g.box('#22302c', x, 1.35, z - 0.02, 1.25, 2, 0.26, -12);
+        for (let i = 0; i < 4; i++) g.box('#fff3dc', x, 2 - i * 0.36, z + 0.16 - i * 0.07, 0.8 - (i % 2) * 0.25, 0.07, 0.06, -12);
+      }
+    }));
+    wall(-13, 0, -71, 90, () => {
+      kit.balcony(-9, 6, 5);
+      kit.balcony(20, 6, 5);
+      ivy(g, 15.5, 12, 5, 7);
+    });
+    wall(-29, 0, -46, 0, () => {
+      ivy(g, -14.5, 12, 3, 9);
+      ivy(g, 14.6, 12, 2.6, 7);
+    });
+    wall(45, 0, -71, 90, () => ivy(g, -3, 10.6, 7, 6));
+    wall(-45, 0, -62, -90, () => ivy(g, 5, 11.5, 5, 8));
     /* water jets */
     MAP.jets = new THREE.Group();
     for (let i = 0; i < 6; i++) {
@@ -9291,6 +9387,34 @@ MAPS.porto = {
     ['barrels', -4.25, -35, 0, 2.4],
     ['crates', 30, -7],
     ['boat', 57, -4, 1],
+    /* the road down to the water */
+    ['traps', 10.5, -85, 1],
+    ['sail', 0, -76],
+    ['sacks', -12.6, -71, 1],
+    ['traps', -20, -52.5],
+    ['gelato', 14, -50],
+    ['boat', 56.2, -52],
+    /* west side */
+    ['boat', -58, -74, 1],
+    ['traps', -69, -72],
+    ['gelato', -56, -58, 1],
+    ['sail', -64, -44, 1],
+    ['anchor', -69.8, -27],
+    ['barrels', -69.4, -7],
+    /* east side */
+    ['sacks', 47.4, -58.6, 1],
+    ['crates', 48.9, -82],
+    ['traps', 66, -31],
+    /* the island */
+    ['sail', -1, -15.5],
+    ['sacks', -18, -5, 1],
+    ['traps', 17, -6],
+    /* on the roof, and in the boathouse */
+    ['traps', -40, -85, 0, 9],
+    ['sail', -25, -82, 0, 9],
+    ['planter', -38, -69, 0, 9],
+    ['barrels', 41.9, -84],
+    ['traps', 31, -75, 1],
   ],
   look: {
     spawn: '#f4d8cf',
@@ -9482,6 +9606,85 @@ MAPS.porto = {
       }
     });
     wall(-52, 0, -20, 90, () => flowers(0, 0.3, 6));
+    /* a fishing boat you can cross on, if you can jump */
+    bx(35, -3, -41, 43.4, -0.3, -28.6, null);
+    bx(36.8, -0.3, -33.6, 41.6, 5.2, -29.8, null);
+    both(() => {
+      g.box('#2c6f93', 39.2, -1.7, -34.8, 8.2, 2.2, 12);
+      g.box('#fff3dc', 39.2, -0.55, -34.8, 8.6, 0.5, 12.5);
+      g.box('#8a5b38', 39.2, -0.34, -34.8, 7.3, 0.1, 11.4);
+      g.box('#fff3dc', 39.2, 2.3, -31.7, 4.6, 5.2, 3.6);
+      g.box('#e5432d', 39.2, 5.05, -31.7, 5.4, 0.35, 4.4);
+      for (const x of [-1.2, 1.2]) g.box('#27424f', 39.2 + x, 3.3, -33.52, 1.7, 1.5, 0.1);
+      for (const x of [36.86, 41.54]) g.box('#27424f', x, 3.3, -31.7, 0.1, 1.5, 2);
+      g.cyl('#7f4f28', 39.2, 8.4, -31.4, 0.16, 6.5);
+      g.cyl('#7f4f28', 39.2, 8, -34.4, 0.1, 7, 62);
+      for (const [x, z] of [[36.2, -38.6], [37.6, -39.4]]) g.tor('#e5432d', x, 0.1, z, 0.7, 0.3, 90);
+      for (const z of [-39, -35]) for (const x of [34.8, 43.6]) g.sph('#ffb03a', x, -0.9, z, 0.45, 0.8, 0.45);
+    });
+    /* a raised deck for the fishermen, with steps on the side that faces the water */
+    bx(62.5, 0, -81, 72, 3, -72, null);
+    bx(62.5, 0, -72, 72, 2, -70.2, null);
+    bx(62.5, 0, -70.2, 72, 1, -68.4, null);
+    bx(62.5, 3, -81, 72, 6, -80.2, null);
+    bx(62.5, 3, -80.2, 63.3, 6, -75.6, null);
+    both(() => {
+      for (let i = 0; i < 9; i++) g.box(PLANK[i % 2], 63 + i * 1.055, 2.85, -76.5, 1, 0.3, 9);
+      for (const [h, z] of [[2, -71.1], [1, -69.3]]) for (let i = 0; i < 2; i++) g.box(PLANK[i], 67.25, h - 0.15, z - 0.45 + i * 0.9, 9.5, 0.3, 0.85);
+      g.box('#5f4226', 67.25, 1.3, -76.4, 9.2, 2.6, 8.4);
+      for (let i = 0; i < 5; i++) g.cyl('#7f4f28', 62.6, 1.6, -80.8 + i * 2.2, 0.3, 3.4);
+      for (let i = 0; i < 4; i++) g.box(WOOD_MID, 67.2, 3.5 + i * 0.75, -80.6, 9.6, 0.62, 0.3);
+      for (let i = 0; i < 4; i++) g.box(WOOD_MID, 62.9, 3.5 + i * 0.75, -78, 0.3, 0.62, 4.8);
+      for (let i = 0; i < 5; i++) {
+        g.cyl('#7f4f28', 64.6 + i * 1.5, 6.6, -80, 0.05, 6, 24);
+        g.add('low', ['#8fb7c9', '#b9ccd6'][i % 2], 64.6 + i * 1.5, 4.4, -80.2, 0.24, 0.6, 0.16);
+      }
+      for (let i = 0; i < 3; i++) g.cyl('#e5432d', 70.6, 3.5, -74 - i * 1.6, 0.5, 1);
+    });
+    both(() => {
+      /* lifebelts and ropes on the bollards, buoys on the water, and gulls */
+      for (const [x, z] of [[-16, -46], [16, -46], [-36, -46]]) for (let i = 0; i < 3; i++) g.tor('#efe6d5', x, 0.2 + i * 0.26, z, 0.72, 0.18, 90);
+      for (const [x, z] of [[-31, -23], [31, -23], [-53, -8], [53, -26]]) {
+        g.tor('#e5432d', x, 4.2, z - 0.25, 0.75, 0.28);
+        for (let i = 0; i < 4; i++) g.box('#ffffff', x + Math.sin(i * 1.57 + 0.78) * 0.75, 4.2 + Math.cos(i * 1.57 + 0.78) * 0.75, z - 0.25, 0.3, 0.5, 0.5, 0, 0, -45 - i * 90);
+      }
+      for (let i = 0; i < 9; i++) g.sph(i % 2 ? '#e5432d' : '#fff3dc', -15.5 + Math.sin(i * 0.9) * 1.2, -2, -42 + i * 1.8, 0.42);
+      for (let i = 0; i < 9; i++) g.sph(i % 2 ? '#e5432d' : '#fff3dc', 31.5 + Math.sin(i * 0.9) * 0.9, -2, -42 + i * 1.8, 0.42);
+      for (const [x, y, z, r] of [[-37, 11.4, -62.6, 30], [-19, 11.4, -62.6, -50], [7.3, 4.75, -30, 90], [16.6, 2, -46, 0], [67, 6.1, -80.6, 160]]) {
+        const c = Math.cos(rad(r)),
+          n = Math.sin(rad(r));
+        g.add('low', '#ffffff', x, y + 0.55, z, 0.42, 0.36, 0.72, 0, r);
+        g.add('low', '#ffffff', x - n * 0.55, y + 1.05, z - c * 0.55, 0.28);
+        g.cone('#ffb03a', x - n * 0.92, y + 1, z - c * 0.92, 0.1, 0.36, -90, r);
+        g.box('#8a939d', x, y + 0.7, z + 0, 0.95, 0.12, 0.9, 0, r);
+        for (const s of [-0.14, 0.14]) g.cyl('#ffb03a', x + c * s, y + 0.15, z - n * s, 0.05, 0.3);
+      }
+      const LIGHTS = ['#ffd65a', '#ff9fc0', '#fff3dc', '#8fe0c4'];
+      bunting(g, [-14, 9, -63], [12, 11.5, -57.5], 16, LIGHTS, 1.5);
+      bunting(g, [-53, 8.6, -8], [-31, 8.6, -23], 14, LIGHTS);
+      bunting(g, [31, 8.6, -23], [53, 8.6, -26], 13, LIGHTS);
+      [[-13, -64], [-13, -88], [10.8, -93], [10.8, -66], [47.2, -66.8], [47.2, -91], [-45, -60.6], [-15, -60.6], [14.5, -54.6], [43.5, -54.6]].forEach(([x, z], i) => pot(g, x, 0, z, i, 1.1));
+      /* puddles and fish left out on the stones */
+      for (const [x, z, r] of [[-25, -48, 2], [28, -47.5, 2.4], [-56, -30, 1.8], [5, -48, 1.6], [60, -28, 2]]) g.cyl('#7fb4b8', x, 0.03, z, r, 0.05);
+    });
+    /* nets and oars on the walls */
+    wall(-14, 0, -76, 90, () => {
+      for (let i = 0; i < 9; i++) {
+        g.box('#d8c39a', -4.5, 7.4 - i * 0.62, 0.2, 5.4 - i * 0.2, 0.07, 0.07);
+        g.box('#d8c39a', -7 + i * 0.62, 5, 0.2, 0.07, 5, 0.07);
+      }
+      for (let i = 0; i < 5; i++) g.sph(i % 2 ? '#e5432d' : '#ffd65a', -6.8 + i * 1.15, 7.5, 0.35, 0.32);
+      ivy(g, 12, 8.4, 3, 5);
+    });
+    wall(12, 0, -74, -90, () => {
+      for (const s of [-1, 1]) {
+        g.box(WOOD_LIGHT, 12, 6, 0.25, 0.25, 8, 0.2, 0, 0, s * 28);
+        g.box(WOOD_LIGHT, 12 - s * 1.9, 9.4, 0.25, 0.8, 2, 0.16, 0, 0, s * 28);
+      }
+      g.box('#2c6f93', -12, 6.5, 0.2, 5, 2.4, 0.2);
+      g.sph('#ffd65a', -12, 6.5, 0.34, 1.3, 0.6, 0.08);
+      g.cone('#ffd65a', -10.5, 6.5, 0.34, 0.6, 0.8, 0, 0, 90);
+    });
   },
   addWater(stretch) {
     MAP.waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(104, 92, 1, 1).rotateX(-Math.PI / 2), waterMat());
@@ -9520,6 +9723,31 @@ MAPS.colosseo = {
     ['ruin', 40, -23, 1],
     ['fallen', 58, -6, 1],
     ['ruin', -52, -3],
+    /* in front of the gates */
+    ['chariot', -56, -94],
+    ['urns', -13, -94],
+    ['lion', 0, -76.5, 1],
+    ['blocks', -12, -76],
+    ['dig', -35, -67.6],
+    /* under the arches */
+    ['urns', -18, -38.5],
+    ['blocks', 20, -39],
+    ['chariot', -50, -38],
+    ['lion', -8, -57.5],
+    /* east side */
+    ['dig', 51.2, -88, 1],
+    ['chariot', 62, -96.5],
+    ['giant', 66, -61],
+    ['urns', 66, -36],
+    ['blocks', 70.4, -7, 1],
+    /* west side */
+    ['lion', -70.4, -54, 1],
+    ['urns', -69.2, -33],
+    ['giant', -66, -9],
+    ['blocks', -66, -78, 1],
+    /* on the point, and in the temple */
+    ['urns', -12, -9, 0, 3.6],
+    ['urns', 26, -85.3, 0, 1.2],
   ],
   look: {
     stones: ['#e2d6bb', '#cdbf9f', '#d8cbb0', '#e6dcc6', '#cfc0a2'],
@@ -9632,6 +9860,9 @@ MAPS.colosseo = {
     });
     kit.stairs(-58, -50, -78, 13, 1.75, 1, [STONE, WORN]);
     bx(-58, 0, -55.3, -50, 13, -46, WORN);
+    /* a second staircase, so the top of the arcade is not a dead end */
+    kit.stairs(50, 58, -78, 13, 1.75, 1, [STONE, WORN]);
+    bx(50, 0, -55.3, 58, 13, -46, WORN);
 
     /* the temple: a raised floor, a ring of columns, and a room inside */
     bx(14, 0, -96, 46, 1.2, -60, '#efe6d0');
@@ -9673,6 +9904,49 @@ MAPS.colosseo = {
         g.box(STONE, x0 + 1.6, h + 0.8, (z0 + z1) / 2, 2.6, 1.4, Math.min(2.6, z1 - z0));
       });
     }
+    both(() => {
+      /* an old road of big flat stones, with wheel tracks worn into it */
+      for (let i = 0; i < 46; i++) {
+        const row = (i / 3) | 0;
+        g.box(['#cfc0a2', '#d8cbb0', '#c4b390'][(i * 7 + row) % 3], ((i % 3) - 1) * 3.1 + (row % 2) * 0.5, 0.04, -101 + row * 3.9, 2.8, 0.1, 3.5, 0, ((i * 13) % 7) - 3);
+      }
+      /* banners and bowls of fire along the arcade */
+      for (let i = 0; i < 9; i += 2) {
+        const x = -48 + i * 12;
+        g.cyl('#5c5240', x, 8.2, -45.3, 0.14, 2.4);
+        g.cyl('#33383d', x, 9.5, -45.2, 0.5, 0.6, 0, 0, 0, 1.5);
+        for (let k = 0; k < 3; k++) g.cone(['#ff8a2a', '#ffc53d', '#fff1a8'][k], x + (k - 1) * 0.16, 10.3 + k * 0.1, -45.2, 0.46 - k * 0.12, 1.4 - k * 0.3);
+      }
+      for (const z of [-21, -29]) for (const x of [-29, 29]) {
+        g.cyl('#e2d6bb', x, 2.2, z, 0.5, 4.4);
+        g.cyl('#33383d', x, 4.7, z, 0.7, 0.7, 0, 0, 0, 1.5);
+        for (let k = 0; k < 3; k++) g.cone(['#ff8a2a', '#ffc53d', '#fff1a8'][k], x + (k - 1) * 0.2, 5.8 + k * 0.1, z, 0.6 - k * 0.14, 1.8 - k * 0.35);
+      }
+      /* coloured tiles round the edge of the point */
+      for (let i = 0; i < 26; i++) {
+        g.box(['#c25f3b', '#e8b64c', '#2c6f93'][i % 3], -25 + i * 2, 3.63, -25.2, 1.6, 0.06, 0.9);
+        if (i < 13) for (const x of [-25.2, 25.2]) g.box(['#c25f3b', '#e8b64c', '#2c6f93'][i % 3], x, 3.63, -24 + i * 2, 0.9, 0.06, 1.6);
+      }
+      /* rubble, poppies and long grass */
+      for (let i = 0; i < 60; i++) {
+        const x = ((i * 53) % 140) - 70,
+          z = -105 + ((i * 29) % 102);
+        if ((Math.abs(x) < 32 && z > -32) || (x > 12 && x < 48 && z < -58 && z > -98)) continue;
+        if (i % 3) for (let k = 0; k < 4; k++) g.cone(['#6aa64f', '#7fb85c'][k % 2], x + Math.sin(k * 1.9) * 0.4, 0.6, z + Math.cos(k * 1.9) * 0.4, 0.14, 1.3, (k - 1.5) * 9, 0, (k - 1.5) * 8);
+        else g.add('rock', '#cdbf9f', x, 0.15, z, 0.7, 0.4, 0.6, 0, i * 50);
+        if (i % 4 === 1) for (let k = 0; k < 3; k++) g.add('bud', '#e5432d', x + k * 0.4 - 0.4, 1.3 + (k % 2) * 0.25, z + 0.2, 0.2, 0.14, 0.2);
+      }
+    });
+    /* vines on the temple, and a gold sun on its floor */
+    wall(30, 0, -59, 0, () => {
+      ivy(g, -13, 13.6, 5, 5);
+      ivy(g, 12.5, 13.6, 6, 4);
+    });
+    both(() => {
+      g.cyl('#e8b64c', 30, 1.22, -78, 2.6, 0.05);
+      for (let i = 0; i < 12; i++) g.box(i % 2 ? '#c25f3b' : '#e8b64c', 30 + Math.sin(i * 0.5236) * 3.9, 1.23, -78 + Math.cos(i * 0.5236) * 3.9, 0.7, 0.05, 2, 0, i * 30);
+      for (const x of [23.6, 36.4]) for (let k = 0; k < 2; k++) pot(g, x, 1.2, -71 - k * 2, k + 1, 1.1);
+    });
     /* middle road */
     bx(-6, 0, -88, -1, 4, -83, WORN);
     bx(3, 0, -70, 8, 3.6, -66, WORN);
@@ -9681,7 +9955,7 @@ MAPS.colosseo = {
     for (const [x, z] of [
       [-65, -66],
       [64, -84],
-      [56, -44],
+      [63, -46],
       [-58, -8],
       [62, -18],
       [-38, -36],
@@ -9690,7 +9964,7 @@ MAPS.colosseo = {
     ])
       this.olive(kit, x, z);
     bx(-70, 0, -92, -64, 4, -87, WORN);
-    bx(52, 0, -74, 58, 4, -70, WORN);
+    bx(62, 0, -78, 68, 4, -74, WORN);
     bx(-54, 0, -30, -48, 3.6, -26, STONE);
     bx(48, 0, -28, 53, 5, -24, STONE);
     bx(-70, 0, -24, -60, 5, -20, WORN);
@@ -11238,6 +11512,373 @@ const COVER = {
     },
   },
 };
+/* ---------- more cover, for the three Italian maps ---------- */
+Object.assign(COVER, {
+  /* a little three wheeled delivery van with lemons in the back */
+  ape: {
+    solid: [
+      [1.4, 0, 6, 4, 4.2],
+      [-3, 0, 3.2, 3.8, 6],
+    ],
+    draw(g) {
+      const C = '#5fb0a8',
+        GLASS = '#27424f';
+      g.box(C, -3, 2.5, 0, 3, 2.6, 3.6);
+      g.box(C, -2.8, 4.5, 0, 2.5, 1.7, 3.3);
+      g.box('#fff1d8', -2.8, 5.5, 0, 2.8, 0.35, 3.6);
+      g.box(GLASS, -4.1, 4.5, 0, 0.16, 1.3, 2.7, 0, 0, -6);
+      for (const z of [-1.7, 1.7]) g.box(GLASS, -2.8, 4.5, z, 1.5, 1.15, 0.1);
+      g.box('#fff1d8', -4.55, 2.2, 0, 0.12, 0.3, 3.3);
+      for (const z of [-1.1, 1.1]) g.sph('#fff2b8', -4.52, 2.9, z, 0.32, 0.32, 0.16, 0, 90);
+      g.box('#33383d', -3, 1.05, 0, 3, 0.3, 3.2);
+      g.box(WOOD_MID, 1.4, 1.75, 0, 5.8, 0.4, 3.8);
+      for (const z of [-1.85, 1.85]) for (const y of [2.4, 3.3]) g.box(y > 3 ? C : '#fff1d8', 1.4, y, z, 5.8, 0.75, 0.2);
+      for (const x of [-1.4, 4.25]) g.box(C, x, 2.8, 0, 0.2, 1.7, 3.8);
+      for (let i = 0; i < 20; i++)
+        g.add('low', i % 6 ? '#ffd65a' : '#4f9a3b', -0.9 + (i % 5) * 1.15, 3.65 + (i % 3) * 0.16, -1.2 + ((i / 5) | 0) * 0.8, 0.5, 0.42, 0.42, 0, i * 40);
+      for (const [x, z] of [[-3.1, 0], [2.6, -1.6], [2.6, 1.6]]) {
+        g.cyl('#1b1d20', x, 0.85, z, 0.85, 0.6, 90);
+        g.cyl('#cfd6db', x, 0.85, z + Math.sign(z) * 0.32, 0.4, 0.1, 90);
+      }
+    },
+  },
+  /* two scooters leaning on their stands */
+  scooters: {
+    solid: [[0, 0, 5.6, 2, 3.4]],
+    draw(g) {
+      for (const [z, c, x] of [[-0.45, '#8fd0dd', -0.5], [0.55, '#e5432d', 0.5]]) {
+        for (const w of [-1.7, 1.5]) {
+          g.tor('#1b1d20', x + w, 0.6, z, 0.46, 0.34);
+          g.cyl('#cfd6db', x + w, 0.6, z, 0.3, 0.2, 90);
+        }
+        g.sph(c, x + 1.3, 1.35, z, 1, 0.75, 0.42);
+        g.box(c, x, 0.7, z, 1.7, 0.22, 0.7);
+        g.box(c, x - 1.2, 1.7, z, 0.25, 2, 0.85, 0, 0, 14);
+        g.sph(c, x - 1.7, 1.15, z, 0.6, 0.45, 0.32);
+        g.box(WOOD_DARK, x + 1.1, 2.15, z, 1.7, 0.35, 0.65);
+        g.cyl('#33383d', x - 1.35, 2.85, z, 0.07, 1.3, 90);
+        g.sph('#fff2b8', x - 1.55, 2.7, z, 0.26);
+      }
+    },
+  },
+  /* a stone planter with a clipped hedge and flowers */
+  planter: {
+    solid: [[0, 0, 7, 2.6, 4.4]],
+    draw(g) {
+      g.box('#dcc096', 0, 0.95, 0, 6.8, 1.9, 2.4);
+      g.box('#fff1d8', 0, 1.95, 0, 7.1, 0.3, 2.7);
+      g.box('#fff1d8', 0, 0.15, 0, 7.1, 0.3, 2.7);
+      for (const x of [-2.2, 0, 2.2]) for (const z of [-1.22, 1.22]) g.box('#c98f6a', x, 1.05, z, 1.6, 0.9, 0.08);
+      g.box('#3f7f38', 0, 3.1, 0, 6.3, 2.2, 1.9);
+      for (let i = 0; i < 22; i++)
+        g.add('low', ['#4f9a3b', '#3c8a3a', '#66ad45'][i % 3], -3 + ((i * 7) % 22) * 0.286, 2.5 + (i % 4) * 0.52, i % 2 ? 0.8 : -0.8, 0.62, 0.55, 0.5, i * 31);
+      for (let i = 0; i < 16; i++)
+        g.add('bud', ['#ff9fc0', '#ffffff', '#ffd65a', '#e5432d'][i % 4], -3 + ((i * 5) % 16) * 0.4, 2.35 + (i % 5) * 0.42, i % 2 ? 1.25 : -1.25, 0.2);
+    },
+  },
+  /* an old stone well with a little roof */
+  well: {
+    solid: [[0, 0, 4.4, 4.4, 3.2]],
+    draw(g) {
+      g.add('cyl:1:12', '#cfc0a2', 0, 1.4, 0, 2.15, 2.8, 2.15);
+      g.cyl('#16262b', 0, 2.84, 0, 1.6, 0.1);
+      for (let k = 0; k < 2; k++)
+        for (let i = 0; i < 12; i++) g.box(i % 2 ? '#e6dcc6' : '#b8a888', Math.sin(i * 0.5236 + k * 0.26) * 2.1, 0.7 + k * 1.2, Math.cos(i * 0.5236 + k * 0.26) * 2.1, 0.95, 1, 0.35, 0, i * 30 + k * 15);
+      g.tor('#e6dcc6', 0, 2.95, 0, 1.9, 0.2, 90);
+      for (const x of [-1.9, 1.9]) g.box(WOOD_DARK, x, 4.9, 0, 0.35, 4.2, 0.35);
+      g.cyl(WOOD_MID, 0, 5.3, 0, 0.3, 3.8, 0, 0, 90);
+      g.cyl('#efe6d5', 0.2, 4.5, 0, 0.06, 1.8);
+      g.cyl(WOOD_MID, 0.2, 3.5, 0, 0.45, 0.7, 0, 0, 0, 1);
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.box(i % 2 ? '#b9563a' : '#c9653f', 0, 7.8 - i * 0.45, s * (0.45 + i * 0.75), 5, 0.24, 1, s * 32);
+    },
+  },
+  /* a lion on a tall stone block */
+  lion: {
+    solid: [
+      [0, 0, 5.4, 3, 3.6],
+      [0, 0, 4.2, 1.8, 7.4, 3.6],
+    ],
+    draw(g) {
+      const M = '#e6dcc6',
+        D = '#cdbf9f';
+      g.box(D, 0, 0.3, 0, 5.4, 0.6, 3);
+      g.box(M, 0, 1.9, 0, 4.8, 2.8, 2.5);
+      g.box(D, 0, 3.45, 0, 5.3, 0.4, 2.9);
+      for (const z of [-1.28, 1.28]) g.box('#c98f6a', 0, 1.9, z, 3.4, 1.5, 0.08);
+      g.add('low', M, 0.5, 5, 0, 1.9, 0.95, 0.85);
+      g.add('low', M, 1.6, 4.8, 0, 0.95, 1, 0.95);
+      for (const z of [-0.5, 0.5]) {
+        g.cyl(M, -1.5, 4.5, z, 0.3, 1.8);
+        g.box(M, -1.8, 3.8, z, 1, 0.4, 0.5);
+        g.box(M, 1.2, 3.85, z * 1.7, 1.8, 0.45, 0.5);
+      }
+      for (let i = 0; i < 10; i++) g.add('low', D, -1.1, 6.15 + Math.sin(i * 0.628) * 0.85, Math.cos(i * 0.628) * 0.85, 0.55, 0.5, 0.5);
+      g.add('low', M, -1.6, 6.2, 0, 0.75, 0.75, 0.68);
+      g.box(M, -2.25, 5.95, 0, 0.6, 0.5, 0.6);
+      g.sph('#5c5240', -2.56, 6.1, 0, 0.14, 0.12, 0.2);
+      for (const z of [-0.3, 0.3]) g.sph('#5c5240', -2.18, 6.45, z, 0.1);
+      g.cyl(M, 2.55, 5.3, 0.3, 0.1, 2, 20, 0, -24);
+      g.add('low', D, 2.95, 6.25, 0.6, 0.3);
+    },
+  },
+  /* sacks of flour piled on a pallet */
+  sacks: {
+    solid: [[0, 0, 5.6, 2.6, 3.6]],
+    draw(g) {
+      g.box(WOOD_DARK, 0, 0.2, 0, 5.6, 0.4, 2.5);
+      for (let r = 0; r < 4; r++)
+        for (let i = 0; i < 3 - (r > 2 ? 1 : 0); i++) {
+          const x = -1.85 + i * 1.85 + (r % 2 ? 0.25 : 0) + (r > 2 ? 0.7 : 0);
+          g.add('low', ['#e6d3ad', '#d9c296', '#efe0c0'][(i + r) % 3], x, 0.8 + r * 0.78, 0, 1.08, 0.52, 1.32, 0, (i * 13 + r * 7) % 9);
+          g.box('#2c6f93', x, 1.02 + r * 0.78, -1.05, 0.7, 0.3, 0.3, -30);
+        }
+    },
+  },
+  /* lobster traps, rope, and a couple of floats */
+  traps: {
+    solid: [[0, 0, 5.4, 2.8, 4.8]],
+    draw(g) {
+      const trap = (x, y, z, ry) => {
+        const c = Math.cos(rad(ry)),
+          n = Math.sin(rad(ry)),
+          at = (u, w) => [x + u * c + w * n, z - u * n + w * c];
+        g.box('#4a3a28', x, y + 0.75, z, 2.2, 1.3, 2, 0, ry);
+        for (let i = 0; i < 6; i++) {
+          const [a, b] = at(-1.15 + i * 0.46, 0);
+          g.box(WOOD_LIGHT, a, y + 0.78, b, 0.14, 1.55, 2.3, 0, ry);
+        }
+        for (const h of [0.1, 1.5]) for (const w of [-1.1, 1.1]) {
+          const [a, b] = at(0, w);
+          g.box(WOOD_MID, a, y + h, b, 2.6, 0.2, 0.2, 0, ry);
+        }
+      };
+      trap(-1.35, 0, 0, 0);
+      trap(1.35, 0, 0, 4);
+      trap(-1.25, 1.6, 0, -5);
+      trap(1.3, 1.6, 0, 3);
+      trap(-0.2, 3.2, 0, 10);
+      g.tor('#efe6d5', 1.9, 3.35, 0, 0.6, 0.22, 90);
+      for (const [x, y, c] of [[2.9, 0.6, '#e5432d'], [-2.9, 0.6, '#ffd65a'], [2.75, 1.5, '#ffffff']]) g.sph(c, x, y, -1, 0.45, 0.6, 0.45);
+    },
+  },
+  /* a striped sail hung up to dry */
+  sail: {
+    solid: [[0, 0, 7.4, 0.9, 6.6]],
+    draw(g) {
+      for (const x of [-3.6, 3.6]) {
+        g.cyl(WOOD_DARK, x, 3.6, 0, 0.2, 7.2);
+        g.box(WOOD_DARK, x, 0.2, 0, 0.5, 0.4, 2.4);
+      }
+      g.cyl(WOOD_DARK, 0, 6.9, 0, 0.16, 8, 0, 0, 90);
+      for (let i = 0; i < 9; i++) g.box(i % 2 ? '#e5432d' : '#fff3dc', -3.02 + i * 0.755, 3.7, Math.sin(i * 1.1) * 0.16, 0.8, 6, 0.16, 0, Math.cos(i * 1.1) * 11);
+      for (let i = 0; i < 5; i++) g.tor('#efe6d5', -3 + i * 1.5, 6.85, 0, 0.24, 0.24, 0, 90);
+      g.cyl('#efe6d5', 0, 0.65, 0, 0.07, 7.2, 0, 0, 90);
+    },
+  },
+  /* a gelato cart with a big umbrella */
+  gelato: {
+    solid: [[0, 0, 6, 3.2, 3.7]],
+    draw(g) {
+      g.box('#ff9fc0', 0, 2, 0, 5.8, 2.2, 2.9);
+      g.box('#fff3dc', 0, 1.1, 0, 5.9, 0.5, 3);
+      g.box('#fff3dc', 0, 3.2, 0, 6.1, 0.25, 3.2);
+      for (const z of [-1.48, 1.48]) for (let i = 0; i < 3; i++) {
+        g.cone('#e6a45c', -1.8 + i * 1.8, 1.85, z, 0.32, 0.9, 180);
+        g.sph(['#8fe0c4', '#fff3dc', '#e5432d'][i], -1.8 + i * 1.8, 2.4, z, 0.36, 0.36, 0.2);
+      }
+      ['#ff9fc0', '#8fe0c4', '#fff3dc', '#a8673a', '#ffd65a', '#d9202e'].forEach((c, i) => {
+        g.box('#cfd6db', -2.1 + i * 0.84, 3.36, 0.3, 0.76, 0.16, 1.7);
+        g.sph(c, -2.1 + i * 0.84, 3.44, 0.3, 0.34, 0.26, 0.74);
+      });
+      for (const x of [-1.9, 1.9]) for (const z of [-1.55, 1.55]) {
+        g.cyl('#8f3b2c', x, 0.9, z, 0.9, 0.2, 90);
+        g.cyl('#ffd65a', x, 0.9, z, 0.3, 0.3, 90);
+      }
+      g.cyl('#fff1d8', 0, 5.6, -0.9, 0.1, 5);
+      for (let i = 0; i < 3; i++) g.add('cyl:0.05:10', i % 2 ? '#fff3dc' : '#ff9fc0', 0, 8 + i * 0.4, -0.9, 3.3 - i * 1.1, 1.1 - i * 0.2, 3.3 - i * 1.1);
+    },
+  },
+  /* an old ship's anchor standing on a stone */
+  anchor: {
+    solid: [
+      [0, 0, 4.4, 3, 2.4],
+      [0, 0, 3.8, 1, 7, 2.4],
+    ],
+    draw(g) {
+      g.box('#d9b9a4', 0, 1, 0, 4.4, 2, 3);
+      g.box('#f3e6d2', 0, 2.1, 0, 4.7, 0.35, 3.3);
+      g.box('#e8b64c', 0, 1.1, -1.53, 2, 0.8, 0.08);
+      g.box('#33383d', 0, 5, 0, 0.55, 5.4, 0.5);
+      g.box('#33383d', 0, 6.9, 0, 2.7, 0.4, 0.4);
+      g.tor('#33383d', 0, 8.1, 0, 0.5, 0.26);
+      for (const s of [-1, 1]) {
+        g.box('#33383d', s * 0.75, 2.75, 0, 1.7, 0.5, 0.5, 0, 0, s * 18);
+        g.box('#33383d', s * 1.75, 3.6, 0, 0.5, 1.5, 0.5, 0, 0, -s * 22);
+        g.cone('#33383d', s * 2, 4.6, 0, 0.55, 0.9, 0, 0, -s * 12);
+      }
+      for (let i = 0; i < 7; i++) g.tor('#5b6269', -1.5 + i * 0.5, 2.5, -1 + Math.sin(i) * 0.25, 0.25, 0.3, i % 2 ? 90 : 20, 90);
+    },
+  },
+  /* tall clay jars, one of them broken */
+  urns: {
+    solid: [[0, 0, 5.6, 2.4, 4.4]],
+    draw(g) {
+      const jar = (x, z, c, h) => {
+        g.cyl(c, x, 0.2, z, 0.55, 0.4);
+        g.sph(c, x, 1.9 * h, z, 1.1, 1.75 * h, 1.1);
+        g.cyl(c, x, 3.65 * h, z, 0.45, 1 * h);
+        g.tor(c, x, 4.15 * h, z, 0.5, 0.26, 90);
+        g.cyl('#3a2f28', x, 2.2 * h, z, 1.12, 0.18);
+        g.cyl('#efe6d0', x, 1.7 * h, z, 1.13, 0.1);
+        for (const s of [-1, 1]) g.tor(c, x + s * 0.72, 3.35 * h, z, 0.45, 0.2);
+      };
+      jar(-1.75, 0, '#c4694a', 1);
+      jar(0.15, 0.1, '#b5573b', 1.04);
+      g.cyl('#c4694a', 1.95, 1, 0, 0.95, 1.9, 0, 0, 0, 1.1);
+      g.cyl('#2b1a14', 1.95, 1.96, 0, 0.9, 0.06);
+      g.cyl('#efe6d0', 1.95, 1.3, 0, 1.03, 0.12);
+      for (let i = 0; i < 5; i++) g.box(i % 2 ? '#c4694a' : '#b5573b', 1.95 + Math.sin(i * 1.3) * 0.95, 2.15 + (i % 3) * 0.2, Math.cos(i * 1.3) * 0.95, 0.5, 0.8, 0.14, 0, i * 74);
+      for (let i = 0; i < 5; i++) g.box('#c4694a', 0.9 + i * 0.5, 0.12, i % 2 ? 1.3 : -1.35, 0.5, 0.12, 0.35, 8, i * 50);
+    },
+  },
+  /* a racing chariot with a broken wheel */
+  chariot: {
+    solid: [
+      [-0.8, 0, 4.6, 4, 4.4],
+      [3.2, 0, 3.4, 0.8, 1.6],
+    ],
+    draw(g) {
+      g.box(WOOD_MID, -0.8, 1.5, 0, 4, 0.35, 3);
+      g.box('#b8452f', 1, 2.8, 0, 0.3, 2.6, 2.9);
+      for (const z of [-1.4, 1.4]) {
+        g.box('#b8452f', -0.5, 2.5, z, 3, 1.9, 0.22);
+        g.box('#e8b64c', -0.4, 3.5, z, 3.2, 0.2, 0.34, 0, 0, 7);
+        g.box('#e8b64c', -0.5, 2.4, z * 1.1, 1.1, 1.1, 0.08, 0, 0, 45);
+      }
+      g.box('#e8b64c', 1.02, 4.15, 0, 0.42, 0.24, 3.1);
+      g.sph('#e8b64c', 1.2, 2.9, 0, 0.16, 0.8, 0.8);
+      for (const z of [-1.8, 1.8]) {
+        g.tor('#e8b64c', -0.8, 1.6, z, 1.5, 0.1);
+        for (let i = 0; i < 4; i++) g.box(WOOD_DARK, -0.8, 1.6, z, 0.16, 2.9, 0.16, 0, 0, i * 45);
+        g.cyl('#e8b64c', -0.8, 1.6, z, 0.3, 0.4, 90);
+      }
+      g.cyl(WOOD_DARK, 2.9, 0.95, 0, 0.16, 4.2, 0, 0, 78);
+      g.box(WOOD_DARK, 4.7, 0.65, 0, 0.25, 0.25, 2.6);
+    },
+  },
+  /* the head of a giant statue, half sunk in the ground */
+  giant: {
+    solid: [[0, 0, 4.8, 4.8, 5.2]],
+    draw(g) {
+      const M = '#efe6d0',
+        D = '#cdbf9f';
+      g.sph(M, 0, 2.7, 0.1, 2.25, 2.7, 2.2, 0, 0, 9);
+      g.box(M, 0.1, 2.6, -2.15, 0.6, 1.5, 0.7, 12);
+      for (const s of [-1, 1]) {
+        g.sph(D, s * 0.9, 3.15, -1.82, 0.5, 0.3, 0.26);
+        g.sph(M, s * 0.9, 3.13, -1.98, 0.34, 0.19, 0.18);
+        g.box(D, s * 0.9, 3.65, -1.85, 1, 0.2, 0.4, 0, 0, s * 8);
+        g.sph(M, s * 2.2, 2.7, 0, 0.3, 0.65, 0.5);
+      }
+      g.box(D, 0, 1.45, -1.95, 1.2, 0.2, 0.3);
+      g.box(M, 0, 1.15, -1.9, 0.95, 0.28, 0.35);
+      for (let i = 0; i < 20; i++) g.add('low', i % 2 ? M : D, Math.sin(i * 2.4) * (0.5 + (i % 5) * 0.42), 5.05 - (i % 5) * 0.33, 0.2 + Math.cos(i * 2.4) * (0.5 + (i % 5) * 0.4), 0.62, 0.5, 0.62);
+      for (let i = 0; i < 9; i++) g.add('low', i % 2 ? '#4f8f45' : '#6aa64f', Math.sin(i * 0.7) * 1.95, 4.3 - Math.abs(i - 4) * 0.1, Math.cos(i * 0.7) * 1.95, 0.5, 0.24, 0.3, 0, i * 40);
+      for (let i = 0; i < 9; i++) g.box(D, Math.sin(i * 0.7) * 2.5, 0.25, Math.cos(i * 0.7) * 2.4, 0.9, 0.55, 0.7, 0, i * 47);
+    },
+  },
+  /* cut stones waiting to be used, with a rope still round one */
+  blocks: {
+    solid: [
+      [0, 0, 6.2, 3, 2.7],
+      [-0.8, 0, 3.6, 2.7, 5.4, 2.7],
+    ],
+    draw(g) {
+      g.box('#e2d6bb', -1.6, 1.35, 0, 2.9, 2.6, 2.9, 0, 2);
+      g.box('#cdbf9f', 1.55, 1.35, 0, 2.9, 2.6, 2.7, 0, -3);
+      g.box('#d8cbb0', -0.8, 4.05, 0, 3.5, 2.6, 2.6, 0, 5);
+      for (const x of [-1.6, 0]) g.box(WOOD_LIGHT, x, 4.07, 0, 0.18, 2.72, 2.74, 0, 5);
+      g.box(WOOD_DARK, 1.6, 2.85, -0.3, 0.3, 0.3, 3.2, 0, 24);
+      g.add('low', '#8fa863', 1.9, 2.72, 0.8, 0.9, 0.2, 0.6);
+      for (let i = 0; i < 6; i++) g.box('#cdbf9f', -2.9 + i * 1.15, 0.2, i % 2 ? 1.8 : -1.8, 0.6, 0.4, 0.5, 0, i * 31);
+    },
+  },
+  /* a dig site: a table of finds, a sun cloth, and tools */
+  dig: {
+    solid: [[0, 0, 6, 3, 3.5]],
+    draw(g) {
+      g.box(WOOD_MID, 0, 2.9, 0, 6, 0.25, 2.8);
+      g.box('#d8c39a', 0, 1.5, 0, 5.7, 2.6, 2.4);
+      for (const x of [-1.5, 0, 1.5]) for (const z of [-1.24, 1.24]) g.box(WOOD_DARK, x, 1.5, z, 0.2, 2.6, 0.1);
+      for (const x of [-2.9, 2.9]) for (const z of [-1.35, 1.35]) g.cyl(WOOD_DARK, x, 3.8, z, 0.1, 7.6);
+      for (let i = 0; i < 6; i++) g.box(i % 2 ? '#fff3dc' : '#c25f3b', -2.75 + i * 1.1, 7.6 + Math.abs(i - 2.5) * 0.08, 0, 1.12, 0.12, 3.6, 4);
+      g.sph('#c4694a', -2, 3.4, 0.2, 0.45, 0.42, 0.45);
+      g.cyl('#c4694a', -2, 3.85, 0.2, 0.2, 0.3);
+      g.box('#efe6d0', -0.6, 3.2, 0, 1.1, 0.35, 0.8, 0, 20);
+      g.tor('#e8b64c', 0.8, 3.1, 0.3, 0.35, 0.2, 90);
+      g.sph('#efe6d0', 2, 3.35, -0.2, 0.36);
+      g.cyl(WOOD_MID, 3.15, 1.8, 0.7, 0.08, 3.6, 0, 0, 10);
+      g.box('#33383d', 3.45, 0.4, 0.7, 0.7, 0.9, 0.12, 0, 0, 10);
+      g.cyl('#8a929b', -3.1, 0.5, -1.1, 0.45, 0.9, 0, 0, 0, 1.2);
+    },
+  },
+});
+/* rows of little flags between two points, sagging in the middle */
+function bunting(g, [x0, y0, z0], [x1, y1, z1], n, colors, sag = 1.6) {
+  const yaw = (Math.atan2(-(z1 - z0), x1 - x0) * 180) / Math.PI,
+    at = (k) => [lerp(x0, x1, k), lerp(y0, y1, k) - Math.sin(k * Math.PI) * sag, lerp(z0, z1, k)],
+    long = Math.hypot(x1 - x0, z1 - z0) / n;
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = at((i + 0.5) / n);
+    g.box('#efe6d5', x, y, z, long * 1.03, 0.07, 0.07, 0, yaw);
+    g.cone(colors[i % colors.length], x, y - 0.6, z, 0.5, 1.1, 180, yaw);
+  }
+}
+/* a clay pot with something growing in it. Small enough to walk past. */
+function pot(g, x, y, z, k = 0, size = 1) {
+  g.cyl('#c25f3b', x, y + 0.5 * size, z, 0.5 * size, size, 0, 0, 0, 1.3);
+  g.cyl('#d0704a', x, y + 0.98 * size, z, 0.7 * size, 0.18 * size);
+  for (let i = 0; i < 5; i++)
+    g.add('low', ['#4f9a3b', '#66ad45', '#3c8a3a'][(i + k) % 3], x + Math.sin(i * 1.26) * 0.36 * size, y + (1.35 + (i % 2) * 0.35) * size, z + Math.cos(i * 1.26) * 0.36 * size, 0.42 * size);
+  for (let i = 0; i < 4; i++) g.add('bud', ['#ff9fc0', '#ffd65a', '#ffffff', '#e5432d'][k % 4], x + Math.sin(i * 1.6) * 0.5 * size, y + (1.75 + (i % 2) * 0.2) * size, z + Math.cos(i * 1.6) * 0.5 * size, 0.16 * size);
+}
+/* ivy hanging down a wall, in the wall's own frame */
+function ivy(g, u, v, w, h) {
+  for (let i = 0; i < w * 4; i++) {
+    const x = u - w / 2 + ((i * 0.618) % 1) * w,
+      y = v - ((i * 0.377) % 1) ** 1.5 * h;
+    g.add('low', ['#4f9a3b', '#5a9444', '#6aa64f'][i % 3], x, y, 0.2, 0.55, 0.5, 0.24, 0, 0, i * 40);
+  }
+}
+/* a round stand with a roof: one step up, posts to hide behind */
+function bandstand({ g, bx, both }, x, z) {
+  bx(x - 5.5, 0, z - 5.5, x + 5.5, 1.2, z + 5.5, null);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) bx(x + a * 4.7 - 0.5, 1.2, z + b * 4.7 - 0.5, x + a * 4.7 + 0.5, 10, z + b * 4.7 + 0.5, null);
+  bx(x - 4.3, 1.2, z - 5, x + 4.3, 4.2, z - 4.4, null);
+  bx(x - 5, 1.2, z - 4.3, x - 4.4, 4.2, z + 1, null);
+  both(() => {
+    g.box('#e9d2ac', x, 0.55, z, 11, 1.1, 11);
+    g.box('#b98a5a', x, 1.14, z, 10.4, 0.14, 10.4);
+    for (let i = 0; i < 9; i++) g.box('#a87848', x - 4.6 + i * 1.15, 1.2, z, 0.1, 0.05, 10.3);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      g.cyl('#fff1d8', x + a * 4.7, 5.6, z + b * 4.7, 0.42, 8.8);
+      g.box('#fff1d8', x + a * 4.7, 1.5, z + b * 4.7, 1.2, 0.6, 1.2);
+      g.box('#e8b64c', x + a * 4.7, 9.7, z + b * 4.7, 1.1, 0.35, 1.1);
+    }
+    for (let i = 0; i < 9; i++) g.cyl('#2f7d6b', x - 4 + i, 2.6, z - 4.7, 0.13, 2.8);
+    for (let i = 0; i < 6; i++) g.cyl('#2f7d6b', x - 4.7, 2.6, z - 4 + i, 0.13, 2.8);
+    g.box('#fff1d8', x, 4.1, z - 4.7, 8.8, 0.28, 0.6);
+    g.box('#fff1d8', x - 4.7, 4.1, z - 1.6, 0.6, 0.28, 5.4);
+    g.add('cyl:0.1:8', '#2f7d6b', x, 12, z, 7.6, 4, 7.6, 0, 22.5);
+    g.add('cyl:1:8', '#fff1d8', x, 10, z, 7.3, 0.5, 7.3, 0, 22.5);
+    g.sph('#e8b64c', x, 14.4, z, 0.6);
+    for (const [u, c] of [[-1.6, '#e8b64c'], [1.4, '#cfd6db']]) {
+      g.cyl('#33383d', x + u, 2.5, z - 2.6, 0.07, 2.6);
+      g.box('#fff3dc', x + u, 3.7, z - 2.6, 1, 0.7, 0.08, -18);
+      g.sph(c, x + u, 1.6, z - 1, 0.4, 0.3, 0.4);
+    }
+  });
+}
 function addCover({ g, bx, wall }, list = []) {
   for (const [what, x, z, turned = 0, floor = 0] of list) {
     const { solid: parts, draw } = COVER[what];
@@ -11245,7 +11886,9 @@ function addCover({ g, bx, wall }, list = []) {
       const [cx, cz, sx, sz] = turned ? [x + pz, z - px, d, w] : [x + px, z + pz, w, d];
       bx(cx - sx / 2, floor + bottom, cz - sz / 2, cx + sx / 2, floor + top, cz + sz / 2, null);
     }
-    wall(x, floor, z, turned ? 90 : 0, () => draw(g));
+    /* these three maps have a lot of cover, so it is drawn with simpler round shapes */
+    const lots = ['piazza', 'porto', 'colosseo'].includes(MAP.id);
+    wall(x, floor, z, turned ? 90 : 0, () => (lots ? thrifty(() => draw(g)) : draw(g)));
   }
 }
 </script>
@@ -27964,7 +28607,7 @@ const $ = (s) => document.querySelector(s),
   fmt = (n) => Math.round(n).toLocaleString('en-US');
 const KEY = 'brainrotStrike1';
 const freshSave = () => ({
-  v: 2,
+  v: 3,
   xp: 0,
   coins: 0,
   set: { ...DEFAULTS },
@@ -27981,7 +28624,7 @@ const freshSave = () => ({
   escapes: {},
   diff: 'normal' /* the enemy team */,
   mates: 'normal' /* your own team */,
-  skill: 2 /* where the bots that match you are right now, from 0 to 5 */,
+  skill: 4 /* where the bots that match you are right now, a place in BOT_LEVELS */,
   map: 'piazza',
   mode: 'quick',
   st: { games: 0, wins: 0, k: 0, d: 0, a: 0, dmg: 0, heal: 0, obj: 0 },
@@ -28010,6 +28653,13 @@ function mergeSave(o) {
       SV[k] = f[k] && typeof f[k] === 'object' && !Array.isArray(f[k]) ? { ...f[k], ...o[k] } : o[k];
   /* older versions turned the graphics down by themselves and left them there */
   if (!(o.v >= 2)) SV.set.quality = 'Auto';
+  /* there are nine bot levels now instead of six, so keep the place you had earned */
+  if (!(o.v >= 3)) {
+    const was = clamp(SV.skill, 0, 5),
+      place = [0, 1, 4, 6, 7, 8],
+      low = Math.floor(was);
+    SV.skill = lerp(place[low], place[Math.min(5, low + 1)], was - low);
+  }
   SV.v = f.v;
   if (!HEROES[SV.last]) SV.last = 'cheetah';
   for (const g of Object.values(SV.guns)) {
@@ -28276,7 +28926,7 @@ const MODES = {
   friends: ['With friends', 'Get your friend in here with you. Same team or against each other.'],
   practice: ['Practice', 'No timer. Shoot the targets, or take apart the one that asks for it.'],
 };
-/* Six steps, each taller than the last, once for your team and once for the other one. */
+/* One step for each level, each taller than the last, once for your team and once for the other one. */
 function ladder() {
   const foes = chosenLevel(),
     steps = (what, now) => {
@@ -28284,7 +28934,7 @@ function ladder() {
       return `<div class="ladder">${BOT_LEVELS.map((l, i) => `<button data-${what}="${l.key}" style="--n:${i + 1}" class="${i <= at ? 'lit' : ''}" aria-label="${l.name}" title="${l.name}"></button>`).join('')}</div>`;
     },
     mates = chosenMates();
-  return `<div class="sides"><div><h4>Your team</h4>${steps('mates', mates)}<h3>${mates.name}</h3></div><div><h4>Enemy team</h4>${steps('diff', foes)}<h3>${foes.name}</h3></div></div><p>${foes.pay === 1 ? 'Harder enemies pay more.' : `These enemies pay ${foes.pay}x.`}</p>`;
+  return `<div class="sides"><div><h4>Your team</h4>${steps('mates', mates)}<h3>${mates.name}</h3></div><div><h4>Enemy team</h4>${steps('diff', foes)}<h3>${foes.name}</h3></div></div><p>${foes.d} ${foes.pay === 1 ? 'Harder enemies pay more.' : `These enemies pay ${foes.pay}x.`}</p>`;
 }
 const hordePicks = (key, off = '') =>
   `<div class="picks">${HORDE_LEVELS.map((l) => `<button data-horde="${l.key}" class="${l.key === key ? 'on' : ''}" ${off}>${l.name}</button>`).join('')}</div><p>${hordeLevel(key).d}</p>`;
@@ -28591,8 +29241,8 @@ function startSelect(kind) {
   else setBotLevel(levelAt(SV.diff), levelAt(SV.mates));
   if (kind === 'waves') {
     /* zombies have their own difficulty, so the bots who help you are always the same */
-    G.diff = BOT_LEVELS[2];
-    setBotLevel(2);
+    G.diff = BOT_LEVELS[levelAt('normal')];
+    setBotLevel(levelAt('normal'));
     Waves.level = hordeLevel(SV.horde);
   }
   SND.play('lock');
@@ -42084,7 +42734,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 52,
+const PARTY_VERSION = 53,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [
@@ -42306,7 +42956,7 @@ const Party = {
     showPage(null);
     Waves.level = hordeLevel(game.horde);
     const side = game.units[mine][0] ? 1 : 0,
-      level = (team) => (game.mode === 'waves' ? 2 : levelAt(game.levels?.[team]));
+      level = (team) => (game.mode === 'waves' ? levelAt('normal') : levelAt(game.levels?.[team]));
     G.diff = BOT_LEVELS[level(1 - side)];
     setBotLevel(level(1 - side), level(side));
     loadMap(game.map);
@@ -42567,8 +43217,8 @@ function rehearse() {
     R.setPixelRatio(1);
     R.setSize(W, H, false);
     Picture.resize(W, H);
-    G.diff = BOT_LEVELS[2];
-    setBotLevel(2);
+    G.diff = BOT_LEVELS[levelAt('normal')];
+    setBotLevel(levelAt('normal'));
     startMatch('match', { id: 'tiger', load: readyLoad('tiger') }, HERO_IDS.slice(0, 4));
     for (const u of G.units.splice(1)) G.scene.remove(u.model.root);
     const all = HERO_IDS.map((id, i) => {

@@ -291,6 +291,15 @@ td{height:2.75rem;padding:0 .9rem;text-align:right;background:#121314e6;font:800
 .earn{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 2rem;font-size:1.08rem}.earn>*{padding:.42rem 0;border-bottom:1px solid var(--line)}.earn b{font:800 1.3rem/1.15 var(--disp);text-align:right}.earn .sum{border:0;padding-top:.7rem;font:italic 900 2.1rem/1 var(--disp);text-transform:uppercase;color:var(--sun)}
 .haul .gunline{padding:.5rem 0}.haul .climb{margin-top:1.1rem}.haul .climb p{margin-top:.4rem;color:var(--dim)}
 .haul>.row{margin-top:auto;padding-top:1.6rem;justify-content:flex-end}.haul .btn{font-size:1.6rem}.haul .btn.sun{font:italic 900 2.4rem/.85 var(--disp);padding:.32em .9em .24em}
+/* the first page after a match: what everybody did */
+#end[data-view=stats]>:not(.everyone),#end:not([data-view=stats])>.everyone{display:none}
+.everyone{grid-column:1/-1;min-width:0;padding:1.8rem 2.6rem 1.6rem;display:flex;flex-direction:column;gap:1rem;animation:wipe .3s ease-out}
+.everyone header{display:flex;align-items:baseline;gap:1.4rem}.everyone h1{font-size:4.6rem;line-height:.85;color:var(--c)}.everyone header span{font:italic 900 2rem/1 var(--disp);text-transform:uppercase;color:var(--dim)}
+.everyone .sheets{display:grid;gap:.9rem;overflow-x:auto}.everyone table{width:100%;min-width:62rem;table-layout:fixed}.everyone th:first-child{width:27%}.everyone th{padding-inline:.5rem;vertical-align:bottom;line-height:1.05}
+.everyone td{background:#ffffff12}.everyone td+td{padding-inline:.5rem}.everyone tr.you td{background:#fff}.everyone td.top{color:var(--sun)}.everyone tr.you td.top{color:#6a45e0}
+.everyone em{font:italic 900 1.05rem/1 var(--disp);background:var(--sun);color:var(--ink);padding:.15em .5em;margin-left:.7rem}
+.everyone>.row{margin-top:auto;justify-content:flex-end}.everyone .btn{font-size:1.6rem}.everyone .btn.sun{font:italic 900 2.4rem/.85 var(--disp);padding:.32em .9em .24em}
+:where(.narrow) .everyone{padding:1.2rem 1rem}
 #load{background:radial-gradient(120% 120% at 85% 15%,#3a2a7a 0,#17131f 45%,#0b0b10 80%);color:#fff;display:grid;align-content:center;padding:0 calc(var(--vw)*7);gap:1.6rem;z-index:9}
 #load h1{font-size:min(15rem,calc(var(--vw)*19));line-height:.76;-webkit-mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%);mask:linear-gradient(112deg,#000 0 50%,#0000 50% 51.2%,#000 51.2%)}#load h1 span{display:block;margin-left:.42em;color:var(--sun)}#load p{font-size:1.35rem;font-weight:600;max-width:36rem}#load .btn{justify-self:start;background:var(--sun);color:var(--ink)}
 
@@ -2326,7 +2335,7 @@ const HEROES = {
       foe: 5,
       friend: 12,
       again: 'Hop off',
-      d: 'Jumps onto the head of a teammate for up to 12 seconds, or an enemy for up to 5, and shoots while they carry him around. Press again or jump to hop off.',
+      d: 'Jumps onto the head of a teammate for up to 12 seconds, or an enemy for up to 5, and shoots while they carry him around. Press again or jump to hop off. He cannot ride another mouse.',
     },
     X: {
       k: 'squad',
@@ -15637,7 +15646,7 @@ class Unit {
     this.me = !!o.me;
     this.name = o.name || 'Bot';
     this.input = { mx: 0, mz: 0 };
-    this.st = { k: 0, d: 0, a: 0, dmg: 0, heal: 0, obj: 0 };
+    this.st = { k: 0, d: 0, a: 0, dmg: 0, heal: 0, obj: 0, took: 0, head: 0, best: 0, run: 0 };
     this.ult = 0;
     this.setHero(hero, o.load);
   }
@@ -16000,6 +16009,7 @@ function damage(t, amt, src, o = {}) {
   t.invis = 0;
   if (src && src !== t) {
     src.st.dmg += dealt;
+    t.st.took += dealt;
     addUlt(src, dealt);
     t.hitters.set(src, now);
     Passive.landed(src, t, o);
@@ -16053,6 +16063,7 @@ function kill(t, src, o) {
   t.hp = 0;
   t.respawn = G.t + (Mode.now?.wait?.(t) ?? (G.mode === 'practice' ? (t.dummy ? 2.5 : 6) : CFG.respawn));
   t.st.d++;
+  t.st.run = 0;
   t.dance = t.wired = t.bat = t.copter = t.frenzy = t.invis = t.under = t.banana = t.splat = t.wind = t.storm = t.prowl = t.eater = t.sharp = t.nado = t.ears = t.wet = t.sleep = 0;
   t.wasFrozen = t.frozen > G.t;
   t.dash = t.charge = t.cast = t.dive = t.flung = t.riding = null;
@@ -16064,6 +16075,8 @@ function kill(t, src, o) {
   t.diedAt = G.t;
   if (src && src !== t) {
     src.st.k++;
+    if (o.head) src.st.head++;
+    src.st.best = Math.max(src.st.best, ++src.st.run);
     Passive.killed(src, t);
     Perks.killed(src, t, o);
     for (const [h, at] of t.hitters) if (h !== src && G.t - at < CFG.assist) h.st.a++;
@@ -21751,7 +21764,8 @@ Object.assign(AB, {
     if (u.off || u.snared > G.t) return false;
     const e = aimTarget(
       u,
-      G.units.filter((q) => q !== u && !q.dead && !(q.under > G.t) && !G.units.some((r) => r.riding === q) && (q.team === u.team || !hidden(q, u))),
+      /* never another mouse: two of them on each other's heads carried each other into the sky */
+      G.units.filter((q) => q !== u && !q.dead && q.h.E.k !== 'ride' && !q.riding && !(q.under > G.t) && !G.units.some((r) => r.riding === q) && (q.team === u.team || !hidden(q, u))),
       a.range,
       0.93,
     );
@@ -21978,7 +21992,7 @@ function stepRide(u) {
   const e = u.riding,
     t = G.t,
     foe = e.team !== u.team;
-  if (e.dead || !G.units.includes(e) || u.off || e.under > t || (foe && (e.safe || IceWall.bars(u, e.x, e.z, u.team, 0.2))) || t > u.rideT || u.input.jumpP) {
+  if (e.dead || e.riding || e.h.E.k === 'ride' || !G.units.includes(e) || u.off || e.under > t || (foe && (e.safe || IceWall.bars(u, e.x, e.z, u.team, 0.2))) || t > u.rideT || u.input.jumpP) {
     u.input.jumpP = false;
     hopOff(u);
     return false;
@@ -25298,9 +25312,9 @@ const near2 = (q, k) => Math.hypot(q.x + k.x, q.z + k.z) < 2;
 Net.sheet = (list) =>
   list.forEach((s, i) => {
     const u = G.units[i];
-    if (u) [u.st.k, u.st.d, u.st.a, u.st.dmg, u.st.heal, u.st.obj] = s;
+    if (u) [u.st.k, u.st.d, u.st.a, u.st.dmg, u.st.heal, u.st.obj, u.st.took, u.st.head, u.st.best] = s;
   });
-Net.writeSheet = () => G.units.map((u) => [u.st.k, u.st.d, u.st.a, u.st.dmg, u.st.heal, u.st.obj].map(Math.round));
+Net.writeSheet = () => G.units.map((u) => [u.st.k, u.st.d, u.st.a, u.st.dmg, u.st.heal, u.st.obj, u.st.took, u.st.head, u.st.best].map(Math.round));
 </script>
 <script>
 /* ==================== GAME MODES ====================
@@ -29132,12 +29146,13 @@ const GunView = {
     const air = mine && !u.ground,
       diving = (!!u.dive && G.t >= u.dive.at) || (owl && (!!u.dash || u.glideV > 52)),
       k = clamp((G.t - (u.flapT || -9)) * 3.3, 0, 1);
-    this.tipOpen = lerp(this.tipOpen, air && u.aimK < 0.5 ? 1 : 0, 1 - Math.exp(-11 * dt));
+    /* only the feather tips, down in the bottom corners. Diving or going fast tucks them away */
+    this.tipOpen = lerp(this.tipOpen, air && !diving && u.aimK < 0.5 ? 1 : 0, 1 - Math.exp(-11 * dt));
     const { root } = this.tips;
     root.visible = this.tipOpen > 0.03;
     if (!root.visible) return;
-    root.position.y = -1.25 + this.tipOpen * 0.55;
-    this.tips.pose(1, diving ? 0.5 : (k < 1 ? 0.12 + flapLift(k) * 0.5 : 0.12 + Math.sin(G.t * 2.3) * 0.05), diving ? 0.8 : 0.1);
+    root.position.y = -1.5 + this.tipOpen * 0.47;
+    this.tips.pose(1, k < 1 ? 0.1 + flapLift(k) * 0.1 : 0.1 + Math.sin(G.t * 2.3) * 0.02, 0);
     Characters.trimWings(u, this.tips.sides);
   },
   /* Your own front paws: running under you, slashing in a dash, and reaching out in a pounce. */
@@ -35528,7 +35543,7 @@ const Owl = {
     const { root } = view.tips,
       q = (G.t * 3.3) % 1;
     root.visible = true;
-    root.position.set(lerp(3.4, -3.4, q), -0.62 + Math.sin(q * Math.PI) * 0.16, -1.45);
+    root.position.set(lerp(3.4, -3.4, q), -1.16 + Math.sin(q * Math.PI) * 0.1, -1.45);
     root.rotation.set(0.15, lerp(-0.9, 0.9, q), 0.12);
     view.tips.pose(1, 0.12, 0);
   },
@@ -39881,6 +39896,36 @@ const Callouts = {
 <script>
 /* ==================== END SCREEN AND SCOREBOARD ==================== */
 const mvpScore = (u) => u.st.k * 100 + u.st.a * 35 + u.st.dmg * 0.06 + u.st.heal * 0.07 + u.st.obj * 4;
+/* Everybody who played, both teams, best player first. The top number in each column is lit up. */
+const END_COLS = [
+  ['Kills', 'k'],
+  ['Deaths', 'd'],
+  ['Assists', 'a'],
+  ['Damage', 'dmg'],
+  ['Damage taken', 'took'],
+  ['Healing', 'heal'],
+  ['Headshot kills', 'head'],
+  ['Best streak', 'best'],
+  ['On the point', 'obj', 's'],
+];
+function everyone(title, star) {
+  const all = G.units.filter((u) => !u.zombie && !u.dummy),
+    top = Object.fromEntries(END_COLS.map(([, k]) => [k, Math.max(...all.map((u) => Math.round(u.st[k])))])),
+    table = (team) => {
+      const list = all.filter((u) => u.team === team).sort((a, b) => mvpScore(b) - mvpScore(a));
+      if (!list.length) return '';
+      return `<table style="--c:${teamCol(team)}"><tr><th>${team ? 'Them' : 'Us'}</th>${END_COLS.map(([n]) => `<th>${n}</th>`).join('')}</tr>${list
+        .map(
+          (u) =>
+            `<tr class="${u.me ? 'you' : ''}"><td><img src="${PORTRAIT[u.hero]}" alt="">${esc(u.me ? 'You' : u.name)}<small>${u.h.short}</small>${u === star ? '<em>MVP</em>' : ''}</td>${END_COLS.map(([, k, unit = '']) => {
+              const v = Math.round(u.st[k]);
+              return `<td${k !== 'd' && v && v === top[k] ? ' class="top"' : ''}>${fmt(v)}${unit}</td>`;
+            }).join('')}</tr>`,
+        )
+        .join('')}</table>`;
+    };
+  return `<div class="everyone"><header><h1>${title}</h1><span>Match stats</span></header><div class="sheets">${table(0)}${table(1)}</div><div class="row"><button class="btn" data-e="menu">Main menu</button><button class="btn sun" data-e="next">Next</button></div></div>`;
+}
 function endScreen(win) {
   release();
   $('#score').hidden = true;
@@ -39915,9 +39960,10 @@ function endScreen(win) {
   const best = m.me ? 'You' : esc(m.name),
     row = (name, [a, b]) => `<span>${name}</span><b>${fmt(a)} XP</b><b class="coins">${fmt(b)}</b>`;
   $('#end').style.setProperty('--c', win ? 'var(--sun)' : 'var(--red)');
+  $('#end').dataset.view = 'stats';
   paint(
     $('#end'),
-    `<div class="poster"><h1 ${win ? 'style="color:var(--ink)"' : ''}>${R?.title || (win ? 'Victory' : 'Defeat')}</h1><canvas width="760" height="900" data-heropic="${m.hero}" data-gun="${m.guns[0].id}"></canvas><div><b>${best}, ${m.h.short}</b><span>Best of the match with ${m.st.k} kills and ${fmt(m.st.dmg)} damage${R?.say ? `. ${R.say}` : ''}</span></div></div>
+    `${everyone(R?.title || (win ? 'Victory' : 'Defeat'), m)}<div class="poster"><h1 ${win ? 'style="color:var(--ink)"' : ''}>${R?.title || (win ? 'Victory' : 'Defeat')}</h1><canvas width="760" height="900" data-heropic="${m.hero}" data-gun="${m.guns[0].id}"></canvas><div><b>${best}, ${m.h.short}</b><span>Best of the match with ${m.st.k} kills and ${fmt(m.st.dmg)} damage${R?.say ? `. ${R.say}` : ''}</span></div></div>
 <div class="haul"><div class="record">${[
       ['Kills', s.k],
       ['Deaths', s.d],
@@ -39935,7 +39981,7 @@ function endScreen(win) {
       .join(
         '',
       )}<p>${L.l > l0 ? `You reached level ${L.l}. ` : ''}${fmt(L.need - L.xp)} XP to level ${L.l + 1}.${moved ? ` The bots will be a bit ${moved > 0 ? 'harder' : 'easier'} next time.` : ''}</p></div>
-<div class="row"><button class="btn" data-e="menu">Main menu</button><button class="btn" data-e="guns">Upgrade guns</button>${BestKill.best ? '<button class="btn" data-e="clip">Best clip</button>' : ''}<button class="btn sun" data-e="again">Again</button></div></div>`,
+<div class="row"><button class="btn" data-e="menu">Main menu</button><button class="btn" data-e="stats">Match stats</button><button class="btn" data-e="guns">Upgrade guns</button>${BestKill.best ? '<button class="btn" data-e="clip">Best clip</button>' : ''}<button class="btn sun" data-e="again">Again</button></div></div>`,
   );
 }
 $('#end').addEventListener('click', (e) => {
@@ -39943,6 +39989,11 @@ $('#end').addEventListener('click', (e) => {
   if (!d) return;
   if (d === 'clip') {
     Clip.play();
+    return;
+  }
+  if (d === 'next' || d === 'stats') {
+    $('#end').dataset.view = d;
+    $('#end').scrollTop = 0;
     return;
   }
   $('#end').hidden = true;
@@ -40792,7 +40843,7 @@ Object.assign(Clip, {
 /* ==================== THE PARTY ====================
    Create a party and you get a code. Anyone who types that code is in it. Whoever made the party is the host:
    they pick the match and press Start. Each person shows the others a card with their name, animal and team. */
-const PARTY_VERSION = 48,
+const PARTY_VERSION = 49,
   GAME_LINK = 'https://claude.ai/artifact/3hFrSFLgd9brebniGiw7k5',
   GONE_AFTER = 7000; /* milliseconds without a word before somebody counts as gone */
 const PARTY_MODES = [
